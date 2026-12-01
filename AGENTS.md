@@ -42,3 +42,9 @@
 - Dettatura diretta: aggiornare soltanto la porzione posseduta dalla sessione. Cambio di campo, testo o cursore interrompe la sostituzione; non indovinare una cancellazione. × ripristina la selezione iniziale solo finché la sessione la possiede. Non inviare messaggi automaticamente. Con estratto incompleto usare la card opzionale e conservare l'originale per la pulizia.
 - Parakeet è un download facoltativo e verificato per file, separato dall'APK. Non passare dal motore offline alla rete senza una scelta dell'utente. Capture e inferenza fuori dal thread UI, memoria/coda limitate, microfono rilasciato anche su stop e errore. Non confondere riconoscimento per frasi, riscrittura AI e comprensione semantica della fine del dialogo.
 - Le animazioni vocali condividono renderer tra capsula, selettore e Maker. Il vetro arcobaleno interessa l'intera capsula, senza cambiare i bersagli dei controlli. Le anteprime sono simulate; le animazioni reali seguono il livello audio e si fermano fuori schermo.
+
+## Affidabilità 0.7.4
+- Una richiesta autofill non prova che esista una superficie utilizzabile. Attendere l'inflazione senza sopprimere il fallback; distinguere distruzione visibile, distacco temporaneo e risposta tardiva. Non leggere le credenziali del provider.
+- Le abitudini possono essere ponderate per app e lingua usando i metadati dell'editor, senza dichiarare riconoscimento del destinatario. Cache separate e cancellazione della memoria devono coprire anche i contesti per app.
+- Calibrare inserzioni/cancellazioni soltanto da una correzione esplicita con allineamento univoco dei tocchi reali. Doppie ambigue non addestrano il modello.
+- Il parser deve conservare preposizioni interne e nomi propri, distinguere fine esplicita invalida da durata assente e verificare parole accentate anche al termine dell'orario.

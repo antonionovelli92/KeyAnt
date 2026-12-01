@@ -1,3 +1,11 @@
+# KeyAnt 0.7.4
+
+Affidabilità autofill dopo password errata, fallback durante caricamento o scomparsa del provider, suggerimenti iniziali pertinenti e memoria locale ponderata per app. Calibrazione dei tocchi da correzioni univoche, parser italiano migliorato per titoli, durate e intervalli. VersionCode 131; firma originale.
+
+[Novità e limiti](docs/AGGIORNAMENTO-0.7.4.md), [continuità e ricostruzione](docs/CONTINUITA-0.7.4.md), [269 metodi di test](docs/TEST-0.7.4.json), [verifiche APK](releases/KeyAnt-0.7.4.json), [render sintetici](docs/visual-0.7.4.html). APK consegnata direttamente in chat; nessuna release binaria GitHub 0.7.4. Nessuna prova su telefono fisico o garanzia di assenza di bug.
+
+---
+
 # KeyAnt 0.7.3
 
 Dettatura direttamente nel campo del messaggio, card di revisione opzionale, 15 effetti vocali con anteprime condivise e vetro arcobaleno a tutta capsula. Scelta fra servizio Android e Parakeet v3 offline facoltativo (download esplicito 671 MB). ANT, Maker e ricerca coordinati; pause e risultati tardivi protetti. VersionCode 130.
