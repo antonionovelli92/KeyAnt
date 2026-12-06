@@ -1,3 +1,11 @@
+# KeyAnt 0.7.5
+
+Accenti e/è recuperati tra i suggerimenti, scelta grammaticale con sostituzione del suffisso verificato, continuazioni italiane più pertinenti e lessico aggiuntivo subordinato alle correzioni ordinarie. Protezioni contro sostituzioni estranee di parole già corrette. VersionCode 132; firma originale.
+
+[Novità e limiti](docs/AGGIORNAMENTO-0.7.5.md), [continuità e rollback](docs/CONTINUITA-0.7.5.md), [351 metodi di test](docs/TEST-0.7.5.json), [verifiche APK](releases/KeyAnt-0.7.5.json), [render sintetici](docs/visual-0.7.5.html). APK consegnata direttamente in chat. Nessuna prova su telefono fisico o garanzia di assenza di bug.
+
+---
+
 # KeyAnt 0.7.4
 
 Affidabilità autofill dopo password errata, fallback durante caricamento o scomparsa del provider, suggerimenti iniziali pertinenti e memoria locale ponderata per app. Calibrazione dei tocchi da correzioni univoche, parser italiano migliorato per titoli, durate e intervalli. VersionCode 131; firma originale.

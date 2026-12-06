@@ -1,0 +1,629 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 82fac1d..0fe6b32 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -48,3 +48,10 @@
+ - Le abitudini possono essere ponderate per app e lingua usando i metadati dell'editor, senza dichiarare riconoscimento del destinatario. Cache separate e cancellazione della memoria devono coprire anche i contesti per app.
+ - Calibrare inserzioni/cancellazioni soltanto da una correzione esplicita con allineamento univoco dei tocchi reali. Doppie ambigue non addestrano il modello.
+ - Il parser deve conservare preposizioni interne e nomi propri, distinguere fine esplicita invalida da durata assente e verificare parole accentate anche al termine dell'orario.
++
++## Affidabilità 0.7.5
++- Il filtro delle singole lettere deve preservare le varianti accentate della stessa iniziale; non usare un semplice confronto testuale per decidere che è estranea.
++- Le proposte grammaticali che sostituiscono un suffisso devono conservare la propria associazione attraverso il percorso reale Suggest e la barra. Verificare anche la scelta ripetuta, il testo cambiato e le maiuscole delle singole parole.
++- I completamenti grammaticali rimangono espliciti e non prevalgono su scorciatoie e abitudini personali. Verificare controesempi con congiunzioni, inglese e nomi propri prima di ampliare le regole.
++- Non dedurre un'autocorrezione da un video quando il fotogramma mostra un tap su un suggerimento. Distinguere difetti di proposta, digitazione, selezione e animazione.
++- I suggerimenti generici di prestiti e termini specialistici non devono disabilitare una correzione attendibile del dizionario. Verificare il percorso completo con e senza un termine aggiuntivo plausibile.
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 7af3cd6..9bfe042 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 131
+-        versionName = "0.7.4"
++        versionCode = 132
++        versionName = "0.7.5"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java b/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java
+index 13bfd6e..00c9a33 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java
+@@ -53,12 +53,15 @@ public final class AdaptiveTyping {
+   // A suffix prediction belongs in the suggestions, not in a replacement on space.
+   String candidate=proposed.toLowerCase(Locale.ROOT);
+   if(candidate.startsWith(word)&&candidate.length()>word.length())return false;
++  // A capitalized name is an explicit suggestion, not a replacement for unrelated prose.
++  if(!typed.isEmpty()&&!proposed.isEmpty()&&Character.isLowerCase(typed.codePointAt(0))
++      &&Character.isUpperCase(proposed.codePointAt(0))&&!typed.equalsIgnoreCase(proposed))return false;
+   if(word.length()>4&&distance(word,candidate)>Math.max(1.4,word.length()*.28))return false;
+   // Short informal / foreign words have too little context for multi-edit automatic replacement.
+   return word.length()>4||distance(word,proposed)<=1.0;
+  }
+  public static boolean mayAutoCorrect(String typed,String proposed,String context,String sourceLanguage,String fallback){
+-  if(!mayAutoCorrect(typed,proposed))return false;
++  if(!mayAutoCorrect(typed,proposed)||!ItalianWriting.preservesPredicate(typed,proposed,context,fallback))return false;
+   if(prefs==null||!prefs.getBoolean("ka_coherent",true)||learnedCorrection(typed)!=null||sourceLanguage==null||sourceLanguage.isBlank())return true;
+   String confident=contextLanguage(context,"");
+   return confident.isEmpty()||confident.equals(sourceLanguage)||typed.equalsIgnoreCase(proposed);
+@@ -67,7 +70,8 @@ public final class AdaptiveTyping {
+   if(typed==null||typed.isEmpty()||!enabled()||privateMode()||learned==null||learned.getInt("n_"+typed.toLowerCase(Locale.ROOT),0)<2)return null;
+   String s=learned.getString("w_"+typed.toLowerCase(Locale.ROOT),null);if(s!=null&&Character.isUpperCase(typed.charAt(0)))s=Character.toUpperCase(s.charAt(0))+s.substring(1);return s;
+  }
+- private static final Set<String> IT=new HashSet<>(Arrays.asList("il lo la gli le un una di del della delle che non sono sei siamo per con vorrei voglio questo questa quello come cosa anche faccio fare puoi molto tutto alla nella devo deve quando quindi allora grazie buongiorno perché ciao".split(" ")));
++ private static final Set<String> IT=new HashSet<>(Arrays.asList("il lo la gli le un una di del della delle che non sono sei siamo per con vorrei voglio questo questa quello come cosa anche faccio fare puoi molto tutto alla nella devo deve quando quindi allora grazie buongiorno perché ciao è ho hai ha abbiamo avete hanno stato stata stanco stanca".split(" ")));
++ private static final Set<String> FOREIGN_PREDICTIONS=Set.of("the","is","are","was","were","has","have","with","from","and","would","should");
+  private static final Set<String> EN=new HashSet<>(Arrays.asList("the a an is are was were i you he she we they my your this that these those want would could should will can have has with from for and but not thanks please hello how what when where".split(" ")));
+  private static final java.util.regex.Pattern CONTEXT_WORDS=java.util.regex.Pattern.compile("[^\\p{L}]+");
+  public static String contextLanguage(String context,String fallback){
+@@ -81,6 +85,12 @@ public final class AdaptiveTyping {
+   }
+   return it-en>.45?"it":en-it>.45?"en":fallback;
+  }
++ /** Diacritics are alternatives of the same initial, not unrelated single-letter noise. */
++ private static boolean sameBaseLetter(String typed,String candidate){
++  if(typed.equalsIgnoreCase(candidate))return true;
++  return typed.length()==1&&candidate.length()==1
++      &&baseLetter(Character.toLowerCase(typed.charAt(0)))==baseLetter(Character.toLowerCase(candidate.charAt(0)));
++ }
+  private static char baseLetter(char c){return switch(c){case 'à','á','â','ä'->'a';case 'è','é','ê','ë'->'e';case 'ì','í','î','ï'->'i';case 'ò','ó','ô','ö'->'o';case 'ù','ú','û','ü'->'u';default->c;};}
+  private static final ThreadLocal<double[][]> DISTANCE_ROWS=ThreadLocal.withInitial(()->new double[3][49]);
+  private static final String[] ROWS={"qwertyuiop","asdfghjkl","zxcvbnm"};
+@@ -107,8 +117,15 @@ public final class AdaptiveTyping {
+   // An unrelated one-letter candidate (B -> H/I/N) is not a completion.
+   // Preserve the literal typed initial and application-owned completions elsewhere.
+   if(typed.codePointCount(0,typed.length())==1)list.removeIf(w -> w.mWord.codePointCount(0,w.mWord.length())==1
+-      && w.mWord.codePoints().allMatch(Character::isLetter) && !w.mWord.equalsIgnoreCase(typed) && typed.codePoints().allMatch(Character::isLetter));
+-  if(prefs==null||list.size()<2)return;
++      && w.mWord.codePoints().allMatch(Character::isLetter) && !sameBaseLetter(typed,w.mWord) && typed.codePoints().allMatch(Character::isLetter));
++  if(prefs==null)return;
++  // Only obvious foreign function words in NEXT-word predictions: keep names, borrowings,
++  // explicit prefixes and mixed-language contexts. This does not rewrite any editor text.
++  if(typed.isEmpty()&&prefs.getBoolean("ka_coherent",true)&&"it".equals(contextLanguage(context,"")))
++   list.removeIf(w -> w.mWord.equals(w.mWord.toLowerCase(Locale.ROOT))
++       && FOREIGN_PREDICTIONS.contains(w.mWord)
++       && (privateMode()||!PersonalWords.explicitWord(w.mWord)));
++  if(list.size()<2)return;
+   final String lang=contextLanguage(context,fallback);final boolean coherence=prefs.getBoolean("ka_coherent",true),adaptive=enabled();
+   // Keep source scores intact: only reorder the candidate list. Native thresholds still gate autocorrect.
+   final Map<SuggestedWords.SuggestedWordInfo,Double> scores=new IdentityHashMap<>();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java b/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
+index f37b965..a0efbed 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
+@@ -4,7 +4,7 @@ import java.util.*;import helium314.keyboard.latin.*;import helium314.keyboard.l
+ /** Conservative Italian accents; ambiguous grammar is offered for an explicit tap. */
+ public final class ItalianWriting {
+  private static final Map<SuggestedWordInfo,String> EXPECTED=Collections.synchronizedMap(new WeakHashMap<>());
+- private static final java.util.regex.Pattern SUFFIX_0=java.util.regex.Pattern.compile("(?iu)(?:^|[.!?]\\s+|\\b)(questa mattina|questa sera|questa notte|la giornata|la riunione|il lavoro|il tempo|oggi|ieri|lui|lei|questo|questa|quello|quella) (e) (stata|stato|andata|andato|arrivata|arrivato|finita|finito|successo|vero|possibile|normale)([ \t]+)$");
++ private static final java.util.regex.Pattern SUFFIX_0=java.util.regex.Pattern.compile("(?iu)(?:^|[.!?]\\s+|\\b)(questa mattina|questa sera|questa notte|la giornata|la riunione|il lavoro|il tempo|oggi|ieri|lui|lei|questo|questa|quello|quella|come|dove|chi|quanto) (e) (stata|stato|andata|andato|arrivata|arrivato|finita|finito|successo|vero|possibile|normale)([ \t]+)$");
+  private static final java.util.regex.Pattern SUFFIX_1=java.util.regex.Pattern.compile("(?iu)(?:^|\\b)(io|tu|lui|lei|loro) (o|ai|a|anno) (fame|sete|sonno|freddo|caldo|paura|bisogno|fatto|detto|visto|scritto|letto|preso|avuto|capito|mangiato|finito|comprato|trovato)([ \t]+)$");
+  private static android.content.Context app;public static void init(android.content.Context c){app=c.getApplicationContext();}
+  private static boolean enabled(String context,String language){return app!=null&&Settings.getValues()!=null&&"it".equals(AdaptiveTyping.contextLanguage(context,language))&&KeyAntPrefs.bool(app,"italian_context",true);}
+@@ -13,9 +13,44 @@ public final class ItalianWriting {
+  public static SuggestedWordInfo phrase(String typed,String context,String language){if(!enabled(context,language)||typed.isEmpty())return null;String[] words=context.trim().split("\\s+");String prev=words.length==0?"":words[words.length-1],before=words.length>1?words[words.length-2].toLowerCase(Locale.ROOT):"";String low=typed.toLowerCase(Locale.ROOT),p=prev.toLowerCase(Locale.ROOT),replacement=null,expected=null;
+   if(Set.of("fame","sete","sonno","freddo","caldo","paura","bisogno").contains(low)){String verb=p.equals("o")?"ho":p.equals("ai")&&(before.equals("tu")||before.isEmpty())?"hai":p.equals("a")&&Set.of("lui","lei","mamma","papà").contains(before)?"ha":null;if(verb!=null){replacement=matchCase(prev,verb)+" "+typed;expected=prev+" "+typed;}}
+   if(Set.of("stato","stata","andato","andata","arrivato","arrivata","successo","vero","possibile","normale").contains(low)&&p.equals("e")){replacement=matchCase(prev,"è")+" "+typed;expected=prev+" "+typed;}
+-  if(low.equals("e")&&Set.of("lui","lei","questo","questa","quello","quella").contains(p)){replacement=matchCase(typed,"è");expected=typed;}
++  if(low.equals("e")&&Set.of("lui","lei","questo","questa","quello","quella","come","dove","chi","quanto","non").contains(p)){replacement=matchCase(typed,"è");expected=typed;}
+   if(replacement==null)return null;SuggestedWordInfo info=new SuggestedWordInfo(replacement,"",220,SuggestedWordInfo.KIND_CORRECTION,helium314.keyboard.latin.dictionary.Dictionary.DICTIONARY_USER_TYPED,SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE);EXPECTED.put(info,expected);return info;
+  }
++ /** Small grammatical continuations supplement native dictionaries; never auto-expand a prefix.
++  * Only immediate syntax and the current language are used, with no editor or network access. */
++ private static final Map<String,List<String>> CONTINUATIONS=Map.ofEntries(
++  Map.entry("è",List.of("stato","stata","possibile","vero","andato","andata","stanco","stanca","pronto","pronta")),
++  Map.entry("era",List.of("stato","stata","possibile","vero","andato","andata")),
++  Map.entry("ho",List.of("fatto","bisogno","visto","detto","capito","avuto","finito","fame","sonno")),
++  Map.entry("hai",List.of("fatto","bisogno","visto","detto","capito","avuto","finito","fame","sonno")),
++  Map.entry("ha",List.of("fatto","bisogno","visto","detto","capito","avuto","finito","fame","sonno")),
++  Map.entry("sono",List.of("stato","stata","stati","state","andato","andata","pronto","pronta")),
++  Map.entry("sei",List.of("stato","stata","andato","andata","sicuro","sicura","pronto","pronta")),
++  Map.entry("abbiamo",List.of("fatto","bisogno","visto","detto","capito","avuto","finito")),
++  Map.entry("avete",List.of("fatto","bisogno","visto","detto","capito","avuto","finito")),
++  Map.entry("hanno",List.of("fatto","bisogno","visto","detto","capito","avuto","finito")));
++ /** A correctly completed common predicate should not change tense because another
++  * spelling has a higher unigram score ("è stanco" -> "è stancò"). */
++ public static boolean preservesPredicate(String typed,String proposed,String context,String language){
++  if(typed==null||proposed==null||context==null||!enabled(context,language))return true;
++  String tail=context.stripTrailing();String previous=tail.substring(tail.lastIndexOf(' ')+1).toLowerCase(Locale.ROOT);
++  List<String> forms=CONTINUATIONS.get(previous);
++  return forms==null||!forms.contains(typed.toLowerCase(Locale.ROOT))||typed.equalsIgnoreCase(proposed);
++ }
++ public static List<String> continuations(String typed,String context,String language){
++  if(typed==null||context==null||!enabled(context,language)||typed.length()>24)return List.of();
++  // No suggestions across punctuation, a cursor boundary or another language.
++  String tail=context.stripTrailing();int start=tail.lastIndexOf(' ')+1;
++  String previous=tail.substring(start).toLowerCase(Locale.ROOT);
++  List<String> words=CONTINUATIONS.get(previous);if(words==null)return List.of();
++  String prefix=typed.toLowerCase(Locale.ROOT);
++  if(!prefix.isEmpty()&&(prefix.length()<2||!prefix.codePoints().allMatch(Character::isLetter)))return List.of();
++  ArrayList<String> result=new ArrayList<>(3);
++  for(String word:words)if(word.startsWith(prefix)&&!word.equals(prefix)){
++   result.add(matchCase(typed,word));if(result.size()==3)break;
++  }
++  return result;
++ }
+  /** Returns only a changed suffix, with explicit subject/time context. Never scans a whole document. */
+  public static String[] automaticSuffix(String text,String language){
+   if(!enabled(text,language)||text==null||text.length()>320)return null;
+@@ -25,5 +60,5 @@ public final class ItalianWriting {
+   if(m.find()){String subject=m.group(1).toLowerCase(Locale.ROOT),verb=m.group(2).toLowerCase(Locale.ROOT);String fix=subject.equals("loro")&&verb.equals("anno")?"hanno":subject.equals("io")&&verb.equals("o")?"ho":subject.equals("tu")&&verb.equals("ai")?"hai":Set.of("lui","lei").contains(subject)&&verb.equals("a")?"ha":null;if(fix!=null)return new String[]{text.substring(m.start(2)),matchCase(m.group(2),fix)+text.substring(m.end(2))};}
+   return null;
+  }
+- public static boolean pick(LatinIME ime,SuggestedWordInfo info){String suffix=EXPECTED.remove(info);if(suffix==null)return false;var ic=ime.getCurrentInputConnection();if(ic==null)return true;CharSequence selected=ic.getSelectedText(0),before=ic.getTextBeforeCursor(suffix.length()+1,0);String text=before==null?"":before.toString();if((selected!=null&&selected.length()>0)||!text.endsWith(suffix)||(text.length()>suffix.length()&&Character.isLetterOrDigit(text.charAt(text.length()-suffix.length()-1))))return true;ime.replaceFromAssistant(info.mWord,suffix.length());TypingMetrics.event("grammar");return true;}
++ public static boolean pick(LatinIME ime,SuggestedWordInfo info){String suffix;synchronized(EXPECTED){if(!EXPECTED.containsKey(info))return false;suffix=EXPECTED.put(info,null);}if(suffix==null)return true;var ic=ime.getCurrentInputConnection();if(ic==null)return true;CharSequence selected=ic.getSelectedText(0),before=ic.getTextBeforeCursor(suffix.length()+1,0);String text=before==null?"":before.toString();if((selected!=null&&selected.length()>0)||!text.endsWith(suffix)||(text.length()>suffix.length()&&Character.isLetterOrDigit(text.charAt(text.length()-suffix.length()-1))))return true;ime.replaceFromAssistant(info.mWord,suffix.length());TypingMetrics.event("grammar");return true;}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/latin/Suggest.kt b/app/src/main/java/helium314/keyboard/latin/Suggest.kt
+index b7a0ac2..93dfbe5 100644
+--- a/app/src/main/java/helium314/keyboard/latin/Suggest.kt
++++ b/app/src/main/java/helium314/keyboard/latin/Suggest.kt
+@@ -125,8 +125,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
+         )
+         val completions = (helium314.keyboard.keyforma.EmailMemory.complete(typedWordString) + helium314.keyboard.keyforma.PersonalWords.complete(typedWordString) +
+             helium314.keyboard.keyforma.PhraseMemory.keyboardSuggestions(typedWordString, ngramContext.extractPrevWordsContext()) +
+-            helium314.keyboard.keyforma.Loanwords.suggest(typedWordString, ngramContext.extractPrevWordsContext(), mDictionaryFacilitator.currentLocale.language) +
+-            helium314.keyboard.keyforma.SpecialistWords670.suggest(typedWordString)).map { personalCase(it) }.distinct().take(3)
++            helium314.keyboard.keyforma.ItalianWriting.continuations(typedWordString, ngramContext.extractPrevWordsContext(), mDictionaryFacilitator.currentLocale.language)).map { personalCase(it) }.distinct().take(3)
++        // Generic vocabulary is a supplementary explicit choice. It must neither displace
++        // a native correction nor veto it simply because a remote prefix resembles a name.
++        val vocabularyHints = (helium314.keyboard.keyforma.Loanwords.suggest(typedWordString, ngramContext.extractPrevWordsContext(), mDictionaryFacilitator.currentLocale.language) +
++            helium314.keyboard.keyforma.SpecialistWords670.suggest(typedWordString)).map { personalCase(it) }.distinct()
+         val grammar = helium314.keyboard.keyforma.ItalianWriting.phrase(typedWordString, ngramContext.extractPrevWordsContext(), mDictionaryFacilitator.currentLocale.language)
+         val contextualEdge = edgeCandidate != null && edgeCandidate == suggestionsContainer.firstOrNull()?.mWord
+                 && isCorrectionEnabled && wordComposer.isComposingWord && !wordComposer.isResumed
+@@ -139,6 +142,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
+             suggestionsContainer.removeAll { it.mWord.equals(word, ignoreCase = true) }
+             suggestionsContainer.add(0, SuggestedWordInfo(word, "", 220, SuggestedWordInfo.KIND_COMPLETION,
+                 Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
++        }
++        vocabularyHints.forEach { word ->
++            if (suggestionsContainer.none { it.mWord.equals(word, ignoreCase = true) })
++                suggestionsContainer.add(SuggestedWordInfo(word, "", 1, SuggestedWordInfo.KIND_COMPLETION,
++                    Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+         }
+          val typedWordInfo = SuggestedWordInfo(capitalizedTypedWord, "", SuggestedWordInfo.MAX_SCORE,
+             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.mSourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
+@@ -147,7 +155,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
+             suggestionsContainer.add(0, typedWordInfo)
+         }
+         grammar?.let { candidate ->
+-            val shown = getTransformedSuggestedWordInfo(candidate, mDictionaryFacilitator.mainLocale, wordComposer.isAllUpperCase && !wordComposer.isResumed || keyboard.mId.keyboardCapsMode == WordComposer.CAPS_MODE_MANUAL_SHIFT_LOCKED, wordComposer.isOrWillBeOnlyFirstCharCapitalized || keyboard.mId.keyboardCapsMode == WordComposer.CAPS_MODE_MANUAL_SHIFTED, 0)
++            // ItalianWriting already preserves the case of each source word. Keep the
++            // anchored object: copying it loses the suffix replacement and duplicates "e".
++            val shown = candidate
+             suggestionsContainer.removeAll { it.mWord.equals(shown.mWord, ignoreCase = true) }; suggestionsContainer.add(if (typedWordString.isEmpty()) 0 else 1, shown)
+         }
+         val suggestionsList = if (SuggestionStripView.DEBUG_SUGGESTIONS && suggestionsContainer.isNotEmpty())
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntItalian705Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntItalian705Test.java
+new file mode 100644
+index 0000000..fb1d66d
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntItalian705Test.java
+@@ -0,0 +1,65 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.dictionary.Dictionary;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import java.util.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35, shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++public class KeyAntItalian705Test {
++ KeyAntCorrection641Test f;
++ @Before public void setup(){f=new KeyAntCorrection641Test();f.setup();f.settings("example.chat",1,0,false);AdaptiveTyping.init(f.ime);}
++ @After public void close(){f.close();}
++ static SuggestedWords.SuggestedWordInfo item(String s){return new SuggestedWords.SuggestedWordInfo(s,"",100,SuggestedWords.SuggestedWordInfo.KIND_CORRECTION,Dictionary.DICTIONARY_USER_TYPED,-1,-1);}
++ @Test public void initialVowelKeepsAccentsButRejectsUnrelatedLetters(){
++  var list=new ArrayList<SuggestedWords.SuggestedWordInfo>();for(String s:List.of("e","è","é","h","l","esempio"))list.add(item(s));
++  AdaptiveTyping.rank(list,"e","come","it");
++  assertTrue(list.stream().anyMatch(x->x.mWord.equals("è")));
++  assertTrue(list.stream().anyMatch(x->x.mWord.equals("é")));
++  assertFalse(list.stream().anyMatch(x->Set.of("h","l").contains(x.mWord)));
++  assertFalse("an ambiguous conjunction stays explicit",AdaptiveTyping.mayAutoCorrect("e","è"));
++ }
++ @Test public void questionOffersCopulaWithoutLongPress(){assertEquals("è",ItalianWriting.phrase("e","come","it").mWord);}
++ @Test public void completeQuestionCanRepairCopula(){assertArrayEquals(new String[]{"e stato ","è stato "},ItalianWriting.automaticSuffix("come e stato ","it"));}
++ @Test public void existingCorrectPredicateIsNotChangedIntoAnotherTense(){assertFalse(AdaptiveTyping.mayAutoCorrect("stanco","stancò","lui è","it","it"));}
++ @Test public void unrelatedProperNameIsSuggestionOnly(){assertFalse(AdaptiveTyping.mayAutoCorrect("marco","Mario"));assertTrue(AdaptiveTyping.mayAutoCorrect("antonio","Antonio"));}
++ @Test public void italianSentenceDoesNotFallBackToEnglishFunctionPredictions(){
++  var list=new ArrayList<SuggestedWords.SuggestedWordInfo>();for(String w:List.of("has","is","fan","Will","stato"))list.add(item(w));
++  AdaptiveTyping.rank(list,"","come è Stallone","it");assertFalse(list.stream().anyMatch(x->Set.of("has","is").contains(x.mWord)));assertTrue(list.stream().anyMatch(x->x.mWord.equals("fan")));assertTrue(list.stream().anyMatch(x->x.mWord.equals("Will")));
++ }
++ @Test public void italianAlternativesDoNotRewriteAmbiguousConjunctionsOrEnglish(){
++  for(String phrase:List.of("pane e acqua ","città e stato ","come e quando ","chi e come ","oggi e domani ","tra lui e lei ","il nuovo anno ","vado a casa "))assertNull(phrase,ItalianWriting.automaticSuffix(phrase,"it"));
++  for(String phrase:List.of("the name is e stato ","you and I ","she is ready "))assertNull(phrase,ItalianWriting.automaticSuffix(phrase,"en"));
++  assertTrue(ItalianWriting.continuations("st","the name is","en").isEmpty());
++ }
++ @Test public void continuationsAreBoundedPrefixMatchesAndRespectCase(){
++  assertEquals(List.of("stato","stata","stanco"),ItalianWriting.continuations("st","come è","it"));
++  assertEquals(List.of("stato","stata"),ItalianWriting.continuations("stat","come è","it"));
++  assertEquals(List.of("FATTO"),ItalianWriting.continuations("FAT","ho","it"));
++  assertEquals(List.of("fatto"),ItalianWriting.continuations("fat","hai","it"));
++  assertTrue(ItalianWriting.continuations("Stall","come è","it").isEmpty());
++  assertTrue(ItalianWriting.continuations("st","è.","it").isEmpty());
++  assertTrue(ItalianWriting.continuations("st","pane e","it").isEmpty());
++  assertTrue(ItalianWriting.continuations("s","è","it").isEmpty());
++ }
++ @Test public void featureSwitchRestoresOriginalItalianBehavior(){
++  f.prefs.edit().putBoolean("ka_italian_context",false).apply();
++  assertNull(ItalianWriting.phrase("e","come","it"));assertNull(ItalianWriting.automaticSuffix("come e stato ","it"));assertTrue(ItalianWriting.continuations("stat","è","it").isEmpty());assertTrue(ItalianWriting.preservesPredicate("stanco","stancò","è","it"));
++ }
++ @Test public void languageFilterKeepsEnglishAndExplicitUserWords(){
++  var english=new ArrayList<SuggestedWords.SuggestedWordInfo>();english.add(item("has"));english.add(item("is"));AdaptiveTyping.rank(english,"","he said this","en");assertEquals(2,english.size());
++  PersonalWords.put(f.ime,"has","has");var custom=new ArrayList<SuggestedWords.SuggestedWordInfo>();custom.add(item("has"));AdaptiveTyping.rank(custom,"","come è","it");assertEquals(1,custom.size());
++  f.prefs.edit().putBoolean("ka_coherent",false).apply();var off=new ArrayList<SuggestedWords.SuggestedWordInfo>();off.add(item("is"));AdaptiveTyping.rank(off,"","come è","it");assertEquals(1,off.size());
++ }
++ @Test public void ordinaryCorrectionsStayAvailableAndValidPredicatesStayStable(){
++  assertTrue(AdaptiveTyping.mayAutoCorrect("fatot","fatto","ho","it","it"));assertTrue(AdaptiveTyping.mayAutoCorrect("perche","perché","","it","it"));
++  for(String word:List.of("stato","stata","stanco","stanca","possibile"))assertFalse(word,AdaptiveTyping.mayAutoCorrect(word,"altro","è","it","it"));
++  assertTrue(AdaptiveTyping.mayAutoCorrect("stanco","stanco","è","it","it"));
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntRapid705Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntRapid705Test.java
+new file mode 100644
+index 0000000..39643ff
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntRapid705Test.java
+@@ -0,0 +1,83 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.os.SystemClock;
++import android.view.*;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import java.util.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++import static org.mockito.ArgumentMatchers.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAntRapid705Test {
++ @Test public void actualFastTouchStreamKeepsRepeatedLettersAndSpaceAcrossProfiles() throws Exception {
++  KeyAntV616Test f=new KeyAntV616Test();f.setup();
++  try{
++   long time=SystemClock.uptimeMillis();
++   for(int width:new int[]{320,400,760,1000})for(boolean split:new boolean[]{false,true}){
++    KeyboardLayoutSet.onKeyboardThemeChanged();View input=f.ime.onCreateInputView();f.ime.setInputView(input);
++    MainKeyboardView host=input.findViewById(R.id.keyboard_view);host.bindKeyAnt(f.ime);
++    Keyboard k=new KeyboardLayoutSet.Builder(f.ime,null).setKeyboardGeometry(width,230).setSplitLayoutEnabled(split).setSubtype(RichInputMethodManager.getInstance().getCurrentSubtype()).build().getKeyboard(KeyboardId.ELEMENT_ALPHABET);
++    host.setKeyboard(k);host.finishLayoutMotion();KeyAntV42Test.layout(host,width,k.mOccupiedHeight);
++    StringBuilder received=new StringBuilder();KeyboardActionListener listener=mock(KeyboardActionListener.class);
++    doAnswer(call->{received.appendCodePoint(call.getArgument(0));return null;}).when(listener).onCodeInput(anyInt(),anyInt(),anyInt(),anyBoolean());host.setKeyboardActionListener(listener);
++    String phrase="come e stato tutto bene mamma pappa nonno ";String text=phrase.repeat(4);int index=0;
++    for(char ch:text.toCharArray()){
++     Key key=k.getKey(ch);assertNotNull(key);float x=key.getX()+key.getWidth()/2f,y=key.getY()+key.getHeight()/2f;
++     // Vary dwell time; repeat taps and cross-row sequences are intentionally interleaved.
++     int dwell=new int[]{4,8,12,25,60}[index++%5];
++     for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
++      MotionEvent e=MotionEvent.obtain(time,time+(action==MotionEvent.ACTION_UP?dwell:0),action,x,y,0);host.onTouchEvent(e);e.recycle();
++     }
++     time+=dwell+12;
++    }
++    assertEquals("width="+width+", split="+split,text,received.toString());
++    host.cancelAllOngoingEvents();for(Key key:k.getSortedKeys())assertEquals(0,key.formaMotion.target(),0);
++   }
++  }finally{f.close();}
++ }
++ @Test public void interruptedMotionRemainsBoundedAndSettlesForEveryMaterial(){
++  for(String theme:List.of("xbox_clear","ref91_nebula","liquid_studio_candy","liquid_studio_denim","liquid_android")){
++   PressMotion m=new PressMotion();m.material(theme);long time=100;
++   for(int i=0;i<120;i++){
++    float previous=m.value(time);m.setPressed(true,time);assertEquals(previous,m.value(time),.0001);
++    int dwell=new int[]{4,8,12,30,70}[i%5];m.setPressed(false,time+dwell);
++    for(int delta:new int[]{0,4,8,16,30}){float value=m.value(time+dwell+delta);assertTrue(theme+": "+value,value>=0&&value<=1);}
++    time+=dwell+35;
++   }
++   assertEquals(0,m.value(time+500),0);assertFalse(m.isMoving(time+500));assertFalse(m.responding(time+500));
++  }
++ }
++ @Test public void nativePressReleaseFramesUseSameGeometryInLightAndDark() throws Exception {
++  KeyAntV616Test f=new KeyAntV616Test();f.setup();
++  try{
++   for(boolean dark:new boolean[]{false,true}){
++    KeyAntPrefs.get(f.c).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("xbox_clear",dark)).putString("ka_rgb","off").apply();Settings.getInstance().loadSettings(f.c);KeyboardLayoutSet.onKeyboardThemeChanged();
++    View input=f.ime.onCreateInputView();f.ime.setInputView(input);MainKeyboardView host=input.findViewById(R.id.keyboard_view);Keyboard k=f.keyboard(false);host.setKeyboard(k);host.finishLayoutMotion();KeyAntV42Test.layout(host,400,k.mOccupiedHeight);
++    Key key=k.getKey('e');int x=key.getX(),y=key.getY(),w=key.getWidth(),h=key.getHeight();
++    Bitmap sheet=Bitmap.createBitmap(800,k.mOccupiedHeight*2,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(sheet);
++    for(int frame=0;frame<4;frame++){
++     long now=SystemClock.uptimeMillis();
++     key.formaMotion.setPressed(false,now-1000);
++     if(frame==1)key.formaMotion.setPressed(true,now-40);
++     if(frame==2){key.formaMotion.setPressed(true,now-80);key.formaMotion.setPressed(false,now-16);}
++     if(frame==3){key.formaMotion.setPressed(true,now-800);key.formaMotion.setPressed(false,now-500);}
++     host.invalidateAllKeys();canvas.save();canvas.translate(frame%2*400,frame/2*k.mOccupiedHeight);host.draw(canvas);canvas.restore();
++     assertEquals(x,key.getX());assertEquals(y,key.getY());assertEquals(w,key.getWidth());assertEquals(h,key.getHeight());
++    }
++    KeyAntV42Test.save(sheet,"KeyAnt-0705-press-"+(dark?"dark":"light")+".png");
++   }
++  }finally{f.close();}
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntSuggestion705Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntSuggestion705Test.java
+new file mode 100644
+index 0000000..aedd2dd
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntSuggestion705Test.java
+@@ -0,0 +1,74 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.*;
++import helium314.keyboard.latin.utils.SuggestionResults;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.event.Event;
++import android.app.Activity;
++import android.view.inputmethod.*;
++import android.widget.EditText;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import java.util.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++import static org.mockito.ArgumentMatchers.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35, shadows={helium314.keyboard.ShadowInputMethodManager2.class,helium314.keyboard.ShadowBinaryDictionaryUtils.class})
++public class KeyAntSuggestion705Test {
++ KeyAntCorrection641Test f;DictionaryFacilitator dict;Keyboard keyboard;
++ @Before public void setup(){
++  f=new KeyAntCorrection641Test();f.setup();f.settings("example.chat",1,0,false);AdaptiveTyping.init(f.ime);
++  PhraseMemory.clear(f.ime);PhraseMemory.awaitIdle();
++  dict=mock(DictionaryFacilitator.class);when(dict.getMainLocale()).thenReturn(Locale.ITALIAN);when(dict.getCurrentLocale()).thenReturn(Locale.ITALIAN);
++  when(dict.getSuggestionResults(any(),any(),any(),any(),anyInt(),anyInt())).thenAnswer(call->new SuggestionResults(18,false,false));
++  keyboard=new KeyboardLayoutSet.Builder(f.ime,null).setKeyboardGeometry(400,230).setSubtype(RichInputMethodManager.getInstance().getCurrentSubtype()).build().getKeyboard(KeyboardId.ELEMENT_ALPHABET);
++ }
++ @After public void close(){f.close();}
++ SuggestedWords suggestions(String typed,String preceding){
++  WordComposer composer=new WordComposer();for(int cp:typed.codePoints().toArray())composer.applyProcessedEvent(composer.processEvent(Event.createEventForCodePointFromUnknownSource(cp)));
++  String[] words=preceding.split(" ");NgramContext.WordInfo[] info=new NgramContext.WordInfo[words.length];
++  for(int i=0;i<words.length;i++)info[i]=new NgramContext.WordInfo(words[words.length-i-1]);
++  return new Suggest(dict).getSuggestedWords(composer,new NgramContext(info),keyboard,new SettingsValuesForSuggestion(false,false),true,SuggestedWords.INPUT_STYLE_TYPING,7);
++ }
++ List<String> words(SuggestedWords result){List<String> words=new ArrayList<>();for(int i=0;i<result.size();i++)words.add(result.getWord(i));return words;}
++ @Test public void actualPipelineKeepsGrammarAnchorAndReplacesOnlyOriginalSuffix(){
++  SuggestedWords result=suggestions("stato","come e");assertFalse(result.mWillAutoCorrect);
++  var chosen=result.getInfo(words(result).indexOf("è stato"));
++  try(var a=Robolectric.buildActivity(Activity.class).setup()){
++   EditText text=new EditText(a.get());a.get().setContentView(text);text.setText("Dimmi come e stato");text.setSelection(text.length());
++   InputConnection ic=text.onCreateInputConnection(new EditorInfo());LatinIME ime=spy(f.ime);doReturn(ic).when(ime).getCurrentInputConnection();
++   doAnswer(call->{ic.deleteSurroundingText(call.getArgument(1),0);ic.commitText(call.getArgument(0),1);return null;}).when(ime).replaceFromAssistant(anyString(),anyInt());
++   assertTrue(ItalianWriting.pick(ime,chosen));assertEquals("Dimmi come è stato",text.getText().toString());
++   assertTrue(ItalianWriting.pick(ime,chosen));assertEquals("Dimmi come è stato",text.getText().toString());
++   verify(ime,times(1)).replaceFromAssistant("è stato",7);
++  }
++ }
++ @Test public void staleGrammarCannotEditChangedText(){
++  SuggestedWords result=suggestions("stato","come e");var chosen=result.getInfo(words(result).indexOf("è stato"));
++  try(var a=Robolectric.buildActivity(Activity.class).setup()){
++   EditText text=new EditText(a.get());a.get().setContentView(text);text.setText("altro testo");text.setSelection(text.length());
++   LatinIME ime=spy(f.ime);doReturn(text.onCreateInputConnection(new EditorInfo())).when(ime).getCurrentInputConnection();
++   assertTrue(ItalianWriting.pick(ime,chosen));verify(ime,never()).replaceFromAssistant(anyString(),anyInt());assertEquals("altro testo",text.getText().toString());
++  }
++ }
++ @Test public void grammaticalCompletionOutranksIrrelevantNativeLongWordsWithoutAutocommit(){
++  when(dict.getSuggestionResults(any(),any(),any(),any(),anyInt(),anyInt())).thenAnswer(call->{var out=new SuggestionResults(18,false,false);for(String s:List.of("Stallone","status quo","stacanovista"))out.add(KeyAntItalian705Test.item(s));return out;});
++  SuggestedWords result=suggestions("stat","come è");assertTrue(words(result).contains("stato"));assertTrue(words(result).indexOf("stato")<words(result).indexOf("Stallone"));assertFalse(result.mWillAutoCorrect);assertEquals("stat",result.mTypedWordInfo.mWord);
++ }
++ @Test public void questionInitialShowsAccentAndPreservesLiteral(){var result=suggestions("e","come");assertTrue(words(result).containsAll(List.of("e","è")));assertFalse(result.mWillAutoCorrect);}
++ @Test public void conjunctionDoesNotGainForcedGrammar(){var result=suggestions("e","pane");assertFalse(words(result).contains("è"));assertFalse(result.mWillAutoCorrect);}
++ @Test public void grammarRetainsCaseOfEachWordNotCaseOfLastWord(){var result=suggestions("STATO","come e");assertTrue(words(result).contains("è STATO"));assertFalse(words(result).contains("È STATO"));}
++ @Test public void repeatedPersonalPhraseStaysAheadOfGenericGrammar(){
++  for(int i=0;i<5;i++)PhraseMemory.confirm("come è","bellissimo");PhraseMemory.awaitIdle();
++  var result=suggestions("","come è");assertEquals("bellissimo",words(result).get(0));assertTrue(words(result).contains("stato"));assertFalse(result.mWillAutoCorrect);
++ }
++ @Test public void completedWordNeverExpandsJustBecauseAnotherFormStartsWithIt(){
++  var result=suggestions("stato","come è");assertFalse(result.mWillAutoCorrect);assertEquals("stato",result.mTypedWordInfo.mWord);
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV611Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV611Test.java
+index 801f048..2e2c918 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV611Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV611Test.java
+@@ -51,8 +51,8 @@ public class KeyAntV611Test {
+   for(String text:List.of("il nuovo anno ","vai ai mercati ","io a fatto ","loro ai visto ","pane o fatto ","vado a casa "))assertNull(text,ItalianWriting.automaticSuffix(text,"it"));
+   assertEquals("po’",ItalianWriting.orthographic("pò","ancora un","it"));assertNull(ItalianWriting.orthographic("po","il fiume","it"));assertNull(ItalianWriting.orthographic("po","nessun","it"));
+  }
+- @Test public void catalogHas80ThemesAndEveryNewArtworkLoadsWithoutChangingOldIds()throws Exception{
+-  assertEquals(271,ThemeCatalog.IDS.length);assertEquals(271,new HashSet<>(List.of(ThemeCatalog.IDS)).size());assertEquals(ThemeCatalog.IDS.length,ThemeCatalog.NAMES.length);
++ @Test public void legacyCatalogArtworkLoadsAlongsideNewThemes()throws Exception{
++  assertTrue(ThemeCatalog.IDS.length>=271);assertEquals(ThemeCatalog.IDS.length,new HashSet<>(List.of(ThemeCatalog.IDS)).size());assertEquals(ThemeCatalog.IDS.length,ThemeCatalog.NAMES.length);
+   String[] ids={"art_naruto","art_sasuke","art_luffy","art_killua","art_edward","art_gojo","art_tanjiro","art_kageyama","shell_barbie","mechanic_copper","mechanic_ice","mechanic_round"};
+   Bitmap sheet=Bitmap.createBitmap(1080,6*265,Bitmap.Config.ARGB_8888);Canvas out=new Canvas(sheet);out.drawColor(0xff171b26);Paint p=new Paint(3);p.setColor(Color.WHITE);p.setTextSize(20);
+   for(int i=0;i<ids.length;i++){String id=ids[i];assertEquals(id,ThemeCatalog.profile(ThemeCatalog.preference(id,true)));if(id.startsWith("art_"))assertNotNull(ThemeArtwork.load(c.getResources(),id));for(int k=0;k<6;k++)assertTrue(id+" ink "+k,androidx.core.graphics.ColorUtils.calculateContrast(ThemeCatalog.ink(id,true,k),ThemeCatalog.face(id,true,k))>=4.5);
+@@ -60,7 +60,7 @@ public class KeyAntV611Test {
+   }KeyAntV42Test.save(sheet,"KeyAnt-0611-temi.png");
+  }
+  @Test public void newSpheresUseFullSurfaceAndGenerateReviewAssets()throws Exception{
+-  String[] ids={"alchemy_seal","master_orb","ice_prism","nebula","obsidian_gold"};assertEquals(84,BallAppearance.IDS.length);assertEquals(84,BallAppearance.NAMES.length);
++  String[] ids={"alchemy_seal","master_orb","ice_prism","nebula","obsidian_gold"};assertTrue(BallAppearance.IDS.length>=84);assertEquals(BallAppearance.IDS.length,BallAppearance.NAMES.length);assertEquals(BallAppearance.IDS.length,new HashSet<>(List.of(BallAppearance.IDS)).size());assertTrue(List.of(BallAppearance.IDS).containsAll(List.of(ids)));
+   Bitmap sheet=Bitmap.createBitmap(900,ids.length*180,Bitmap.Config.ARGB_8888);Canvas out=new Canvas(sheet);out.drawColor(0xff1a1c29);Paint p=new Paint(3);p.setColor(Color.WHITE);p.setTextSize(19);
+   for(int i=0;i<ids.length;i++){KeyAntV42Test.save(ExtraOrbs.create(ids[i]),"orb-map-"+ids[i]+".png");BallAppearance ball=new BallAppearance();ball.skin(ids[i]);out.drawText(ids[i],12,i*180+28,p);Bitmap first=null;for(int j=0;j<4;j++){Bitmap b=Bitmap.createBitmap(150,150,Bitmap.Config.ARGB_8888);ball.draw(new Canvas(b),c,75,75,65,12,j*55,false,Color.WHITE);assertEquals(255,Color.alpha(b.getPixel(75,75)));if(j==0)first=b;else if(j==1)assertFalse(first.sameAs(b));out.drawBitmap(b,240+j*160,i*180+18,null);}}KeyAntV42Test.save(sheet,"KeyAnt-0611-sfere.png");
+  }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual705Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual705Test.java
+new file mode 100644
+index 0000000..ab2021b
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual705Test.java
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.view.*;
++import android.widget.*;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import helium314.keyboard.latin.suggestions.SuggestionStripView;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import java.util.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class,helium314.keyboard.ShadowBinaryDictionaryUtils.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAntVisual705Test {
++ @Test public void actualSuggestionStripShowsAccentAndCompletionAtBothWidths() throws Exception {
++  KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
++  try{
++   for(boolean dark:new boolean[]{false,true})for(int width:new int[]{320,760}){
++    KeyAntPrefs.get(f.f.ime).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("xbox_clear",dark)).apply();f.f.settings("example.chat",1,0,false);
++    View input=f.f.ime.onCreateInputView();f.f.ime.setInputView(input);SuggestionStripView strip=input.findViewById(R.id.suggestion_strip_view);
++    ((ViewGroup)strip.getParent()).removeView(strip);
++    try(var activity=Robolectric.buildActivity(android.app.Activity.class).setup().visible()){
++    activity.get().setContentView(strip);
++    Bitmap sheet=Bitmap.createBitmap(width,112,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(sheet);canvas.drawColor(ThemeCatalog.effectiveDark("xbox_clear",dark)?0xff15200b:0xffe6ebdb);
++    KeyAntV42Test.layout(strip,width,56);
++    int n=0;
++    for(String[] pair:new String[][]{{"e","come","è"},{"stat","come è","stato"}}){
++     strip.setSuggestions(f.suggestions(pair[0],pair[1]),false);
++     org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(250));
++// The host window uses 400 dp. Recalculate candidate widths after the requested strip geometry.
++     KeyAntV42Test.layout(strip,width,56);
++     strip.setSuggestions(f.suggestions(pair[0],pair[1]),false);
++     KeyAntV42Test.layout(strip,width,56);
++     ViewGroup row=strip.findViewById(R.id.suggestions_strip);List<String> shown=new ArrayList<>();
++     for(int i=0;i<row.getChildCount();i++)if(row.getChildAt(i) instanceof TextView text){
++      shown.add(text.getText().toString());assertTrue(text.isEnabled());assertTrue(text.getWidth()>0);assertTrue("height="+text.getHeight(),text.getHeight()>0);assertTrue("textSize="+text.getTextSize(),text.getTextSize()>0);assertTrue("ink="+text.getCurrentTextColor(),Color.alpha(text.getCurrentTextColor())>0);assertEquals(1,text.getAlpha(),.001);assertTrue(text.getLeft()>=0);assertTrue(text.getRight()<=row.getWidth());
++     }
++     assertTrue(shown.toString(),shown.contains(pair[2]));assertEquals(width,strip.getWidth());assertTrue(row.getRight()<=width);
++     canvas.save();canvas.translate(0,n++*56);strip.draw(canvas);canvas.restore();
++    }
++    KeyAntV42Test.save(sheet,"KeyAnt-0705-suggestions-"+width+"-"+(dark?"dark":"light")+".png");
++    }
++   }
++  }finally{f.close();}
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntVocabulary705Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntVocabulary705Test.java
+new file mode 100644
+index 0000000..0f832c1
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntVocabulary705Test.java
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import helium314.keyboard.latin.SuggestedWords;
++import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo;
++import helium314.keyboard.latin.dictionary.Dictionary;
++import helium314.keyboard.latin.utils.SuggestionResults;
++import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;
++import static org.junit.Assert.*;import static org.mockito.Mockito.*;import static org.mockito.ArgumentMatchers.*;
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,shadows={helium314.keyboard.ShadowInputMethodManager2.class,helium314.keyboard.ShadowBinaryDictionaryUtils.class})
++public class KeyAntVocabulary705Test {
++ KeyAntSuggestion705Test f;
++ @Before public void setup(){f=new KeyAntSuggestion705Test();f.setup();when(f.dict.hasAtLeastOneInitializedMainDictionary()).thenReturn(true);}
++ @After public void close(){f.close();}
++ void nativeCandidate(String word){
++  when(f.dict.getSuggestionResults(any(),any(),any(),any(),anyInt(),anyInt())).thenAnswer(call->{
++   var result=new SuggestionResults(18,false,false);result.add(new SuggestedWordInfo(word,"",2000000,SuggestedWordInfo.KIND_CORRECTION|SuggestedWordInfo.KIND_FLAG_APPROPRIATE_FOR_AUTO_CORRECTION,Dictionary.DICTIONARY_USER_TYPED,-1,-1));return result;
++  });
++ }
++ @Test public void specialistHintDoesNotDisableConfidentOrdinaryCorrection(){
++  nativeCandidate("fame");SuggestedWords result=f.suggestions("famr","ha");
++  assertTrue(f.words(result).contains("Faraday"));assertTrue("native correction must remain eligible",result.mWillAutoCorrect);assertEquals("fame",result.getWord(SuggestedWords.INDEX_OF_AUTO_CORRECTION));
++ }
++ @Test public void exoticCompletionDoesNotOutrankEverydayNativeCandidate(){
++  nativeCandidate("come");SuggestedWords result=f.suggestions("co","ciao");
++  assertTrue(f.words(result).contains("coup de théâtre"));assertTrue(f.words(result).indexOf("come")<f.words(result).indexOf("coup de théâtre"));assertFalse("prefix is never expanded on space",result.mWillAutoCorrect);
++ }
++ @Test public void absentNativeDictionaryStillOffersSpecialistTermsExplicitly(){
++  when(f.dict.getSuggestionResults(any(),any(),any(),any(),anyInt(),anyInt())).thenAnswer(call->new SuggestionResults(18,false,false));
++  SuggestedWords result=f.suggestions("Alze","");assertTrue(f.words(result).contains("Alzheimer"));assertFalse(result.mWillAutoCorrect);
++ }
++}
+diff --git a/docs/AGGIORNAMENTO-0.7.5.md b/docs/AGGIORNAMENTO-0.7.5.md
+new file mode 100644
+index 0000000..de9c118
+--- /dev/null
++++ b/docs/AGGIORNAMENTO-0.7.5.md
+@@ -0,0 +1,34 @@
++# KeyAnt 0.7.5 — accenti e suggerimenti contestuali
++
++## Interventi
++
++- Riparato il filtro delle iniziali: `e/è/é`, `a/à`, `i/ì`, `o/ò`, `u/ù` restano alternative della stessa lettera. Le iniziali estranee come `B → H` continuano a essere escluse. Una sola lettera non autorizza una sostituzione automatica.
++- Dopo `come`, `dove`, `chi`, `quanto` e `non`, la composizione `e` può offrire `è` senza pressione lunga. Le frasi complete riconosciute, per esempio `come e stato `, rientrano nella correzione contestuale già attivabile/disattivabile. Le congiunzioni ambigue rimangono inalterate.
++- Il suggerimento grammaticale conserva l'oggetto che identifica il suffisso originale e la grafia di ciascuna parola. Prima una trasformazione di maiuscole/minuscole creava un nuovo oggetto e perdeva questa associazione. La scelta sostituisce il suffisso verificato; un doppio tap sullo stesso oggetto consumato non inserisce di nuovo la frase. Un suffisso non più presente non viene cancellato.
++- I termini specialistici e i prestiti generici integrano le proposte del dizionario senza scavalcarle né disabilitare una correzione già attendibile. `famr → fame` può quindi restare correggibile anche quando il lessico aggiuntivo trova `Faraday`. Le alternative rimangono nel menu dei suggerimenti.
++- Continuazioni grammaticali locali dopo ausiliari frequenti: per esempio `come è stat… → stato/stata`, `ho fat… → fatto`. Sono proposte esplicite, non espansioni su spazio. Le scorciatoie personali e le abitudini già apprese conservano la precedenza.
++- Un predicato corretto già completo, come `è stanco`, non viene trasformato in un altro tempo solo per un punteggio lessicale superiore. I nomi propri estranei non sostituiscono automaticamente una parola minuscola; resta disponibile la normale correzione della sola maiuscola, come `antonio → Antonio`.
++- Con contesto italiano riconoscibile, le previsioni della parola successiva scartano un piccolo insieme di parole funzionali inglesi estranee (`has`, `is`, ecc.). Restano prestiti, nomi, parole personali esplicite e frasi inglesi. La preferenza di coerenza linguistica resta rispettata.
++
++## Ambito e prove
++
++La correzione opera sul dispositivo; nessuna chiamata a un modello di rete durante la digitazione. Sono regole grammaticali limitate integrate con i dizionari e la memoria esistenti, non comprensione universale del messaggio o del destinatario.
++
++La ricostruzione della versione precedente ha consentito di riprodurre i problemi prima della modifica. Le verifiche includono il percorso reale `Suggest`, la scelta con un `InputConnection` di un `EditText`, testi ambigui e inglesi, preferenze, parole personali, sequenze native di tocchi rapidi e render Android della barra e della pressione/rilascio. Nel test di sostituzione il metodo di integrazione dell'IME è sostituito da un ponte esplicito verso l'EditText: non è una sessione WhatsApp reale.
++
++Non sono stati cambiati temi, geometrie, soglie della calibrazione o animazioni di pressione. Il controllo dei tocchi sintetici verifica consegna/ordine e rilascio, non la precisione delle dita né gli FPS su telefono. I video sono stati analizzati localmente; non vengono pubblicati insieme a testi, notifiche o statistiche personali.
++
++## Confronto tecnico e prossimi passi
++
++La documentazione pubblica del riferimento distingue adattamento locale dei bersagli invisibili, suggerimenti appresi e una modalità rapida che riduce gli effetti grafici. Non rende disponibile il suo algoritmo e non prova un vantaggio misurabile sul nostro dispositivo. KeyAnt mantiene le soglie conservative e i bersagli visibili coerenti, senza imitare un algoritmo non pubblicato o disattivare automaticamente gli effetti preferiti.
++
++Fonti consultate il 6 dicembre 2026:
++- https://nukeyapp.com/docs/nukey-adapt
++- https://nukeyapp.com/docs/autocorrect-and-suggestions
++- https://nukeyapp.com/docs/nuke-mode
++
++Roadmap: validare sul dispositivo la qualità delle proposte e il numero di correzioni annullate; ampliare i casi linguistici solo con frasi riproducibili e controesempi; misurare frame time/latenza su dispositivo prima di modificare rendering o soglie di tocco. Non trattare cancellazioni/tocchi come percentuale di errori.
++
++Due vecchi test del catalogo imponevano totali fissi di 271 temi e 84 sfere, superati dagli aggiornamenti precedenti (cataloghi invariati in questa versione). I controlli ora consentono aggiunte e verificano unicità, corrispondenza delle etichette e presenza delle identità storiche; rimangono le verifiche su risorse, contrasto e rendering.
++
++I risultati numerici, le verifiche APK e il rollback sono nel checkpoint GitHub di questa versione.
+diff --git a/gradle/keyant-0705.gradle b/gradle/keyant-0705.gradle
+new file mode 100644
+index 0000000..0f1f572
+--- /dev/null
++++ b/gradle/keyant-0705.gradle
+@@ -0,0 +1,11 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  setIncludes(chosen.collect { '**/'+it+'.class' })
++  maxHeapSize='900m'
++  maxParallelForks=1
++  forkEvery=1
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
+diff --git a/tools/verify_icu_0662.py b/tools/verify_icu_0662.py
+index 1e42ae0..be7e499 100644
+--- a/tools/verify_icu_0662.py
++++ b/tools/verify_icu_0662.py
+@@ -47,7 +47,7 @@ public class RegexProbe {public static void main(String[] args)throws Exception{
+         checked.append({'field':name})
+ # Literal runtime expressions in matches/replaceAll/compile (not replacement values).
+ calls=re.compile(r'(?:Pattern\.compile|\.matches|\.replaceAll|\.replaceFirst)\(\s*('+literal+r')\s*(?=[,)])')
+-for filename in files:
++for filename in files+["ItalianWriting.java"]:
+     text=(root/filename).read_text()
+     for match in calls.finditer(text):
+         pattern=json.loads(match.group(1))

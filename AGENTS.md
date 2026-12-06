@@ -48,3 +48,10 @@
 - Le abitudini possono essere ponderate per app e lingua usando i metadati dell'editor, senza dichiarare riconoscimento del destinatario. Cache separate e cancellazione della memoria devono coprire anche i contesti per app.
 - Calibrare inserzioni/cancellazioni soltanto da una correzione esplicita con allineamento univoco dei tocchi reali. Doppie ambigue non addestrano il modello.
 - Il parser deve conservare preposizioni interne e nomi propri, distinguere fine esplicita invalida da durata assente e verificare parole accentate anche al termine dell'orario.
+
+## Affidabilità 0.7.5
+- Il filtro delle singole lettere deve preservare le varianti accentate della stessa iniziale; non usare un semplice confronto testuale per decidere che è estranea.
+- Le proposte grammaticali che sostituiscono un suffisso devono conservare la propria associazione attraverso il percorso reale Suggest e la barra. Verificare anche la scelta ripetuta, il testo cambiato e le maiuscole delle singole parole.
+- I completamenti grammaticali rimangono espliciti e non prevalgono su scorciatoie e abitudini personali. Verificare controesempi con congiunzioni, inglese e nomi propri prima di ampliare le regole.
+- Non dedurre un'autocorrezione da un video quando il fotogramma mostra un tap su un suggerimento. Distinguere difetti di proposta, digitazione, selezione e animazione.
+- I suggerimenti generici di prestiti e termini specialistici non devono disabilitare una correzione attendibile del dizionario. Verificare il percorso completo con e senza un termine aggiuntivo plausibile.

@@ -1,0 +1,500 @@
+{
+  "engine": "libicui18n.so.76",
+  "patterns_compiled": 134,
+  "legacy_error": 66308,
+  "fixed_error": 0,
+  "checks": [
+    {
+      "field": "ItalianTime660.CLOCK"
+    },
+    {
+      "field": "ItalianTime660.PART"
+    },
+    {
+      "field": "ItalianTime660.DATED_PART"
+    },
+    {
+      "field": "ItalianTime660.DURATION"
+    },
+    {
+      "field": "ItalianTime660.QUARTER"
+    },
+    {
+      "field": "ItalianTime660.CLOCK_PAIR"
+    },
+    {
+      "field": "ItalianTime660.END"
+    },
+    {
+      "field": "ItalianTime660.BARE"
+    },
+    {
+      "field": "ContextAction651.START"
+    },
+    {
+      "field": "ContextAction651.NEXT"
+    },
+    {
+      "field": "ContextAction651.TIME"
+    },
+    {
+      "field": "ContextAction651.DATE"
+    },
+    {
+      "field": "ContextAction651.PARTIAL_DOT"
+    },
+    {
+      "field": "ContextAction651.BROKEN_CLOCK"
+    },
+    {
+      "field": "ContextAction651.NAMED_DATE"
+    },
+    {
+      "field": "ContextAction651.WEEKDAY"
+    },
+    {
+      "field": "ContextAction651.TITLE_DATE"
+    },
+    {
+      "field": "PhraseTime656.RELATIVE"
+    },
+    {
+      "field": "PhraseTime656.PARTIAL"
+    },
+    {
+      "field": "PhraseTime656.EXPLICIT_TIME"
+    },
+    {
+      "field": "EventDetails657.PLACE"
+    },
+    {
+      "field": "EventDetails657.VENUE"
+    },
+    {
+      "field": "EventSpan665.ALL"
+    },
+    {
+      "field": "EventSpan665.DAYS"
+    },
+    {
+      "field": "EventSpan665.END_DATE"
+    },
+    {
+      "field": "EventSpan665.DATE_RANGE"
+    },
+    {
+      "field": "EventSpan665.LENGTH"
+    },
+    {
+      "field": "EventSpan665.UNFINISHED_CLOCK"
+    },
+    {
+      "field": "TimeSpelling665.HALF"
+    },
+    {
+      "field": "TimeSpelling665.UNITS"
+    },
+    {
+      "field": "TimeSpelling665.MINUS"
+    },
+    {
+      "field": "EventRange667.END"
+    },
+    {
+      "field": "EventRange667.MONTH_DAY"
+    },
+    {
+      "field": "EventRange667.CLOCK"
+    },
+    {
+      "field": "EventLanguage671.NAME"
+    },
+    {
+      "field": "EventLanguage671.QUOTED"
+    },
+    {
+      "field": "CalendarPhrase672.DEICTIC_WEEKDAY"
+    },
+    {
+      "field": "CalendarPhrase672.DEICTIC_PERIOD"
+    },
+    {
+      "field": "CalendarPhrase672.MONTH"
+    },
+    {
+      "field": "CalendarPhrase672.FOLLOWING"
+    },
+    {
+      "field": "CalendarPhrase672.COUNTED_DAY"
+    },
+    {
+      "field": "CalendarPhrase672.OFFSET"
+    },
+    {
+      "field": "CalendarPhrase672.SPELLED_DAY"
+    },
+    {
+      "field": "CalendarPhrase672.NUMERIC_DATE"
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 12
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 22
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 23
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 24
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 28
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 31
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 46
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 48
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 49
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 50
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 55
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 63
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 63
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 64
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 67
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 75
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 75
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 75
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 83
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 86
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 92
+    },
+    {
+      "file": "ItalianTime660.java",
+      "line": 99
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 15
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 16
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 17
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 18
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 19
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 20
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 36
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 51
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 78
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 81
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 82
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 83
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 102
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 104
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 104
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 105
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 113
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 113
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 114
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 118
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 119
+    },
+    {
+      "file": "ContextAction651.java",
+      "line": 120
+    },
+    {
+      "file": "PhraseTime656.java",
+      "line": 47
+    },
+    {
+      "file": "EventDetails657.java",
+      "line": 8
+    },
+    {
+      "file": "EventDetails657.java",
+      "line": 9
+    },
+    {
+      "file": "EventDetails657.java",
+      "line": 26
+    },
+    {
+      "file": "EventDetails657.java",
+      "line": 27
+    },
+    {
+      "file": "EventDetails657.java",
+      "line": 37
+    },
+    {
+      "file": "EventDetails657.java",
+      "line": 37
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 9
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 16
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 37
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 50
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 52
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 62
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 75
+    },
+    {
+      "file": "EventSpan665.java",
+      "line": 82
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 5
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 19
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 23
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 24
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 25
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 27
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 29
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 30
+    },
+    {
+      "file": "TimeSpelling665.java",
+      "line": 30
+    },
+    {
+      "file": "EventRange667.java",
+      "line": 10
+    },
+    {
+      "file": "EventRange667.java",
+      "line": 11
+    },
+    {
+      "file": "EventRange667.java",
+      "line": 27
+    },
+    {
+      "file": "EventRange667.java",
+      "line": 32
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 8
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 13
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 15
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 19
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 21
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 21
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 24
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 24
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 24
+    },
+    {
+      "file": "EventLanguage671.java",
+      "line": 25
+    },
+    {
+      "file": "CalendarPhrase672.java",
+      "line": 14
+    },
+    {
+      "file": "CalendarPhrase672.java",
+      "line": 20
+    },
+    {
+      "file": "CalendarPhrase672.java",
+      "line": 33
+    },
+    {
+      "file": "CalendarPhrase672.java",
+      "line": 78
+    },
+    {
+      "file": "CalendarPhrase672.java",
+      "line": 81
+    },
+    {
+      "file": "ItalianWriting.java",
+      "line": 7
+    },
+    {
+      "file": "ItalianWriting.java",
+      "line": 8
+    },
+    {
+      "file": "ItalianWriting.java",
+      "line": 11
+    }
+  ]
+}
