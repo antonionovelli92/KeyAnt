@@ -1,0 +1,770 @@
+{
+  "version": "0.7.6",
+  "suites": 42,
+  "tests": 375,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "scope": "Robolectric Android SDK 35, selected regression suites, not every repository test",
+  "execution": "Full 42-class run on reconstructed source after workspace reset; no previous lost test results are included.",
+  "physical_device_test": false,
+  "native_dictionary": "Suggest orchestration uses a controlled DictionaryFacilitator; not a native dictionary accuracy benchmark.",
+  "frame_rate_measured": false,
+  "synthetic_touch_configurations": 8,
+  "icu_patterns_compiled": 134,
+  "classes": [
+    {
+      "name": "helium314.keyboard.keyforma.KeyAnt700Test",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "privatePolicyAndDismissalStayScopedToField",
+        "antSelectionWindowAndFollowupAreConsistent",
+        "antUnderstandsSwitchFollowupWithoutGuessingAfterGeneralQuestion",
+        "groupedCodeNormalizesOnlyInExplicitCodeField",
+        "quotedExamplesNamesAcronymsAndAddressesAreLiteral",
+        "voiceCleansObservedDisfluenciesWithoutInferringUnclearWords",
+        "pillRendersAndActionsHaveSeparateTouchTargets",
+        "codeDetectionRequiresFieldEvidenceAndRejectsOtherNumbers",
+        "refusedCompactLaunchFallsBackToOrdinaryLaunch",
+        "configuredAppLaunchesAndMissingAppDoesNotInventSuccess",
+        "contextualWrittenReviewPreservesLiteralsAndAmbiguity",
+        "oldPillCannotOpenForNewEditor",
+        "temporalCleanupCanBeDisabledAndLiveDoesNotDeleteWords",
+        "compactRequestStaysInsideScreenAndLockedPhoneDoesNotLaunch",
+        "newDefaultPreviewsButExplicitOffStillInsertsDirectly",
+        "antExplicitAppLaunchDoesNotSilentlyChangePreferredApp"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAnt701Test",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "unlabelledPlainNumericGetsAlternativeOnlyWhenProviderActuallyResponds",
+        "ordinaryPasswordInlineIsNotReplacedByAuthenticator",
+        "fullStripCentersBothPillsOnNarrowWideAndRtlLayouts",
+        "fallbackPillHonorsPrivateOffAndInstalledApp",
+        "numericalRepairsRequireUnambiguousMarkersAndProtectLiterals",
+        "numericProtectedFallbackDoesNotPretendToRecognizeAnOtp",
+        "antCanDisableOnlyUnlabelledNumericFallback",
+        "providerSwitchCannotReactivateAfterFieldChangeOrPrivacyOptOut",
+        "oldPaddingReproducesReportedShiftAndNewHostRemovesIt",
+        "antExplainsPasswordAlternativeAndSettingsRemainSearchable",
+        "nativeNumericKeyboardAndPillShareCenterAtEachScreenWidth",
+        "personalNamesAndQuotesAreNotConsumedByRestartCleanup",
+        "correctionHandlesObservedCommonCaseAndArticleRestartWithoutInventingWords",
+        "namedSegmentedOtpFieldsAreRecognizedWithoutAppSpecificRules",
+        "switchingBackRestartsGlowOnlyWhileAttached",
+        "inlineResponseOffersAuthenticatorAndRetainsProviderSwitch"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAnt702Test",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "dismissCodeRestoresAuthenticatorWithoutWritingOrCopying",
+        "expirationReturnsToPreservedPasswordChoice",
+        "newerClipboardTakesOverAndLaterNotificationTakesBack",
+        "notificationExtractorSupportsMessagingAndMailWithoutProviderSpecificRules",
+        "emptyResponseDoesNotSuppressAnAlreadyArrivedCode",
+        "fieldMetadataCanSwitchChannelWithoutAnEditorRestart",
+        "stalePillCannotInsertInDifferentEditorOrConnection",
+        "lateProviderResponseCannotCoverAReceivedCode",
+        "notificationEventReplacesAuthenticatorWithoutReopeningKeyboardAndRestoresIt",
+        "deliveryMetadataSuppressesAuthenticatorButKeepsGenericCodeRecognition",
+        "nextNotificationReplacesPreviousAndDetachedCodeCannotConsumeIt",
+        "privateVerificationOffersMaskedNotificationWithoutHistory",
+        "changedMetadataAndLockedDeviceCannotUseAnOldCodePill",
+        "notificationNeverLeaksIntoManualIncognitoOrOrdinaryPassword",
+        "privateOptOutAndOtpOptOutAreRespected",
+        "compactCapsuleIsCenteredAndBoundedAcrossThemesWidthsAndDirections",
+        "listenerRefreshesStripForSmsWhatsAppAndEmailNotifications"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAnt703Test",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "modelReadinessRequiresAllFilesAndVerifiedMarker",
+        "allEffectsRenderWithSharedNativeRendererInLightAndDark",
+        "silenceDefaultIsShorterButExplicitPreferenceSurvives",
+        "repeatedPartialDoesNotRewriteField",
+        "actualPillPreservesControlsAndShowsLiveMessageAtPhoneAndFoldWidths",
+        "passwordTransitionStopsWrites",
+        "antEffectUpdatesActiveMakerWithoutChangingGeometry",
+        "movedCursorNeverOverwritesExistingText",
+        "unicodeAndMidFieldSpacingArePreserved",
+        "newConnectionInvalidatesSession",
+        "antCanChangeDestinationAndEffectButNeverDownloadsModel",
+        "cancelledBeforeFirstPartialPreservesSelection",
+        "modelHashVerificationRejectsCorruptSameLengthBytes",
+        "editedHostTextNeverGetsReverted",
+        "antOffKeepsEffectAndUnrelatedThemeCommandDoesNotChangeVoice",
+        "partialRevisionsReplaceOnlyDictatedSpan",
+        "selectedTextIsRestoredOnCancel",
+        "partialSnapshotFallsBackWithoutWriting"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntAccess704Test",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "lateInflationFromOldResponseCannotReplaceNewResponse",
+        "recentClipboardCodeStillOverridesAndFallsBackAfterRemoval",
+        "delayedProviderCannotReturnAfterEditorChanges",
+        "normalProviderDetachDoesNotInvalidatePreservedOffer",
+        "dismissRemainsExplicitAndMessageFieldDoesNotOfferPassword",
+        "fallbackHasSymmetricTargetsAndFitsPhoneFoldAndNumericWidths",
+        "destroyedProviderSurfaceRestoresPasswordShortcutButRecreationDoesNot",
+        "requestedButEmptyProviderImmediatelyRestoresSafeInCloud",
+        "wrongPasswordRetryAndClipboardConsumptionKeepManagerAvailable",
+        "delayedAndroidProviderSurvivesWhenFallbackIsDisabled",
+        "validProviderWinsOnlyAfterInflationAndEmptyResponseRestoresShortcut",
+        "failedOrNeverInflatedProviderCannotReserveAnEmptyRow"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntAccess706Test",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "privateMenuMasksCodesAndOptOutOrLockBlocksRecovery",
+        "menuFromOldEditorDoesNotChangeNewField",
+        "explicitChoiceSurvivesLateProviderButResetsInAnotherEditor",
+        "newerClipboardStillWinsAfterExplicitRecovery",
+        "unlabelledPrivateNumberNeedsProviderOrExplicitMessageChoice",
+        "providerFromPreviousEditorDoesNotAuthorizeUnknownPrivateNumber",
+        "hiddenMessageFallbackDoesNotSuppressNewCodeAndCanBeRecovered",
+        "recentBoundIsThreeAndOldDetachedPillCannotConsumeNewCode",
+        "messageAndCodePillsRemainCenteredAtPhoneAndFoldWidths",
+        "titleHintAndLatestDigitsAreCombinedWithoutRevivingEarlierMessage",
+        "expiryTimerPurgesCodesWithoutAHistoryRead",
+        "unlabeledPrivateNumericFieldWithProviderAcceptsIncomingOtp",
+        "ordinaryPasswordCannotExposeNotificationEvenWithExplicitMessageMode",
+        "automaticMessageFallbackRespectsOtpOptOut",
+        "recoveryDoesNotExtendExpiryAndClearPurgesRecovery",
+        "hiddenNotificationContentNeverBecomesInventedCode",
+        "fullAuthenticatorCopyThenNotificationThenNextDeliveryWins",
+        "messageFieldHasRecoverableFallbackWithoutReturningToAuthenticator"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntActionPrivacy651Test",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "rapidTypingCoalescesAndNeverLaunchesWithoutTap",
+        "hiddenActionCannotInterceptTheNormalToolbarArrow",
+        "disablingFeatureRetiresOffer",
+        "editorSwitchCancelsQueuedReadAndTapRevalidates",
+        "passwordsNoLearningFieldsAndIncognitoNeverReadText"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntAlignment704Test",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "extraTapIsSkippedWithoutInventingCoordinates",
+        "missingLetterOnlyShiftsObservedCoordinates",
+        "exactAndSingleSubstitutionKeepCoordinates",
+        "ambiguousDoublesAndMultipleEditsAreNotTrainingEvidence",
+        "uniqueInsertionAndDeletionAlignAtEveryPosition"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntCalendar671Test",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "namedEventSavesSeparateTitleAndAddress",
+        "unifiedReminderSavesParsedTitleAndOneHour"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntCalendar672Test",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "countedWeekdaysAndRelativeDatesUseTheExplicitClock",
+        "overnightRangeAndCommandLinker",
+        "relativeDatesKeepTheClockAndYear",
+        "calendarMonthsClampAtMonthEnd",
+        "datesClockTyposAndLiteralTitleRemainDistinct",
+        "rgbRemembersOnlyTouchedCells",
+        "durationAndQuotedDates"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntCalendar691Test",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "deicticWeekdaysAreDatesNotTitles",
+        "sameDayAndNextOccurrenceRemainDifferent",
+        "typingSequenceAndRealVideoSentence",
+        "quotedTemporalWordsAreNotReinterpreted",
+        "demonstrativesInsideActualTitleSurvive"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntCalibration644Test",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "trainedSharedEdgeWorksWithoutPredictionsButCentersAndPasswordsStayExact",
+        "oneTrainedNeighborCannotStealFromAnUntrainedLetterOrSplitLayout"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntContext657Test",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "canceledGoogleResultPreservesTheRealStatusInsteadOfGenericCancellation",
+        "missingAuthorizationKeepsFailureInPreviewAndNeverWrites",
+        "explicitDetailsAndInvalidDurationStayDistinctFromReminderContents",
+        "explicitLocationAndDurationReachTheCalendarProvider",
+        "nerdCatalogueHasUniqueIdsAndAllTextures",
+        "fiveCalendarMonthsReachProviderWithTheSameDatesAsThePill",
+        "closedCommandCanBeReopenedAfterAFullStop",
+        "activeTypingUpdatesContextBeyondTwentySeconds",
+        "automaticPreviewCanCloseWithoutLosingContextOrReopeningOnTyping",
+        "manualIconKeepsSuggestionsAndLatestTextUntilUserConfirms",
+        "numericKeyboardKeepsTheReminderThroughEveryDigit",
+        "liveCorrectionIsTappableIndependentlyOfConfirm"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntCorrection641Test",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "defaultPreservesAppsPolicy",
+        "optInEnablesProseInKeepAndUnrelatedApps",
+        "incognitoNeedsSeparateConsent",
+        "specialEditorsAreNeverForced",
+        "masterSwitchesStillWin",
+        "fullscreenAppCompletionsDoNotStealForcedProseSuggestions"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntInline654Test",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "taskTimeoutIsUncertainAndCannotAutoRetry",
+        "tasksStoresOnlyTheDayAndNeverPretendsToSetAlarm",
+        "changedEditorCannotRestoreDraft",
+        "inlineReviewAndDetailsRenderWithoutExternalDialog",
+        "openingInlineReviewNeverStartsAnActivityOrWrites",
+        "noTokenMeansNoNetworkAndNoSave",
+        "authorizedTasksListsThenSavesOnceOnlyAfterTap",
+        "taskDayWithoutTimeIsRecognized",
+        "detachedCardAndDoubleTapKeepSingleCalendarWrite",
+        "titleEditingConsumesKeyboardTextWithoutCommittingToEditor"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntInterval679Test",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "commandsKeepTitleAndTolerateTemporalSpelling",
+        "delaysAreDistinctFromLengths",
+        "longDurationsUseCalendarDates",
+        "screenshotAndOvernight",
+        "inclusiveNamedAndNumericDateRanges",
+        "dateOnlyCalendarDoesNotInventClockOrTaskDeadline"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntItalian705Test",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "unrelatedProperNameIsSuggestionOnly",
+        "questionOffersCopulaWithoutLongPress",
+        "completeQuestionCanRepairCopula",
+        "languageFilterKeepsEnglishAndExplicitUserWords",
+        "existingCorrectPredicateIsNotChangedIntoAnotherTense",
+        "ordinaryCorrectionsStayAvailableAndValidPredicatesStayStable",
+        "italianAlternativesDoNotRewriteAmbiguousConjunctionsOrEnglish",
+        "initialVowelKeepsAccentsButRejectsUnrelatedLetters",
+        "featureSwitchRestoresOriginalItalianBehavior",
+        "continuationsAreBoundedPrefixMatchesAndRespectCase",
+        "italianSentenceDoesNotFallBackToEnglishFunctionPredictions"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntLanguage706Test",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "existentialPhrasesKeepSuffixAndCase",
+        "grammarOptOutAndEnglishContextsAreRespected",
+        "colloquialConjunctionsAndPronounsRemainUntouched",
+        "apostropheVariantsSharePredictionsAndPersonalHabitsWin",
+        "chosenExistentialPhraseReplacesOnlyItsAnchorAndCannotRepeat",
+        "ambiguousCeIsExplicitNeverAutomatic"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntMemory704Test",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "appSpecificPhraseLinksAndCacheAreSeparated",
+        "singleSessionInitialDoesNotBecomeAConfidentHabit",
+        "forgettingClearsScopedLinksAndInitialCaches",
+        "initialBCompletesRepeatedBuongiornoWithoutManualDictionaryEntry",
+        "appSpecificStartersOutrankGlobalButDoNotEraseOldHabits",
+        "languageScopedInitialsDoNotInventCrossLanguageGreetings",
+        "prefixesAreNeverAutomaticallyExpandedOnSpace",
+        "unrelatedSingleLettersCannotOccupyInitialCandidates",
+        "noPersonalizedLearningAndPasswordsDoNotReadOrWriteMemories"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntParser704Test",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "incompleteAndUnrelatedSentencesNeverBecomeActions",
+        "systematicSpokenHoursMinutesAndDurations",
+        "colonCommandsHaveTheSameMeaning",
+        "spelledIntervalsAndMidnightUseExplicitEnd",
+        "initialDiIsRemovedOnlyForActionsAndNeverInternalNames",
+        "subtractionClockAndDayPartAreConsumedTogether",
+        "multiDayDateOnlyAndClockRangesStayDistinct",
+        "defaultHourDoesNotReplaceInvalidOrConflictingEnds",
+        "quotedTitlesKeepTheirLiteralPrepositionsAndTimes",
+        "conversationalDurationsAndSpellingHaveOneInterpretation"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntPrediction681Test",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "messageOpenersFollowEditorAndSentenceBoundary",
+        "singleNativePredictionRemainsTappableAlongsideContextualAlternatives",
+        "literalAndSingleAlternativeBothHaveVisibleButtonsOnTheNarrowStrip",
+        "draftUsesLongestPreviousPhraseAndKeepsNames"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntPrivate669Test",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "copiesWithIdenticalTimestampsStillInvalidateOldPill",
+        "publicScreenshotRemainsAvailablePrivatelyWithoutExposingThumbnail",
+        "privateCopyHasMaskedPillWithoutHistoryOrFingerprint",
+        "typingRetiresPrivateOfferWithoutMutatingMediaStore",
+        "groupedAuthenticatorCodePastesNormalizedPrivatelyWithoutHistory",
+        "stalePillNeverPastesIntoAnotherEditor",
+        "loginPrivacyDoesNotEnableCorrections",
+        "changedClipboardAndOptOutPreventPaste"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntRapid705Test",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "interruptedMotionRemainsBoundedAndSettlesForEveryMaterial",
+        "nativePressReleaseFramesUseSameGeometryInLightAndDark",
+        "actualFastTouchStreamKeepsRepeatedLettersAndSpaceAcrossProfiles"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntResponse654Test",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "effectsStayInsideKeyAndStopAtRest",
+        "renderTemporalMaterialSequence",
+        "impulseEndsAndRapidRetouchStartsFromDisplayedPosition"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntSuggestion705Test",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "grammarRetainsCaseOfEachWordNotCaseOfLastWord",
+        "questionInitialShowsAccentAndPreservesLiteral",
+        "conjunctionDoesNotGainForcedGrammar",
+        "staleGrammarCannotEditChangedText",
+        "completedWordNeverExpandsJustBecauseAnotherFormStartsWithIt",
+        "actualPipelineKeepsGrammarAnchorAndReplacesOnlyOriginalSuffix",
+        "grammaticalCompletionOutranksIrrelevantNativeLongWordsWithoutAutocommit",
+        "repeatedPersonalPhraseStaysAheadOfGenericGrammar"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntTime660Test",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "explicitEndOverridesDefaultAndCrossesMidnight",
+        "relativeQuantitiesAreComposedRatherThanAnExampleList",
+        "eveningWordsBareHoursAndDurationShareOneInterpretation",
+        "addressNumbersAndDurationDoNotBecomeStartTimes"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntTime662Test",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "everyPrefixFromVideoIsSafeAndCompletePhrasesKeepTheirMeaning",
+        "bareClockDoesNotConsumeDatesOrQuantities"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntTime664Test",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "everydayHalfHourSpellingsAgreeAndDoNotPolluteTitle",
+        "durationHalfHourAndEndAcrossMidnight",
+        "doesNotGuessAnUnfinishedQuantity",
+        "compositeHoursAndQuarters",
+        "explicitWeekdayMustAgreeAndDateWordsLeaveTitle"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntTime665Test",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "explicitClockPairIsEndNotMinutes",
+        "allDayInclusiveListAndExclusiveEnd",
+        "locationDoesNotEatTheEvent",
+        "allDayRejectsGapsReversalsAndImpossibleDates",
+        "timedMultiDay",
+        "missingDurationIsOneHour",
+        "shortDurationsAndSpelling",
+        "allDayDoesNotUseLocalDstLength",
+        "accentedAndPlainWeekdaysAgree",
+        "triggersAreCompositional"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntTime667Test",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "invalidOrIncompleteEndpointNeverDefaultsToAnHour",
+        "incrementalVideoPhrasesNeverThrow",
+        "videoRelativeStartAndTomorrowEndpoint",
+        "nextMonthRollsYearAndKeepsPlace",
+        "spatialDestinationIsNotAnEndDate",
+        "ordinaryDurationAndMidnightIntervalsRemainValid",
+        "dateEndpointUsesSpeechDayNotStartDay",
+        "videoCurrentMonthEndpoint"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntTouch704Test",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "ambiguousDoublesNeverTrainEvenAfterRepeatedConfirmation",
+        "extraTapIsNotAttributedToNeighbor",
+        "omittedLetterLearnsOnlyExistingCoordinates"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntUpgrade650Test",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "exportThemeAndRotationSheets",
+        "newMaterialsAndMakerPreserveControls",
+        "privatePasteIsFallbackNotDuplicate",
+        "italianContextPreservesCapsAndRemainsConservative",
+        "raysAreCachedAndRemainUnitLength",
+        "cachedPredictionsRespectContextLearningAndPrivacy",
+        "fastRepeatedPressesRemainIndependentAndSettle",
+        "lightEffectsHaveDistinctGeometryAndExpire"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntV52Test",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "discountCannotReplaceChangedSelectionOrAnotherEditor",
+        "voiceTranslationSubmitsAutomaticallyAndTypingCancels",
+        "webCopyRejectsUnsafeSchemes",
+        "voiceIntentUsesPartialResultsAndFormatting",
+        "pillMorphPreservesGlyphScaleAndFinishesOnce",
+        "trackballSelectsSoftWrappedTextUpToBeginningAndDeletes",
+        "copiedEmbeddedImageHasBoundedBytes",
+        "inlineProviderOrderSurvivesOutOfOrderInflation",
+        "renderNewThemesAndCapsLock",
+        "renderFusionAndClassicAtFoldWidths",
+        "discountUsesDecimalArithmeticAndRejectsAmbiguity",
+        "cookiesSurviveResearchPaneRecreation",
+        "occasionalWordsStayOutOfGeneralSuggestions",
+        "italianGrammarUsesContextWithoutChangingAmbiguousConjunctions",
+        "blankTranslationAndLoadingDotsStayWithinPill",
+        "normalBallMovesAcrossWrappedLinesWithoutSelecting",
+        "livePillColorTracksRgbAndTheme",
+        "resultCardFitsShortTextAndHasThreeActions"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntV54Test",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "imageSupportDoesNotPretendToAcceptVideo",
+        "recognitionBeyondOneMinuteKeepsPartialsAndSubmitsOnce",
+        "exportWebTargetScript",
+        "cancelledVoiceCannotSubmitLateResult",
+        "lightImpulsesRemainBoundedWithFastTyping",
+        "contextCorrectsCopulaAfterNextWordAndPreservesConjunctions",
+        "cardShapesPositionsRemainInsideEveryOrientation",
+        "dictationEnterStopsOrInsertsButNeverSearches",
+        "previewTouchActuallyStartsRgbWave",
+        "twoWordMemoryIsSpecificAndForgetClearsContext",
+        "ambiguousAuxiliaryIsOfferedButNotApplied",
+        "renderDictationAndWebMenuWithoutDuplicateControls",
+        "greetingQuestionsDoNotChangeIndirectSpeech",
+        "webMenuStaysInSameWindowAndCanBeClosed",
+        "longDictationRequestsPartialsAndConfigurableSilence"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntV57Test",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "invalidCalculationsAreBounded",
+        "directSelectionDoesNotReadEntireEditor",
+        "utilityOnlyWritesOnExplicitInsertAndCopiesDecimalResult",
+        "choosingDictionaryOpensCapturedWord",
+        "decimalCalculatorAndBills",
+        "onlyTravellingLightsRequireFullInvalidation",
+        "rapidNativeTouchesPreserveEveryLetterAcrossFoldSizes",
+        "utilityRejectsChangedEditorAndPassword",
+        "improvementAcceptsTypedText",
+        "choosingImprovementRunsOnCapturedSelection",
+        "overflowExcludesPinnedAndRestoresUnpinned",
+        "selectionFallbackUsesOnlySelectedSlice",
+        "utilityCardIsBoundedAndRenders",
+        "longPressUsesNativeSetting",
+        "renderNewThemePairs"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntV611Test",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "personalApostrophesLearnAndKeepDialectWithoutForcedDictionaryReplacement",
+        "newToolsAreUnpinnedAndHaveRealActionsAndSearchEntries",
+        "heatmapPersistsOnlyAggregatesSeparatesGeometryAndClearsPendingSave",
+        "repairsExactVideoQuestionAndShortSportsSubjects",
+        "newIllustrationRendersOnNativeKeysInNormalAndSplitGeometry",
+        "toolbarOpacityAndFinishAreOptionalReversibleAndCacheSafe",
+        "keepsRealQuestionsResponsesExplicitCommandsAndLists",
+        "heatmapIsOptInAndExcludesEveryPrivateClass",
+        "stoppedSessionAndDisabledLearningNeverAddTouches",
+        "legacyCatalogArtworkLoadsAlongsideNewThemes",
+        "newSpheresUseFullSurfaceAndGenerateReviewAssets",
+        "nativePointerTapsCountExactlyOnceWithoutChangingDeliveredCharacters",
+        "italianAuxiliariesRequireAnExplicitMatchingSubject",
+        "additionalRgbModesLightUnpressedKeysAndRespectOff"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntV616Test",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "androidGlassLightAndPopupRemainTranslucent",
+        "videoCropFillsWideCardAndKeepsPlayAndDurationInViewport",
+        "calibrationNeverLearnsPrivateOrAmbiguousCorrections",
+        "paletteRestoresCustomLinkedAndConsoleAndResetIsScoped",
+        "extendedSuggestionsRetainEveryCandidateAndSelectionAcrossThemes",
+        "renderPillTransitionAndFullClipboardCards",
+        "duplicateCandidatesDoNotManufactureConfidence",
+        "renderAndroidGlassActualLayoutAndPressedKey",
+        "androidGlassShiftLightsOnlyWhenActiveAndSymbolsStayGray",
+        "calibrationCannotStealKeyCentersEvenAfterManySamples",
+        "numberRowColorNeverBleedsIntoSymbolKeyboard",
+        "cachedPastePillRestoresAfterInterruptedDismissal",
+        "multipinKeepsCardsStableAndNormalLongPressStillPins",
+        "calibrationNeedsExplicitConfirmationAndPersistsOnlyAggregates",
+        "currentLegacyPaletteSurvivesFirstThemeSwitch",
+        "pillCloseDuringOpeningHasNoScaleOrAlphaJumpAndNoStaleCompletion",
+        "calibrationRequiresRepeatedEvidenceAndIsGeometrySpecific",
+        "landscapePopupLiftIsSmallAndPortraitUnchanged"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntV630Test",
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "manualVocabularyIsNotTruncatedTo100ButBinderBatchIsBounded",
+        "selectionRingRemainsVisibleAtLowOpacityAndEverySkin",
+        "missingLocalModelReturnsFullOriginalWithoutDownload",
+        "cleanupPreviewCanInsertOriginalAndDoesNotLearnRawSpeech",
+        "longDictationOriginalCanStillBeEdited",
+        "actualDoubleTapTogglesSelection",
+        "explicitCorrectionsConsolidateWithoutWaitingForDays",
+        "previewNeverInsertsIntoChangedEditor",
+        "aiGuardRejectsChangedNumbersAndNegations",
+        "rgbLinkAndPersonalColorDoNotOverwriteSphere",
+        "oldTransitionsMigrateOnceWithoutLosingCounts",
+        "growingCorrectionMemoryNeverWipesExistingChoices",
+        "disabledLearningAndPrivateFieldsDoNotObserve",
+        "manualNameSpellingWinsOverLearnedCase",
+        "observedJokeSurvivesWithoutGeneralPromotion",
+        "personalNamesSurviveSpellingAndVoiceCleanup",
+        "lightCleanupPreservesFactsNegationAndQuotedFillers",
+        "sentenceStartersAdaptPerLanguageAndDisappearWhenForgotten",
+        "longDictationChunksPreserveEveryCharacter",
+        "memoryHasNoOld1600RowEvictionAndPersistsOnReopen",
+        "independentDaysAndContextsConsolidateCanonicalNames",
+        "midnightSelectionHasAutomaticContrast"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntVisual705Test",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "actualSuggestionStripShowsAccentAndCompletionAtBothWidths"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntVocabulary705Test",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "exoticCompletionDoesNotOutrankEverydayNativeCandidate",
+        "specialistHintDoesNotDisableConfidentOrdinaryCorrection",
+        "absentNativeDictionaryStillOffersSpecialistTermsExplicitly"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.keyforma.KeyAntWriting670Test",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "passwordAndExpiredRecoveryAreExcluded",
+        "namesAndSpecialistPrefixesTolerateOnePlausibleMistake",
+        "replacementCanUndoAndRedoWithLongTextAndEmoji",
+        "replacementNeverRestoresIntoAnotherEditorOrChangedText",
+        "recencyDemotesOldWordsWithoutErasingThem",
+        "privateFieldsNeverOfferEmailOrLearnNewAddress",
+        "ctrlLettersReachRecoveryBeforeNativeUndo",
+        "recentHabitOutranksOldMoreFrequentHabit",
+        "dottedEmailCompletesFromTwoCharactersAndConnectorsStayInWord"
+      ]
+    },
+    {
+      "name": "helium314.keyboard.latin.SuggestionCase647Test",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "methods": [
+        "learnedCompletionUsesComposerCaseAndKeepsStoredSpelling"
+      ]
+    }
+  ]
+}

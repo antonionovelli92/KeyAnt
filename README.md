@@ -1,3 +1,11 @@
+# KeyAnt 0.7.6
+
+Codici nuovi con precedenza su Authenticator, criteri coerenti nei campi numerici protetti, menu **Codici e accesso** per cambio canale e recupero temporaneo. Proposte esplicite ce/c’è e continuazioni italiane con protezione delle forme pronominali. VersionCode 133; firma originale.
+
+[Novità e limiti](docs/AGGIORNAMENTO-0.7.6.md), [continuità e rollback](docs/CONTINUITA-0.7.6.md), [375 metodi di test](docs/TEST-0.7.6.json), [verifiche APK](releases/KeyAnt-0.7.6.json), [render sintetici](docs/visual-0.7.6.html). APK consegnata direttamente in chat. Nessuna prova fisica o lettura garantita di notifiche oscurate da Android.
+
+---
+
 # KeyAnt 0.7.5
 
 Accenti e/è recuperati tra i suggerimenti, scelta grammaticale con sostituzione del suffisso verificato, continuazioni italiane più pertinenti e lessico aggiuntivo subordinato alle correzioni ordinarie. Protezioni contro sostituzioni estranee di parole già corrette. VersionCode 132; firma originale.

@@ -55,3 +55,10 @@
 - I completamenti grammaticali rimangono espliciti e non prevalgono su scorciatoie e abitudini personali. Verificare controesempi con congiunzioni, inglese e nomi propri prima di ampliare le regole.
 - Non dedurre un'autocorrezione da un video quando il fotogramma mostra un tap su un suggerimento. Distinguere difetti di proposta, digitazione, selezione e animazione.
 - I suggerimenti generici di prestiti e termini specialistici non devono disabilitare una correzione attendibile del dizionario. Verificare il percorso completo con e senza un termine aggiuntivo plausibile.
+
+## Affidabilità 0.7.6
+- Authenticator e notifiche OTP devono usare evidenza coerente del medesimo editor; un provider del campo precedente non autorizza il successivo.
+- Non dedurre il canale dal nome dell'app o dal numero di caselle. Codici nuovi leggibili hanno precedenza, con scelta esplicita reversibile per campi ambigui.
+- Recupero significa riproporre una pillola da confermare, senza incollare o rinnovare la scadenza. Coda limitata, scadenza attiva, preferenze e privacy rispettate; una copia successiva torna a prevalere.
+- Non promettere lettura di notifiche oscurate da Android e non aggirare le protezioni.
+- Ce/c'è richiede controesempi pronominali, scelte esplicite e ancoraggio al testo; non riscrivere automaticamente forme ambigue.
