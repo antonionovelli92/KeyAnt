@@ -1,3 +1,18 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 0fe6b32..2774915 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -55,3 +55,10 @@
+ - I completamenti grammaticali rimangono espliciti e non prevalgono su scorciatoie e abitudini personali. Verificare controesempi con congiunzioni, inglese e nomi propri prima di ampliare le regole.
+ - Non dedurre un'autocorrezione da un video quando il fotogramma mostra un tap su un suggerimento. Distinguere difetti di proposta, digitazione, selezione e animazione.
+ - I suggerimenti generici di prestiti e termini specialistici non devono disabilitare una correzione attendibile del dizionario. Verificare il percorso completo con e senza un termine aggiuntivo plausibile.
++
++## Affidabilità 0.7.6
++- Authenticator e notifiche OTP devono usare evidenza coerente del medesimo editor; un provider del campo precedente non autorizza il successivo.
++- Non dedurre il canale dal nome dell'app o dal numero di caselle. Codici nuovi leggibili hanno precedenza, con scelta esplicita reversibile per campi ambigui.
++- Recupero significa riproporre una pillola da confermare, senza incollare o rinnovare la scadenza. Coda limitata, scadenza attiva, preferenze e privacy rispettate; una copia successiva torna a prevalere.
++- Non promettere lettura di notifiche oscurate da Android e non aggirare le protezioni.
++- Ce/c'è richiede controesempi pronominali, scelte esplicite e ancoraggio al testo; non riscrivere automaticamente forme ambigue.
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
 index 9bfe042..6bd1ad2 100644
 --- a/app/build.gradle.kts
@@ -447,6 +462,142 @@ index 7708150..f20f1b9 100644
  
          if (addCloseButton) {
              val wrapper = LinearLayout(context)
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntAccess706Test.kt b/app/src/test/java/helium314/keyboard/keyforma/KeyAntAccess706Test.kt
+new file mode 100644
+index 0000000..230e32a
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntAccess706Test.kt
+@@ -0,0 +1,62 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma
++import android.app.Notification
++import android.content.*
++import android.os.*
++import android.text.InputType
++import android.view.*
++import android.view.inputmethod.*
++import android.widget.*
++import helium314.keyboard.latin.*
++import helium314.keyboard.latin.settings.Settings
++import org.junit.*
++import org.junit.Assert.*
++import org.junit.runner.RunWith
++import org.mockito.Mockito.*
++import org.robolectric.*
++import org.robolectric.annotation.*
++import org.robolectric.util.ReflectionHelpers
++import java.time.Duration
++@RunWith(RobolectricTestRunner::class)
++@Config(sdk=[35],qualifiers="w400dp-h900dp-port-mdpi",shadows=[helium314.keyboard.ShadowInputMethodManager2::class])
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++class KeyAntAccess706Test {
++ lateinit var f:KeyAnt702Test
++ @Before fun setup(){f=KeyAnt702Test();f.setup()}
++ @After fun close(){f.close()}
++ fun response():Boolean=ReflectionHelpers.callInstanceMethod(f,"response",ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType,false))
++ fun visible():View=f.strip.findViewById<ViewGroup>(R.id.suggestions_strip).getChildAt(0)
++ fun capsule(v:View)=((v as ViewGroup).getChildAt(1) as FrameLayout).getChildAt(0)
++ fun labels(v:View):String=(if(v is TextView)v.text.toString() else "")+(v.contentDescription?:"")+(if(v is ViewGroup)(0 until v.childCount).joinToString(" "){labels(v.getChildAt(it))} else "")
++ fun receive(value:String){OtpStore.offer(value);Shadows.shadowOf(Looper.getMainLooper()).idle()}
++ fun advance(){org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(1))}
++ fun copy(value:String){f.clipboard.setPrimaryClip(ClipData.newPlainText("manual",value));ReflectionHelpers.setField(f.clipboard.primaryClip!!.description,"mTimeStamp",System.currentTimeMillis());Shadows.shadowOf(Looper.getMainLooper()).idle();f.ime.refreshKeyAntExternalSuggestions()}
++ fun privateNumber(){f.editor.inputType=InputType.TYPE_CLASS_NUMBER;f.editor.hintText=null;f.editor.imeOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;Settings.getInstance().loadSettings(f.c,java.util.Locale.ITALIAN,InputAttributes(f.editor,false,f.c.packageName))}
++ @Test fun unlabeledPrivateNumericFieldWithProviderAcceptsIncomingOtp(){privateNumber();assertTrue(response());assertTrue(labels(visible()).contains("Authenticator"));receive("706101");assertTrue(visible() is PastePill);assertTrue(labels(visible()).contains("Codice ricevuto"));assertFalse(labels(visible()).contains("706101"));capsule(visible()).performClick();verify(f.ime).onTextInput("706101")}
++ @Test fun unlabelledPrivateNumberNeedsProviderOrExplicitMessageChoice(){privateNumber();receive("706102");assertFalse(visible() is PastePill);f.ime.chooseKeyAntAccess706("messages");assertTrue(visible() is PastePill);assertTrue(f.ime.keyAntVerificationField706())}
++ @Test fun providerFromPreviousEditorDoesNotAuthorizeUnknownPrivateNumber(){privateNumber();response();val next=EditorInfo().apply{inputType=InputType.TYPE_CLASS_NUMBER;imeOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;packageName="other.app"};doReturn(next).`when`(f.ime).currentInputEditorInfo;assertFalse(f.ime.keyAntVerificationField706());receive("706120");assertFalse(visible() is PastePill)}
++ @Test fun ordinaryPasswordCannotExposeNotificationEvenWithExplicitMessageMode(){privateNumber();f.editor.inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD;f.editor.hintText="Password";response();f.ime.chooseKeyAntAccess706("messages");receive("706103");assertFalse(visible() is PastePill);assertFalse(AccessCodes706.canRecover(f.ime))}
++ @Test fun fullAuthenticatorCopyThenNotificationThenNextDeliveryWins(){response();copy("706104");capsule(visible()).performClick();verify(f.ime).onTextInput("706104");advance();receive("706105");assertTrue(visible() is PastePill);capsule(visible()).performClick();verify(f.ime).onTextInput("706105");advance();receive("706106");assertTrue(labels(visible()).contains("706106"));assertFalse(labels(visible()).contains("Authenticator"))}
++ @Test fun messageFieldHasRecoverableFallbackWithoutReturningToAuthenticator(){response();f.editor.hintText="Codice via SMS";f.ime.refreshKeyAntExternalSuggestions();assertEquals("keyant-message-codes",visible().tag);receive("706107");capsule(visible()).performClick();assertEquals("keyant-message-codes",visible().tag);f.editor.hintText="Authenticator code";f.ime.refreshKeyAntExternalSuggestions();assertTrue(labels(visible()).contains("Authenticator"))}
++ @Test fun explicitChoiceSurvivesLateProviderButResetsInAnotherEditor(){f.ime.chooseKeyAntAccess706("messages");response();assertEquals("keyant-message-codes",visible().tag);doReturn(EditorInfo().apply{inputType=InputType.TYPE_CLASS_TEXT;hintText="Password"}).`when`(f.ime).currentInputEditorInfo;assertEquals("auto",f.ime.keyAntAccessMode706());f.ime.refreshKeyAntExternalSuggestions();assertNotEquals("keyant-message-codes",visible().tag)}
++ @Test fun hiddenMessageFallbackDoesNotSuppressNewCodeAndCanBeRecovered(){f.ime.chooseKeyAntAccess706("messages");(visible() as ViewGroup).getChildAt(0).performClick();assertEquals("hidden",f.ime.keyAntAccessMode706());receive("706108");assertTrue(visible() is PastePill);(visible() as ViewGroup).getChildAt(0).performClick();assertNull(OtpStore.current(f.c));assertFalse(visible() is PastePill);val old=OtpStore.recent(f.c).single();val stamp=old.timestamp;advance();ReflectionHelpers.getField<TypingBarState>(f.ime,"mTypingBar").typed(System.currentTimeMillis());advance();assertTrue(OtpStore.restore(f.c,old));f.ime.refreshKeyAntExternalSuggestions();assertTrue(visible() is PastePill);assertEquals(stamp,OtpStore.current(f.c).timestamp)}
++ @Test fun newerClipboardStillWinsAfterExplicitRecovery(){receive("706122");val old=OtpStore.current(f.c);OtpStore.retire(old);advance();assertTrue(OtpStore.restore(f.c,old));f.ime.refreshKeyAntExternalSuggestions();assertTrue(labels(visible()).contains("706122"));advance();copy("706123");capsule(visible()).performClick();verify(f.ime).onTextInput("706123");verify(f.ime,never()).onTextInput("706122")}
++ @Test fun recoveryDoesNotExtendExpiryAndClearPurgesRecovery(){receive("706109");val x=OtpStore.current(f.c);OtpStore.retire(x);org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(4));assertTrue(OtpStore.restore(f.c,x));org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(2));assertFalse(OtpStore.restore(f.c,x));assertTrue(OtpStore.recent(f.c).isEmpty());receive("706110");OtpStore.clear();assertTrue(OtpStore.recent(f.c).isEmpty())}
++ @Test fun expiryTimerPurgesCodesWithoutAHistoryRead(){receive("706121");OtpStore.retire(OtpStore.current(f.c));Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(6));assertTrue(ReflectionHelpers.getStaticField<java.util.ArrayDeque<OtpStore.Code>>(OtpStore::class.java,"recent").isEmpty())}
++ @Test fun automaticMessageFallbackRespectsOtpOptOut(){f.editor.hintText="Codice via SMS";KeyAntPrefs.get(f.c).edit().putBoolean("ka_otp",false).apply();assertNull(AccessCodes706.suggestion(f.ime));f.ime.chooseKeyAntAccess706("messages");assertNotNull(AccessCodes706.suggestion(f.ime));assertTrue(OtpStore.recent(f.c).isEmpty())}
++ @Test fun recentBoundIsThreeAndOldDetachedPillCannotConsumeNewCode(){receive("706111");val old=visible();for(code in listOf("706112","706113","706114"))receive(code);assertEquals(listOf("706114","706113","706112"),OtpStore.recent(f.c).map{it.value});capsule(old).performClick();verify(f.ime,never()).onTextInput(anyString());assertEquals("706114",OtpStore.current(f.c).value)}
++ @Test fun privateMenuMasksCodesAndOptOutOrLockBlocksRecovery(){privateNumber();response();receive("706115");val recent=OtpStore.current(f.c);assertFalse(labels(AccessCodes706.content(f.ime){}).contains("706115"));assertTrue(AccessCodes706.canRecover(f.ime));KeyAntPrefs.get(f.c).edit().putBoolean("ka_private_paste_pill",false).apply();assertFalse(AccessCodes706.canRecover(f.ime));KeyAntPrefs.get(f.c).edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,true).apply();assertFalse(OtpStore.restore(f.c,recent));assertTrue(OtpStore.recent(f.c).isEmpty())}
++ @Test fun menuFromOldEditorDoesNotChangeNewField(){val menu=AccessCodes706.content(f.ime){};val rows=menu.getChildAt(0) as ViewGroup;doReturn(EditorInfo().apply{inputType=InputType.TYPE_CLASS_TEXT}).`when`(f.ime).currentInputEditorInfo;rows.getChildAt(1).performClick();assertEquals("auto",f.ime.keyAntAccessMode706());verify(f.ime,never()).onTextInput(anyString())}
++ @Test fun titleHintAndLatestDigitsAreCombinedWithoutRevivingEarlierMessage(){fun notification(text:String)=Notification.Builder(f.c,"test").setStyle(Notification.MessagingStyle("Me").addMessage("Codice 706116",System.currentTimeMillis()-1000,"Service").addMessage(text,System.currentTimeMillis(),"Service")).build().apply{extras.putCharSequence(Notification.EXTRA_TITLE,"Codice di verifica")};assertEquals("706117",OtpListener.extract(notification("706117")));assertNull(OtpListener.extract(notification("Grazie, accesso completato")));val inbox=Notification().apply{extras=Bundle().apply{putCharSequenceArray(Notification.EXTRA_TEXT_LINES,arrayOf("Codice 706118","Nuovo messaggio senza codice"))}};assertNull(OtpListener.extract(inbox))}
++ @Test fun hiddenNotificationContentNeverBecomesInventedCode(){val n=Notification().apply{extras=Bundle().apply{putCharSequence(Notification.EXTRA_TITLE,"PayPal");putCharSequence(Notification.EXTRA_TEXT,"Sensitive notification content hidden")}};assertNull(OtpListener.extract(n));f.ime.chooseKeyAntAccess706("messages");assertEquals("keyant-message-codes",visible().tag);assertTrue(labels(AccessCodes706.content(f.ime){}).contains("Nessun codice recuperabile"))}
++ @Test fun messageAndCodePillsRemainCenteredAtPhoneAndFoldWidths(){
++  for(dark in listOf(false,true))for(width in listOf(320,760)){
++   KeyAntPrefs.get(f.c).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("ref91_nuphy",dark)).apply();Settings.getInstance().loadSettings(f.c);Settings.getValues().mColors.setBackground(f.strip,helium314.keyboard.latin.common.ColorType.STRIP_BACKGROUND)
++   f.editor.hintText="Codice via SMS";val row=AccessCodes706.suggestion(f.ime)!!;f.strip.setExternalSuggestionView(row,false);KeyAntV42Test.layout(f.strip,width,52)
++   val chip=capsule(row);val rect=android.graphics.Rect();chip.getDrawingRect(rect);f.strip.offsetDescendantRectToMyCoords(chip,rect);assertEquals(width/2f,rect.exactCenterX(),1f);assertTrue(rect.left>=44);assertTrue(rect.right<=width-44)
++   KeyAntV42Test.save(KeyAntV63Test.render(f.strip,width,52),"KeyAnt-706-messages-$width-$dark.png")
++  }
++  receive("706119");val row=visible();f.strip.setExternalSuggestionView(row,false);KeyAntV42Test.layout(f.strip,320,52);KeyAntV42Test.save(KeyAntV63Test.render(f.strip,320,52),"KeyAnt-706-received.png")
++  val menu=AccessCodes706.content(f.ime){};f.activity.get().addContentView(menu,ViewGroup.LayoutParams(300,480));Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));KeyAntV42Test.save(KeyAntV63Test.render(menu,300,480),"KeyAnt-706-menu.png")
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntLanguage706Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntLanguage706Test.java
+new file mode 100644
+index 0000000..0bbe780
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntLanguage706Test.java
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import java.util.*;
++import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;
++import helium314.keyboard.latin.*;import android.app.Activity;import android.widget.EditText;import android.view.inputmethod.*;
++import static org.junit.Assert.*;import static org.mockito.Mockito.*;import static org.mockito.ArgumentMatchers.*;
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,shadows={helium314.keyboard.ShadowInputMethodManager2.class,helium314.keyboard.ShadowBinaryDictionaryUtils.class})
++public class KeyAntLanguage706Test {
++ KeyAntSuggestion705Test f;
++ @Before public void setup(){f=new KeyAntSuggestion705Test();f.setup();}
++ @After public void close(){f.close();}
++ @Test public void ambiguousCeIsExplicitNeverAutomatic(){for(String context:List.of("","non","oggi","qui","penso che")){var result=f.suggestions("ce",context);assertTrue(f.words(result).contains("c’è"));assertTrue(f.words(result).contains("ce"));assertFalse(result.mWillAutoCorrect);assertFalse(AdaptiveTyping.mayAutoCorrect("ce","c'è",context,"it","it"));}}
++ @Test public void colloquialConjunctionsAndPronounsRemainUntouched(){for(String typed:List.of("lo","la","ne","li","le")){assertNull(ItalianWriting.phrase(typed,"ce","it"));assertTrue(ItalianWriting.preservesPredicate(typed,typed,"ce","it"));assertFalse(ItalianWriting.preservesPredicate(typed,"lò","ce","it"));}for(String text:List.of("ce la fai ","ce ne sono tre ","ce lo dici ","pane e vino ","se ce la faccio "))assertNull(ItalianWriting.automaticSuffix(text,"it"));}
++ @Test public void existentialPhrasesKeepSuffixAndCase(){for(String typed:List.of("qualcuno","qualcosa","posto","tempo","bisogno","un","una"))assertEquals("c’è "+typed,ItalianWriting.phrase(typed,"ce","it").mWord);assertEquals("C’È",ItalianWriting.phrase("CE","","it").mWord);assertEquals("C’è",ItalianWriting.phrase("Ce","","it").mWord);assertEquals("c’è",ItalianWriting.phrase("cè","non","it").mWord);}
++ @Test public void apostropheVariantsSharePredictionsAndPersonalHabitsWin(){assertEquals(ItalianWriting.continuations("po","c'è","it"),ItalianWriting.continuations("po","c’è","it"));assertTrue(ItalianWriting.continuations("po","c’è","it").contains("posto"));assertEquals(List.of("lo","la","ne"),ItalianWriting.continuations("","ce","it"));for(int i=0;i<5;i++)PhraseMemory.confirm("non c’è","problema");PhraseMemory.awaitIdle();assertEquals("problema",f.words(f.suggestions("","non c’è")).get(0));}
++ @Test public void grammarOptOutAndEnglishContextsAreRespected(){assertNull(ItalianWriting.phrase("ce","this is the","en"));KeyAntPrefs.get(f.f.ime).edit().putBoolean("ka_italian_context",false).apply();assertNull(ItalianWriting.phrase("ce","non","it"));assertTrue(ItalianWriting.continuations("","ce","it").isEmpty());}
++ @Test public void chosenExistentialPhraseReplacesOnlyItsAnchorAndCannotRepeat(){var result=f.suggestions("qualcuno","non ce");var candidate=result.getInfo(f.words(result).indexOf("c’è qualcuno"));try(var a=Robolectric.buildActivity(Activity.class).setup()){EditText text=new EditText(a.get());a.get().setContentView(text);text.setText("Oggi non ce qualcuno");text.setSelection(text.length());InputConnection ic=text.onCreateInputConnection(new EditorInfo());LatinIME ime=spy(f.f.ime);doReturn(ic).when(ime).getCurrentInputConnection();doAnswer(call->{ic.deleteSurroundingText(call.getArgument(1),0);ic.commitText(call.getArgument(0),1);return null;}).when(ime).replaceFromAssistant(anyString(),anyInt());assertTrue(ItalianWriting.pick(ime,candidate));assertEquals("Oggi non c’è qualcuno",text.getText().toString());assertTrue(ItalianWriting.pick(ime,candidate));verify(ime,times(1)).replaceFromAssistant("c’è qualcuno",11);}}
++}
+diff --git a/docs/AGGIORNAMENTO-0.7.6.md b/docs/AGGIORNAMENTO-0.7.6.md
+new file mode 100644
+index 0000000..f72a298
+--- /dev/null
++++ b/docs/AGGIORNAMENTO-0.7.6.md
+@@ -0,0 +1,37 @@
++# KeyAnt 0.7.6 — codici ricevuti e italiano contestuale
++
++La notifica OTP e Authenticator usano ora evidenza coerente nei campi numerici protetti non descritti: una proposta del provider vale soltanto per lo stesso editor. Un campo numerico generico, senza indizi né scelta esplicita, non viene classificato automaticamente come OTP. I codici nuovi leggibili hanno precedenza su Authenticator e gestore password; sono conservati i controlli su editor, connessione, metadati, preferenze, incognito e blocco.
++
++## Codici e accesso
++
++Nel menu strumenti ⋯ c'è **Codici e accesso**, assegnabile alla barra e ai pannelli. È raggiungibile anche da ⋯ sulla pillola del codice, dal pulsante destro di Authenticator da solo, oppure tenendo premuta l'icona destra quando è presente anche il provider password. La pressione breve mantiene l'alternanza precedente tra Authenticator e gestore password.
++
++Il menu permette Automatico, SMS/email/WhatsApp, Authenticator e gestore password. La scelta vale per l'editor corrente e torna automatica al cambio di editor. Un campo esplicitamente descritto come SMS/email/WhatsApp mostra **Codici ricevuti** quando non c'è un codice disponibile. Nei campi indistinguibili si può scegliere il canale manualmente; non viene dedotto dal nome dell'app o dal numero di caselle.
++
++Gli ultimi tre codici letti nelle notifiche sono recuperabili in memoria fino a cinque minuti dalla ricezione. È un limite di conservazione locale, non una garanzia sulla validità del codice presso il servizio. Il recupero ripropone una pillola da confermare, senza incollare automaticamente, ricopiare negli appunti o rinnovare la scadenza. La data di offerta è distinta dalla scadenza: una copia o notifica successiva continua a prevalere. La chiusura non impedisce l'arrivo di nuovi codici. Scadenza, cancellazione, disconnessione del listener e disattivazione cancellano la coda; la cronologia già esistente segue le proprie preferenze. I codici copiati manualmente da Authenticator seguono il normale percorso degli appunti.
++
++Nei campi privati non sono mostrate le cifre, né nella pillola né nel menu. Incognito manuale e opzioni di incolla privato rimangono rispettati. Nessun recupero in normali password, nessun accesso all'archivio Authenticator, nessuna lettura della pagina tramite accessibilità o identificazione automatica dell'account.
++
++L'estrazione gestisce il titolo con indicazione di verifica e l'ultimo messaggio contenente solo cifre. Non recupera un OTP da un messaggio precedente quando l'ultimo è estraneo. La capsula è compatta, con comandi laterali simmetrici. Ricerca e ANT spiegano le nuove opzioni.
++
++## Limite Android
++
++Android può oscurare gli OTP ai NotificationListener non considerati attendibili. Il permesso notifiche non garantisce quindi l'accesso al codice. Il menu permette di aprire gli SMS o copiare nell'app del messaggio e usare la pillola degli appunti. Nessun aggiramento, nuovo permesso SMS o codice inventato. Non è una diagnosi del singolo telefono.
++
++Fonte primaria: https://developer.android.com/about/versions/15/behavior-changes-all#otp-redaction . Consultata il 9 dicembre 2026.
++
++## Ce, c'è e predizioni
++
++- `ce`, `cè`, `c'e`, `c’e` possono offrire `c’è` come scelta esplicita.
++- `ce qualcuno`, `ce posto`, `ce un…` possono proporre la sostituzione del suffisso verificato.
++- Nessuna trasformazione automatica di `ce`: `ce la fai`, `ce ne sono`, `ce lo dici` restano validi, con continuazioni pronominali dedicate.
++- `c'è` e `c’è` condividono il contesto delle predizioni. Abitudini personali, scorciatoie, lingua, maiuscole, cursore e scelta ripetuta restano protetti.
++- Sono regole locali mirate, non un modello che comprende ogni conversazione o destinatario.
++
++## Fluidità e verifiche
++
++La coda OTP usa un solo timer riprogrammabile. Geometria, soglie di tocco, temi e motori vocali non sono modificati. I test coprono passaggi tra codici, risposte tardive, campi privati, recupero, scadenze, contesti linguistici e rendering Android sintetico. Conteggi e limiti esatti nel checkpoint finale. Non sono prove fisiche PayPal/Samsung e non misurano gli FPS del Fold.
++
++Le statistiche aggregate non contengono frasi né notifiche: non permettono di equiparare cancellazioni a errori, diagnosticare ogni evento o misurare l'accuratezza reale. Non vengono pubblicate.
++
++Prossima verifica sul dispositivo: disponibilità del testo OTP nel listener, passaggi tra canali, caselle segmentate e recupero. Ampliare regole linguistiche con esempi e controesempi riproducibili; modificare le soglie di tocco soltanto con evidenza di tocchi reali.
 diff --git a/gradle/keyant-0706.gradle b/gradle/keyant-0706.gradle
 new file mode 100644
 index 0000000..be62abc
