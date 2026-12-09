@@ -1,0 +1,466 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 9bfe042..6bd1ad2 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 132
+-        versionName = "0.7.5"
++        versionCode = 133
++        versionName = "0.7.6"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AccessCodes706.java b/app/src/main/java/helium314/keyboard/keyforma/AccessCodes706.java
+new file mode 100644
+index 0000000..0df0f5e
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/AccessCodes706.java
+@@ -0,0 +1,58 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import android.content.*;
++import android.graphics.Color;
++import android.graphics.drawable.*;
++import android.view.*;
++import android.widget.*;
++import helium314.keyboard.latin.LatinIME;
++import helium314.keyboard.latin.common.ColorType;
++import helium314.keyboard.latin.settings.Settings;
++/** Explicit recovery and channel choice. No screen scraping, account matching or automatic paste. */
++public final class AccessCodes706 {
++ private static int dp(Context c,float n){return Math.round(c.getResources().getDisplayMetrics().density*n);}
++ public static boolean canRecover(LatinIME ime){
++  if(ime.getCurrentInputEditorInfo()==null||!AuthenticatorBridge700.unlocked(ime)||!Settings.getValues().mSuggestClipboardContent||KeyAntPrefs.get(ime).getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,false))return false;
++  boolean sensitive=Settings.getValues().mIncognitoModeEnabled||AuthenticatorBridge700.privateField(ime.getCurrentInputEditorInfo());
++  return !sensitive||(KeyAntPrefs.bool(ime,"private_paste_pill",true)&&ime.keyAntVerificationField706());
++ }
++ public static View suggestion(LatinIME ime){
++  var e=ime.getCurrentInputEditorInfo();String mode=ime.keyAntAccessMode706();
++  if(!mode.equals("messages")&&(!KeyAntPrefs.bool(ime,"otp",false)||!Settings.getValues().mSuggestClipboardContent))return null;
++  if(mode.equals("hidden")||!AuthenticatorBridge700.unlocked(ime)||!(mode.equals("messages")||AuthenticatorBridge700.messageCodeField(e)))return null;
++  if(KeyAntPrefs.get(ime).getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,false)||!ime.keyAntVerificationField706())return null;
++  View row=AuthenticatorBridge700.pill(ime,"Codici ricevuti",()->{},()->ime.chooseKeyAntAccess706("hidden"),()->{});row.setTag("keyant-message-codes");ViewGroup group=(ViewGroup)row;
++  TextView chip=(TextView)((FrameLayout)group.getChildAt(1)).getChildAt(0);
++  chip.setCompoundDrawablesWithIntrinsicBounds(new ToolbarIcon("clipboard",Settings.getValues().mColors.get(ColorType.KEY_TEXT),dp(ime,22)),null,null,null);
++  chip.setContentDescription("Codici ricevuti · SMS, email e altre app");chip.setOnClickListener(v->menu(ime,v));group.getChildAt(0).setContentDescription("Nascondi codici in questo campo");return row;
++ }
++ public static void attachMenu(LatinIME ime,PastePill pill){
++  int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT);pill.removeViewAt(2);
++  ImageButton b=new ImageButton(ime);b.setBackgroundColor(Color.TRANSPARENT);b.setImageDrawable(new ToolbarIcon("more",ink,dp(ime,21)));
++  b.setContentDescription("Opzioni codici e accesso");b.setOnClickListener(v->menu(ime,v));TouchFeedback.install(b);pill.addView(b,new LinearLayout.LayoutParams(dp(ime,44),-1));
++ }
++ public static ScrollView content(LatinIME ime,Runnable close){
++  var editor=ime.getCurrentInputEditorInfo();var connection=ime.getCurrentInputConnection();
++  java.util.function.BooleanSupplier valid=()->ime.getCurrentInputEditorInfo()==editor&&ime.getCurrentInputConnection()==connection&&AuthenticatorBridge700.unlocked(ime);
++  int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT),back=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);
++  ScrollView scroll=new ScrollView(ime);LinearLayout rows=new LinearLayout(ime);rows.setOrientation(LinearLayout.VERTICAL);rows.setPadding(dp(ime,8),dp(ime,6),dp(ime,8),dp(ime,6));scroll.addView(rows);
++  GradientDrawable face=new GradientDrawable();face.setColor(back|0xff000000);face.setCornerRadius(dp(ime,16));face.setStroke(dp(ime,1),(ink&0xffffff)|0x44000000);scroll.setBackground(face);scroll.setClipToOutline(true);
++  java.util.function.BiConsumer<String,Runnable> action=(label,task)->{
++   TextView row=new TextView(ime);row.setText(label);row.setTextColor(ink);row.setTextSize(14);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinHeight(dp(ime,44));row.setPadding(dp(ime,10),dp(ime,6),dp(ime,10),dp(ime,6));
++   row.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf((ink&0xffffff)|0x22000000),null,null));rows.addView(row,new LinearLayout.LayoutParams(-1,-2));row.setOnClickListener(v->{close.run();if(valid.getAsBoolean())task.run();});
++  };
++  action.accept("Automatico",()->ime.chooseKeyAntAccess706("auto"));action.accept("Codice via SMS, email o WhatsApp",()->ime.chooseKeyAntAccess706("messages"));
++  action.accept("Authenticator",()->{ime.chooseKeyAntAccess706("auto");AuthenticatorBridge700.open(ime);});action.accept("Gestore password",()->SafeInCloudBridge.open(ime));
++  var recent=canRecover(ime)?OtpStore.recent(ime):java.util.List.<OtpStore.Code>of();
++  TextView title=new TextView(ime);title.setText(recent.isEmpty()?"Nessun codice recuperabile. Se Android lo nasconde, copialo dall’app del messaggio.":"Codici recenti · fino a 5 minuti");title.setTextColor(ink);title.setTextSize(12);title.setPadding(dp(ime,10),dp(ime,8),dp(ime,10),dp(ime,8));rows.addView(title);
++  boolean sensitive=Settings.getValues().mIncognitoModeEnabled||AuthenticatorBridge700.privateField(editor);int index=0;
++  for(var code:recent){String label=sensitive?"Codice ricevuto · "+(++index):"Riproponi "+code.value;action.accept(label,()->{if(canRecover(ime)&&OtpStore.restore(ime,code))ime.refreshKeyAntExternalSuggestions();});}
++  action.accept("Apri SMS",()->{String pkg=android.provider.Telephony.Sms.getDefaultSmsPackage(ime);Intent i=pkg==null?null:ime.getPackageManager().getLaunchIntentForPackage(pkg);if(i!=null)try{ime.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException ignored){} });
++  action.accept("Impostazioni codici",()->ime.startActivity(new Intent(ime,StudioActivity.class).putExtra("page","privacy").putExtra("target_setting","Codici dalle notifiche").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));return scroll;
++ }
++ public static void menu(LatinIME ime,View anchor){
++  if(!anchor.isAttachedToWindow()||!AuthenticatorBridge700.unlocked(ime))return;
++  PopupWindow popup=new PopupWindow(ime);popup.setContentView(content(ime,popup::dismiss));popup.setWidth(Math.max(1,Math.min(dp(ime,300),anchor.getRootView().getWidth()-dp(ime,16))));popup.setHeight(dp(ime,310));
++  popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));popup.setFocusable(false);popup.setOutsideTouchable(true);popup.setElevation(dp(ime,8));popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);PillCard.transitions(popup);popup.showAsDropDown(anchor,0,0,Gravity.END);
++ }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntControls700.kt b/app/src/main/java/helium314/keyboard/keyforma/AntControls700.kt
+index 018d8e3..480fac6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntControls700.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntControls700.kt
+@@ -11,6 +11,7 @@ internal object AntControls700 {
+   SettingResult("voice","Ripensamenti temporali espliciti","adesso anzi no oggi ieri domani correzione"),
+   SettingResult("privacy","Authenticator nei campi numerici non descritti","codice caselle cifre PayPal password alternativa riconoscimento"))
+  fun guide(q:String):AntGuide.Answer?=when{
++  Regex("codic.*(?:ricevut|recent|sms|email|whatsapp|accesso)").containsMatchIn(q)->AntGuide.Answer("Nel menu ⋯ → Codici e accesso puoi scegliere SMS/email/WhatsApp, Authenticator o gestore password e riproporre gli ultimi tre codici per cinque minuti, senza incollare automaticamente. Se Android oscura la notifica, copia il codice nell’app del messaggio.",listOf(SettingResult("privacy","Codici dalle notifiche")))
+   "authenticator" in q||Regex("codic.*(?:monouso|2fa|totp)").containsMatchIn(q)->AntGuide.Answer("La pillola apre l’app scelta nei campi riconosciuti per codici. Google è la prima scelta; puoi usare Microsoft o un’altra app. Copia il codice e torna: lo propone la pillola degli appunti. KeyAnt non legge l’archivio né genera codici di Google. La finestra compatta dipende da Android e può aprirsi a schermo intero. Nei campi numerici protetti senza descrizione compare come alternativa: il tasto a destra permette di tornare al gestore password. Non identifica da solo il sito né l’account. Per gli altri campi non descritti resta il menu ⋯.",authLinks(q))
+   Regex("maiuscol|minuscol|ripetizion|esitazion|ripensament|paus.*vocal").containsMatchIn(q)->AntGuide.Answer("In Dettatura → Testo, Pulizia prudente mostra un confronto con l’originale: ripetizioni brevi, maiuscole comuni e interruzioni evidenti. Ripensamenti temporali espliciti tratta «adesso, anzi no, oggi». Puoi spegnerlo; le frasi ambigue restano da rivedere. Per correzioni contestuali più ampie puoi scegliere AI locale se il modello è già installato.",listOf(SettingResult("voice","Pulizia della dettatura"),entries[4],entries[5]))
+   else->null
+@@ -27,6 +28,10 @@ internal object AntControls700 {
+   val q=SettingsSearch.normal(text)
+   if(text.trimEnd().endsWith('?')&&!q.startsWith("puoi "))return null
+   if(!Regex("^(?:(?:ant|ok|mi|puoi|per favore) )*(?:apri|avvia|usa|metti|imposta|cambia)\\b").containsMatchIn(q))return null
++  if(Regex("(?:apri|avvia).*codici (?:ricevuti|recenti|sms|email|e accesso)").containsMatchIn(q)){
++   if(c is helium314.keyboard.latin.LatinIME){c.runKeyAntShortcut("codes");return AntDialog.Turn(text,"Richiesta apertura di Codici e accesso: scegli il canale o riproponi un codice recente.",target="Codici dalle notifiche",page="privacy")}
++   return AntDialog.Turn(text,"Apri la tastiera e scegli ⋯ → Codici e accesso.",target="Codici dalle notifiche",page="privacy")
++  }
+   if("authenticator" !in q&&previous?.target !in entries.take(4).map{it.title})return null
+   val p=KeyAntPrefs.get(c)
+   val pkg=when{ "microsoft" in q->AuthenticatorBridge700.MICROSOFT;"google" in q->AuthenticatorBridge700.GOOGLE;else->null }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
+index f5cba8f..caa1529 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
+@@ -86,12 +86,13 @@ public final class AuthenticatorBridge700 {
+  public View suggestion(LatinIME ime){return suggestion(ime,false);}
+  public View suggestion(LatinIME ime,boolean providerPresent){
+   EditorInfo e=ime.getCurrentInputEditorInfo();
+-  if(e==dismissed||messageCodeField(e)||!(codeField(e)||(KeyAntPrefs.bool(ime,"authenticator_numeric_fallback",true)&&numericCandidate(e,providerPresent)))||!unlocked(ime)||!KeyAntPrefs.bool(ime,"authenticator_pill",true))return null;
++  if(!ime.keyAntAccessMode706().equals("auto")||e==dismissed||messageCodeField(e)||!(codeField(e)||(KeyAntPrefs.bool(ime,"authenticator_numeric_fallback",true)&&numericCandidate(e,providerPresent)))||!unlocked(ime)||!KeyAntPrefs.bool(ime,"authenticator_pill",true))return null;
+   boolean privacy=Settings.getValues().mIncognitoModeEnabled||privateField(e);
+   if(privacy&&!KeyAntPrefs.bool(ime,"authenticator_private",true))return null;
+   String pkg=selected(ime);if(!installed(ime,pkg))return null;
+   return pill(ime,name(ime,pkg),()->{if(ime.getCurrentInputEditorInfo()==e&&KeyAntPrefs.bool(ime,"authenticator_pill",true)&&(!privacy||KeyAntPrefs.bool(ime,"authenticator_private",true)))open(ime);},()->{dismissed=e;ime.showKeyAntTools();},()->settings(ime));
+  }
++ public void resetDismissal(){dismissed=null;}
+  public static View pill(Context c,String label,Runnable open,Runnable dismiss,Runnable settings){
+   float d=c.getResources().getDisplayMetrics().density;int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT);
+   PastePill.Halo halo=new PastePill.Halo(c,ink);
+@@ -101,6 +102,9 @@ public final class AuthenticatorBridge700 {
+   TextView chip=new TextView(c);chip.setText(label);chip.setTextColor(ink);chip.setTextSize(14);chip.setMaxLines(1);chip.setHorizontallyScrolling(false);chip.setIncludeFontPadding(false);chip.setEllipsize(android.text.TextUtils.TruncateAt.END);chip.setGravity(Gravity.CENTER);chip.setPadding((int)(12*d),0,(int)(12*d),0);chip.setBackground(halo);chip.setCompoundDrawablesWithIntrinsicBounds(new ToolbarIcon("authenticator",ink,(int)(22*d)),null,null,null);chip.setCompoundDrawablePadding((int)(6*d));chip.setContentDescription("Apri "+label+" per copiare il codice");chip.setOnClickListener(v->open.run());TouchFeedback.install(chip);
+   FrameLayout center=new FrameLayout(c);center.setClipChildren(false);row.addView(center,new LinearLayout.LayoutParams(0,(int)(48*d),1));
+   chip.setMaxWidth((int)(300*d));FrameLayout.LayoutParams capsule=new FrameLayout.LayoutParams(-2,(int)(40*d),Gravity.CENTER);capsule.setMargins((int)(5*d),0,(int)(5*d),0);center.addView(chip,capsule);
+-  ImageButton edit=new ImageButton(c);edit.setImageDrawable(new ToolbarIcon("settings",ink,(int)(21*d)));edit.setBackgroundColor(android.graphics.Color.TRANSPARENT);edit.setContentDescription("Impostazioni Authenticator");edit.setOnClickListener(v->settings.run());TouchFeedback.install(edit);row.addView(edit,new LinearLayout.LayoutParams((int)(44*d),(int)(48*d)));return row;
++  ImageButton edit=new ImageButton(c);edit.setImageDrawable(new ToolbarIcon("settings",ink,(int)(21*d)));edit.setBackgroundColor(android.graphics.Color.TRANSPARENT);edit.setContentDescription("Impostazioni Authenticator");edit.setOnClickListener(v->settings.run());TouchFeedback.install(edit);row.addView(edit,new LinearLayout.LayoutParams((int)(44*d),(int)(48*d)));if(c instanceof LatinIME ime){
++   edit.setImageDrawable(new ToolbarIcon("more",ink,(int)(21*d)));edit.setContentDescription("Opzioni codici e accesso");
++   edit.setOnClickListener(v->AccessCodes706.menu(ime,v));chip.setOnLongClickListener(v->{AccessCodes706.menu(ime,v);return true;});
++  }return row;
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt
+index 81cde59..d6f2387 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt
+@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
+   Choice("Apertura Authenticator","authenticator_window","compact",listOf("compact" to "Finestra compatta · se supportata","normal" to "Apertura normale"))
+   Toggle("Authenticator anche in incognito","authenticator_private",true,"Mostra solo il collegamento all’app, senza leggere account o codici. L’inserimento dagli appunti segue le sue impostazioni separate.")
+   TextButton(onClick={AuthenticatorBridge700.open(c)}){Text("Prova apertura Authenticator")}
++  Note("Dal menu ⋯ → Codici e accesso puoi scegliere il canale, tornare al gestore password e riproporre gli ultimi tre codici letti nelle notifiche per cinque minuti. Android può oscurare i codici: in quel caso copiali dall’app del messaggio. Il recupero non incolla automaticamente.")
+   Note("Copia il codice nell’app e torna al campo: la pillola degli appunti lo rende disponibile. KeyAnt non legge né genera i codici di Google Authenticator. La finestra compatta è una richiesta ad Android: il sistema può aprire comunque l’app a schermo intero. Non viene incorporata nella tastiera.")
+   Note("Un campo numerico protetto senza etichetta può essere un codice oppure una password: il collegamento non ne certifica il contenuto. I normali numeri, importi, PIN espliciti e CVV non attivano questa alternativa. Se l’app non fornisce indizi sufficienti, resta Authenticator nel menu ⋯.")
+  }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java b/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java
+index db1ef1c..e60e696 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java
+@@ -42,6 +42,10 @@ public final class AutofillActions648 {
+         providerSwitch.setContentDescription("Mostra Authenticator");
+         providerSwitch.setTooltipText("Mostra Authenticator");
+         providerSwitch.setOnClickListener(v -> showAuth.run());
++        authSwitch.setOnLongClickListener(v->{AccessCodes706.menu(ime,v);return true;});
++        providerSwitch.setOnLongClickListener(v->{AccessCodes706.menu(ime,v);return true;});
++        authSwitch.setTooltipText("Gestore password · tieni premuto per codici e accesso");
++        providerSwitch.setTooltipText("Authenticator · tieni premuto per codici e accesso");
+         host.addView(authenticator,new FrameLayout.LayoutParams(-1,-1));
+         return host;
+     }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java b/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
+index a0efbed..e3b962a 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
+@@ -14,11 +14,15 @@ public final class ItalianWriting {
+   if(Set.of("fame","sete","sonno","freddo","caldo","paura","bisogno").contains(low)){String verb=p.equals("o")?"ho":p.equals("ai")&&(before.equals("tu")||before.isEmpty())?"hai":p.equals("a")&&Set.of("lui","lei","mamma","papà").contains(before)?"ha":null;if(verb!=null){replacement=matchCase(prev,verb)+" "+typed;expected=prev+" "+typed;}}
+   if(Set.of("stato","stata","andato","andata","arrivato","arrivata","successo","vero","possibile","normale").contains(low)&&p.equals("e")){replacement=matchCase(prev,"è")+" "+typed;expected=prev+" "+typed;}
+   if(low.equals("e")&&Set.of("lui","lei","questo","questa","quello","quella","come","dove","chi","quanto","non").contains(p)){replacement=matchCase(typed,"è");expected=typed;}
++  if(Set.of("ce","cè","c'e","c’e").contains(low)){replacement=matchCase(typed,"c’è");expected=typed;}
++  if(p.equals("ce")&&Set.of("qualcuno","qualcosa","posto","tempo","bisogno","nessuno","niente","nulla","un","una").contains(low)){replacement=matchCase(prev,"c’è")+" "+typed;expected=prev+" "+typed;}
+   if(replacement==null)return null;SuggestedWordInfo info=new SuggestedWordInfo(replacement,"",220,SuggestedWordInfo.KIND_CORRECTION,helium314.keyboard.latin.dictionary.Dictionary.DICTIONARY_USER_TYPED,SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE);EXPECTED.put(info,expected);return info;
+  }
+  /** Small grammatical continuations supplement native dictionaries; never auto-expand a prefix.
+   * Only immediate syntax and the current language are used, with no editor or network access. */
+  private static final Map<String,List<String>> CONTINUATIONS=Map.ofEntries(
++  Map.entry("ce",List.of("lo","la","ne","li","le")),
++  Map.entry("c’è",List.of("qualcuno","qualcosa","posto","tempo","bisogno")),
+   Map.entry("è",List.of("stato","stata","possibile","vero","andato","andata","stanco","stanca","pronto","pronta")),
+   Map.entry("era",List.of("stato","stata","possibile","vero","andato","andata")),
+   Map.entry("ho",List.of("fatto","bisogno","visto","detto","capito","avuto","finito","fame","sonno")),
+@@ -33,7 +37,8 @@ public final class ItalianWriting {
+   * spelling has a higher unigram score ("è stanco" -> "è stancò"). */
+  public static boolean preservesPredicate(String typed,String proposed,String context,String language){
+   if(typed==null||proposed==null||context==null||!enabled(context,language))return true;
+-  String tail=context.stripTrailing();String previous=tail.substring(tail.lastIndexOf(' ')+1).toLowerCase(Locale.ROOT);
++  if(typed.equalsIgnoreCase("ce"))return typed.equalsIgnoreCase(proposed);
++  String tail=context.stripTrailing();String previous=tail.substring(tail.lastIndexOf(' ')+1).toLowerCase(Locale.ROOT).replace('\'','’');
+   List<String> forms=CONTINUATIONS.get(previous);
+   return forms==null||!forms.contains(typed.toLowerCase(Locale.ROOT))||typed.equalsIgnoreCase(proposed);
+  }
+@@ -41,7 +46,7 @@ public final class ItalianWriting {
+   if(typed==null||context==null||!enabled(context,language)||typed.length()>24)return List.of();
+   // No suggestions across punctuation, a cursor boundary or another language.
+   String tail=context.stripTrailing();int start=tail.lastIndexOf(' ')+1;
+-  String previous=tail.substring(start).toLowerCase(Locale.ROOT);
++  String previous=tail.substring(start).toLowerCase(Locale.ROOT).replace('\'','’');
+   List<String> words=CONTINUATIONS.get(previous);if(words==null)return List.of();
+   String prefix=typed.toLowerCase(Locale.ROOT);
+   if(!prefix.isEmpty()&&(prefix.length()<2||!prefix.codePoints().allMatch(Character::isLetter)))return List.of();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyAntBar.java b/app/src/main/java/helium314/keyboard/keyforma/KeyAntBar.java
+index ee3a0aa..d1f61f0 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyAntBar.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyAntBar.java
+@@ -140,6 +140,7 @@ public final class KeyAntBar extends LinearLayout {
+             case "ant"->openAnt();case "rgb"->studio("effects");case "calculator","bill"->openUtility(action);case "voice"->openDictation();case "ai"->openLanguagePill(false);case "translate"->openLanguagePill(true);case "gif"->openGifs();case "theme"->studio("appearance");case "size"->studio("size");case "shortcuts"->studio("shortcuts");case "settings"->studio("home");case "mode"->showModes();
+             case "undo","redo","copy","paste","cut","select_all"->{GestureActions.run(ime,action);refresh();}
+             case "statistics","words"->studio(action);
++            case "codes"->{refresh();View anchor=getRootView().findViewById(R.id.suggestion_strip_view);if(anchor!=null)AccessCodes706.menu(ime,anchor);}
+             case "authenticator"->{refresh();AuthenticatorBridge700.open(ime);}case "password"->{refresh();SafeInCloudBridge.open(ime);}case "screenshot"->{refresh();ScreenshotAction.run(ime);}
+             default->{refresh();BottomBar.run(ime,action);}
+         }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/OtpListener.java b/app/src/main/java/helium314/keyboard/keyforma/OtpListener.java
+index 3b5ff2f..df02629 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/OtpListener.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/OtpListener.java
+@@ -12,10 +12,10 @@ public final class OtpListener extends NotificationListenerService {
+   Bundle e=n.extras;if(e==null)return null;
+   CharSequence title=e.getCharSequence(Notification.EXTRA_TITLE);String prefix=title==null?"":title.toString()+" ";
+   Parcelable[] messages=e.getParcelableArray(Notification.EXTRA_MESSAGES);
+-  if(messages!=null){List<Notification.MessagingStyle.Message> list=Notification.MessagingStyle.Message.getMessagesFromBundleArray(messages);if(!list.isEmpty()){return OtpStore.extract(String.valueOf(list.get(list.size()-1).getText()));}}
++  if(messages!=null){List<Notification.MessagingStyle.Message> list=Notification.MessagingStyle.Message.getMessagesFromBundleArray(messages);if(!list.isEmpty()){String body=String.valueOf(list.get(list.size()-1).getText());String value=OtpStore.extract(body);return value!=null?value:(OtpStore.extract(prefix)==null&&body.matches("[0-9A-Z -]{4,12}")?OtpStore.extract(prefix+body):null);}}
+   for(String key:new String[]{Notification.EXTRA_BIG_TEXT,Notification.EXTRA_TEXT}){CharSequence t=e.getCharSequence(key);if(t!=null){String found=OtpStore.extract(prefix+t);if(found!=null)return found;}}
+   CharSequence[] lines=e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+-  if(lines!=null){Set<String> candidates=new LinkedHashSet<>();for(CharSequence line:lines){String value=OtpStore.extract(String.valueOf(line));if(value!=null)candidates.add(value);}if(candidates.size()==1)return candidates.iterator().next();}
++  if(lines!=null&&lines.length>0){String body=String.valueOf(lines[lines.length-1]);String value=OtpStore.extract(body);return value!=null?value:(OtpStore.extract(prefix)==null&&body.matches("[0-9A-Z -]{4,12}")?OtpStore.extract(prefix+body):null); }
+   return OtpStore.extract(prefix);
+  }
+  @Override public void onListenerDisconnected(){OtpStore.clear();}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java b/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java
+index d8f0037..5a19a80 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java
+@@ -3,8 +3,13 @@ package helium314.keyboard.keyforma;
+ import android.content.Context;import android.os.*;import java.lang.ref.WeakReference;import java.util.*;import java.util.regex.*;
+ /** Local, short-lived notification offer. Dismissing never copies into the system clipboard. */
+ public final class OtpStore {
+- public static final class Code {public final String value;public final long timestamp;private final long expires;private boolean saved;Code(String v){value=v;timestamp=System.currentTimeMillis();expires=SystemClock.elapsedRealtime()+300000;}}
++ public static final class Code {public final String value;public final long timestamp;private final long expires;private boolean saved;public long offeredAt;Code(String v){value=v;timestamp=System.currentTimeMillis();offeredAt=timestamp;expires=SystemClock.elapsedRealtime()+300000;}}
++ private static final ArrayDeque<Code> recent=new ArrayDeque<>();
+  private static volatile Code code;private static String lastValue="";private static long lastSeen;
++ private static final Handler MAIN=new Handler(Looper.getMainLooper());
++ private static final Runnable EXPIRY=OtpStore::expire;
++ private static void schedule(){MAIN.removeCallbacks(EXPIRY);long next=Long.MAX_VALUE;for(Code x:recent)next=Math.min(next,x.expires);if(next!=Long.MAX_VALUE)MAIN.postDelayed(EXPIRY,Math.max(1,next-SystemClock.elapsedRealtime()+1));}
++ private static synchronized void expire(){long now=SystemClock.elapsedRealtime();recent.removeIf(x->now>=x.expires);if(code!=null&&now>=code.expires)code=null;schedule();refresh();}
+  public static WeakReference<KeyAntBar> bar=new WeakReference<>(null);
+  private static final Pattern HINT=Pattern.compile("(?iu)(?:\\botp\\b|\\bcode\\b|\\bcodice\\b|verification|verifica|one.?time|accesso|login|authentication|autenticazione|sicurezza)");
+  private static final Pattern NUMBER=Pattern.compile("(?<![\\p{L}\\d])(?:\\d{3}[ -]\\d{3}|\\d{4}[ -]\\d{4}|\\d{4,8})(?![\\p{L}\\d])");
+@@ -26,10 +31,10 @@ public final class OtpStore {
+   }
+   return tied?null:winner;
+  }
+- public static Code current(Context c){Code x=code;if(!KeyAntPrefs.bool(c,"otp",false)||x==null||SystemClock.elapsedRealtime()>=x.expires){code=null;return null;}return x;}
+- public static void offer(String value){
++ public static synchronized Code current(Context c){Code x=code;if(!KeyAntPrefs.bool(c,"otp",false)){code=null;recent.clear();schedule();return null;}if(x==null||SystemClock.elapsedRealtime()>=x.expires){code=null;return null;}return x;}
++ public static synchronized void offer(String value){
+   long now=SystemClock.elapsedRealtime();if(value==null||(value.equals(lastValue)&&now-lastSeen<300000))return;
+-  lastValue=value;lastSeen=now;code=new Code(value);refresh();new Handler(Looper.getMainLooper()).postDelayed(OtpStore::refresh,300100);
++  lastValue=value;lastSeen=now;code=new Code(value);recent.removeIf(x->x.value.equals(value)||now>=x.expires);recent.addFirst(code);while(recent.size()>3)recent.removeLast();refresh();schedule();
+  }
+  public static void offer(Context context,String value){
+   offer(value);Code x=current(context);if(x==null||x.saved||!x.value.equals(value))return;
+@@ -37,6 +42,13 @@ public final class OtpStore {
+   KeyAntBar active=bar.get();if(active!=null&&active.isShown()&&!active.canSaveOtp())return;
+   var dao=helium314.keyboard.latin.database.ClipboardDao.Companion.getInstance(context);if(dao!=null){ClipPrivacy.markOtp(context,x.value);dao.addClip(x.timestamp,false,x.value);x.saved=true;}
+  }
+- public static void clear(){code=null;refresh();}
++ public static synchronized List<Code> recent(Context c){
++  if(!KeyAntPrefs.bool(c,"otp",false)){code=null;recent.clear();schedule();return List.of();}
++  if(KeyAntPrefs.get(c).getBoolean(helium314.keyboard.latin.settings.Settings.PREF_ALWAYS_INCOGNITO_MODE,false)||!AuthenticatorBridge700.unlocked(c))return List.of();
++  long now=SystemClock.elapsedRealtime();recent.removeIf(x->now>=x.expires);return List.copyOf(recent);
++ }
++ public static synchronized boolean restore(Context c,Code value){if(!recent(c).contains(value))return false;code=value;value.offeredAt=System.currentTimeMillis();schedule();refresh();return true;}
++ public static synchronized void retire(Code value){if(code==value){code=null;schedule();}refresh();}
++ public static synchronized void clear(){code=null;recent.clear();schedule();refresh();}
+  private static void refresh(){KeyAntBar b=bar.get();if(b!=null)b.post(b::refreshOtp);}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index b38bbfc..2d423aa 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -121,7 +121,7 @@ SettingResult("privacy","SafeInCloud nella barra"),
+ SettingResult("privacy","Cronologia appunti"),
+ SettingResult("privacy","Nascondi contenuti sensibili"),
+ SettingResult("privacy","Anteprima nascosta"),
+-SettingResult("privacy","Codici dalle notifiche"),
++SettingResult("privacy","Codici dalle notifiche","SMS email WhatsApp ricevuti recenti recupera riproponi codici e accesso canale OTP"),
+ SettingResult("typing","Italiano nel contesto"),
+ SettingResult("typing","Correzione automatica"),
+ SettingResult("typing","Modalità incognito"),
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolCatalog.java b/app/src/main/java/helium314/keyboard/keyforma/ToolCatalog.java
+index 3a8f574..5453857 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolCatalog.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolCatalog.java
+@@ -2,7 +2,7 @@
+ package helium314.keyboard.keyforma;
+ public final class ToolCatalog {
+  public static final String DEFAULT="ai,translate,gif,emoji,clipboard,voice,password,settings";
+- public static final String EXTRA="authenticator,ant,sketch,qr,writing,numbers,calendar,rgb,select_all,cut,statistics,words,calculator,bill,undo,redo,copy,paste,language,theme,mode,size,screenshot,shortcuts,mode_standard,mode_floating,mode_split,mode_left,mode_right";
++ public static final String EXTRA="codes,authenticator,ant,sketch,qr,writing,numbers,calendar,rgb,select_all,cut,statistics,words,calculator,bill,undo,redo,copy,paste,language,theme,mode,size,screenshot,shortcuts,mode_standard,mode_floating,mode_split,mode_left,mode_right";
+  public static boolean unified(android.content.Context c){return KeyAntPrefs.bool(c,"emojif",false);}
+  public static String displayed(android.content.Context c,String order){
+   if(!unified(c))return order;
+@@ -23,9 +23,9 @@ public final class ToolCatalog {
+   return KeyAntPrefs.bool(c,"tool_"+id,enabledByDefault(id));
+  }
+  public static String order(android.content.Context c){String extra=EXTRA+","+CustomApps.ids(c);java.util.LinkedHashSet<String> ids=new java.util.LinkedHashSet<>();for(String id:(KeyAntPrefs.text(c,"tool_order",DEFAULT)+","+DEFAULT+","+extra).split(","))if(!id.isBlank()&&(","+DEFAULT+","+extra+",").contains(","+id+","))ids.add(id);return String.join(",",ids);}
+- public static String label(String id){if(CustomApps.has(id))return CustomApps.label(id);return switch(id){case "authenticator"->"Authenticator";case "ant"->"ANT";case "emojif"->"Emojif";case "qr"->"Scansiona QR";case "sketch"->"Lavagna";case "grammar"->"Correggi grammatica";case "rewrite"->"Migliora la forma";case "writing"->"Assistente di scrittura";case "numbers"->"Tastierino numerico";case "calendar"->"Calendario";case "rgb"->"Luci RGB";case "select_all"->"Seleziona tutto";case "cut"->"Taglia";case "statistics"->"Statistiche";case "words"->"Parole salvate";case "calculator"->"Calcolatrice";case "bill"->"Conto e sconti";case "translate"->"Traduci";case "shortcuts"->"Scorciatoie";case "mode_standard"->"Standard";case "mode_floating"->"Mobile";case "mode_split"->"Divisa";case "mode_left"->"Una mano · sinistra";case "mode_right"->"Una mano · destra";case "undo"->"Annulla";case "redo"->"Ripristina";case "copy"->"Copia";case "paste"->"Incolla";case "theme"->"Aspetto";case "mode"->"Modalità";case "size"->"Dimensioni";default->BottomBar.label(id);};}
++ public static String label(String id){if(CustomApps.has(id))return CustomApps.label(id);return switch(id){case "codes"->"Codici e accesso";case "authenticator"->"Authenticator";case "ant"->"ANT";case "emojif"->"Emojif";case "qr"->"Scansiona QR";case "sketch"->"Lavagna";case "grammar"->"Correggi grammatica";case "rewrite"->"Migliora la forma";case "writing"->"Assistente di scrittura";case "numbers"->"Tastierino numerico";case "calendar"->"Calendario";case "rgb"->"Luci RGB";case "select_all"->"Seleziona tutto";case "cut"->"Taglia";case "statistics"->"Statistiche";case "words"->"Parole salvate";case "calculator"->"Calcolatrice";case "bill"->"Conto e sconti";case "translate"->"Traduci";case "shortcuts"->"Scorciatoie";case "mode_standard"->"Standard";case "mode_floating"->"Mobile";case "mode_split"->"Divisa";case "mode_left"->"Una mano · sinistra";case "mode_right"->"Una mano · destra";case "undo"->"Annulla";case "redo"->"Ripristina";case "copy"->"Copia";case "paste"->"Incolla";case "theme"->"Aspetto";case "mode"->"Modalità";case "size"->"Dimensioni";default->BottomBar.label(id);};}
+  public static boolean pinned(android.content.Context c,String id){return ToolbarVisibility.enabled(c)&&visible(c,id);}
+  public static String overflow(android.content.Context c,String order){return java.util.Arrays.stream(order.split(",")).filter(id->!pinned(c,id)).collect(java.util.stream.Collectors.joining(","));}
+- public static String panelDefaults(){return "authenticator,ant,sketch,qr,writing,numbers,calendar,rgb,select_all,cut,statistics,words,mode,size,theme,calculator,bill,translate,ai,shortcuts,clipboard,settings,undo,redo,copy,paste,password,screenshot,voice,emoji,gif,language";}
++ public static String panelDefaults(){return "codes,authenticator,ant,sketch,qr,writing,numbers,calendar,rgb,select_all,cut,statistics,words,mode,size,theme,calculator,bill,translate,ai,shortcuts,clipboard,settings,undo,redo,copy,paste,password,screenshot,voice,emoji,gif,language";}
+  public static boolean enabledByDefault(String id){return !id.startsWith("app_")&&!(","+EXTRA+",").contains(","+id+",")&&!id.equals("password");}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarIcon.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarIcon.java
+index 65d0846..ee82782 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarIcon.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarIcon.java
+@@ -48,7 +48,7 @@ public final class ToolbarIcon extends Drawable {
+  case "password":c.drawCircle(8,9,4,p);c.drawLine(11,12,20,21,p);c.drawLine(16,17,19,14,p);c.drawLine(18,19,21,16,p);break;
+  case "emojif":c.drawLine(17,3,21,3,p);c.drawLine(19,1,19,5,p);case "emoji":c.drawCircle(12,12,8.3f,p);c.drawCircle(9,10,.5f,p);c.drawCircle(15,10,.5f,p);r.set(7,9,17,17);c.drawArc(r,20,140,false,p);break;
+  case "voice":r.set(9,3,15,14);c.drawRoundRect(r,3,3,p);r.set(6,6,18,18);c.drawArc(r,0,180,false,p);c.drawLine(12,18,12,22,p);c.drawLine(9,22,15,22,p);break;
+- case "clipboard":r.set(5,5,19,22);c.drawRoundRect(r,2,2,p);r.set(9,2,15,7);c.drawRoundRect(r,1,1,p);c.drawLine(9,12,15,12,p);c.drawLine(9,16,14,16,p);break;
++ case "codes":case "clipboard":r.set(5,5,19,22);c.drawRoundRect(r,2,2,p);r.set(9,2,15,7);c.drawRoundRect(r,1,1,p);c.drawLine(9,12,15,12,p);c.drawLine(9,16,14,16,p);break;
+  case "settings":c.drawPath(gear,p);c.drawCircle(12,12,3,p);break;
+  case "back":r.set(3,3,21,21);c.drawRoundRect(r,4,4,p);c.drawLine(14,7,9,12,p);c.drawLine(9,12,14,17,p);break;
+  case "join":c.drawLine(4,7,9,12,p);c.drawLine(9,12,4,17,p);c.drawLine(20,7,15,12,p);c.drawLine(15,12,20,17,p);break;
+diff --git a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+index 81bcdf5..d4f90b1 100644
+--- a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
++++ b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+@@ -334,24 +334,24 @@ class ClipboardHistoryManager(
+         if (manualPrivate || !helium314.keyboard.keyforma.AuthenticatorBridge700.unlocked(latinIME)) return null
+         val privateSession = !publicSession()
+         if (privateSession && (!helium314.keyboard.keyforma.KeyAntPrefs.bool(latinIME,"private_paste_pill",true) ||
+-            !(helium314.keyboard.keyforma.AuthenticatorBridge700.codeField(editor) ||
+-              helium314.keyboard.keyforma.AuthenticatorBridge700.numericCandidate(editor,false)))) return null
++            !latinIME.keyAntVerificationField706())) return null
+         val otp = if (privateSession) helium314.keyboard.keyforma.OtpStore.current(latinIME) else saveOtpHistory()
+         otp ?: return null
+         val stamp = clip?.let { clipStamp(it) } ?: 0L
+         if (InputTypeUtils.isNumberInputType(editor?.inputType ?: 0) && !otp.value.isValidNumber()) return null
+-        if (otp.timestamp < maxOf(stamp, MediaSuggestionStore.latestEvent(latinIME)) || !latinIME.shouldOfferKeyAntClipboard(otp.timestamp)) return null
++        if (otp.offeredAt < maxOf(stamp, MediaSuggestionStore.latestEvent(latinIME)) || !latinIME.shouldOfferKeyAntClipboard(otp.offeredAt)) return null
+         val connection = latinIME.currentInputConnection ?: return null
+         val fieldState = otpFieldState702(editor)
+-        val token = "otp:${otp.timestamp}:${otp.value}:$privateSession:${latinIME.mSettings.current.mColors}"
++        val offeredAt = otp.offeredAt
++        val token = "otp:$offeredAt:${otp.timestamp}:${otp.value}:$privateSession:${latinIME.mSettings.current.mColors}"
+         if (renderedOffer == token && otpEditor702 === editor && otpConnection702 === connection && otpMetadata702 == fieldState && clipboardSuggestionView?.isGone == false) return clipboardSuggestionView
+         otpEditor702=editor;otpConnection702=connection;otpMetadata702=fieldState
+         fun retireOlder() {
+             if (!privateSession) {
+-                helium314.keyboard.keyforma.ClipboardOffer.retireBefore(latinIME, otp.timestamp)
+-                if (stamp <= otp.timestamp) { dontShowCurrentSuggestion=true;helium314.keyboard.keyforma.ClipboardOffer.dismiss(latinIME) }
++                helium314.keyboard.keyforma.ClipboardOffer.retireBefore(latinIME, offeredAt)
++                if (stamp <= offeredAt) { dontShowCurrentSuggestion=true;helium314.keyboard.keyforma.ClipboardOffer.dismiss(latinIME) }
+             }
+-            if (stamp > 0 && stamp <= otp.timestamp) retirePrivate669(stamp,privateClipboardEpoch669)
++            if (stamp > 0 && stamp <= offeredAt) retirePrivate669(stamp,privateClipboardEpoch669)
+         }
+         val pill = helium314.keyboard.keyforma.PastePill(latinIME, if(privateSession) "Codice ricevuto" else "Codice · ${otp.value}", null, {
+             val current = helium314.keyboard.keyforma.OtpStore.current(latinIME)
+@@ -361,13 +361,14 @@ class ClipboardHistoryManager(
+                 !helium314.keyboard.keyforma.KeyAntPrefs.get(latinIME).getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,false) &&
+                 (!privateSession || helium314.keyboard.keyforma.KeyAntPrefs.bool(latinIME,"private_paste_pill",true))) {
+                 retireOlder()
+-                helium314.keyboard.keyforma.OtpStore.clear()
++                helium314.keyboard.keyforma.OtpStore.retire(otp)
+                 latinIME.onTextInput(otp.value)
+             }
+             // An old/detached pill cannot clear a more recent code or clipboard offer.
+             if (renderedOffer == token) { clipboardSuggestionView?.isGone=true;latinIME.setNeutralSuggestionStrip() }
+-        }, { if (helium314.keyboard.keyforma.OtpStore.current(latinIME) === otp) { retireOlder();helium314.keyboard.keyforma.OtpStore.clear() } },
++        }, { if (helium314.keyboard.keyforma.OtpStore.current(latinIME) === otp) { retireOlder();helium314.keyboard.keyforma.OtpStore.retire(otp) } },
+            { if (renderedOffer == token) { clipboardSuggestionView?.isGone=true;latinIME.setNeutralSuggestionStrip() } })
++        helium314.keyboard.keyforma.AccessCodes706.attachMenu(latinIME,pill)
+         renderedOffer=token;renderedMedia=null;clipboardSuggestionView=pill
+         return pill
+     }
+@@ -520,7 +521,7 @@ class ClipboardHistoryManager(
+             return
+         }
+         helium314.keyboard.keyforma.ClipboardOffer.retireBefore(latinIME, System.currentTimeMillis())
+-        if (renderedOffer.startsWith("otp:")) helium314.keyboard.keyforma.OtpStore.clear()
++        if (renderedOffer.startsWith("otp:")) helium314.keyboard.keyforma.OtpStore.current(latinIME)?.let { helium314.keyboard.keyforma.OtpStore.retire(it) }
+         dontShowCurrentSuggestion = true
+         helium314.keyboard.keyforma.ClipboardOffer.dismiss(latinIME)
+         MediaSuggestionStore.dismiss(latinIME, renderedMedia)
+diff --git a/app/src/main/java/helium314/keyboard/latin/LatinIME.java b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+index c9ab869..55b1197 100644
+--- a/app/src/main/java/helium314/keyboard/latin/LatinIME.java
++++ b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+@@ -1775,6 +1775,23 @@ public class LatinIME extends InputMethodService implements
+      *  Checks if a recent clipboard suggestion is available. If available, it is set in suggestion strip.
+      *  returns whether a clipboard suggestion has been set.
+      */
++    private EditorInfo mAccessEditor706;
++    private String mAccessMode706="auto";
++    public String keyAntAccessMode706() {
++        EditorInfo e=getCurrentInputEditorInfo();
++        if(e!=mAccessEditor706){mAccessEditor706=e;mAccessMode706="auto";}
++        return mAccessMode706;
++    }
++    public void chooseKeyAntAccess706(String mode) {
++        if(!java.util.Set.of("auto","messages","hidden").contains(mode))return;
++        mAccessEditor706=getCurrentInputEditorInfo();mAccessMode706=mode;
++        mAuthenticator700.resetDismissal();refreshKeyAntExternalSuggestions();
++    }
++    public boolean keyAntVerificationField706() {
++        EditorInfo e=getCurrentInputEditorInfo();
++        return helium314.keyboard.keyforma.AuthenticatorBridge700.codeField(e)
++            ||helium314.keyboard.keyforma.AuthenticatorBridge700.numericCandidate(e,(mKeyAntInlineEditor702==e&&mKeyAntInlineProvider702!=null)||keyAntAccessMode706().equals("messages"));
++    }
+     public boolean shouldOfferKeyAntClipboard(long stamp) { return mTypingBar.offer(stamp); }
+     public boolean tryShowClipboardSuggestion() {
+         final View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(), mSuggestionStripView);
+@@ -1843,7 +1860,7 @@ public class LatinIME extends InputMethodService implements
+             +":"+helium314.keyboard.keyforma.KeyAntPrefs.bool(this,"authenticator_private",true)
+             +":"+helium314.keyboard.keyforma.KeyAntPrefs.bool(this,"authenticator_numeric_fallback",true)
+             +":"+helium314.keyboard.keyforma.AuthenticatorBridge700.selected(this)
+-            +":"+Settings.getValues().mIncognitoModeEnabled;
++            +":"+Settings.getValues().mIncognitoModeEnabled+":"+keyAntAccessMode706();
+     }
+     private void rebuildKeyAntInline702() {
+         if(mKeyAntInlineProvider702==null)return;
+@@ -1869,6 +1886,10 @@ public class LatinIME extends InputMethodService implements
+             return;
+         }
+         mInlineSuggestionsVisible=false;
++        View messages706=helium314.keyboard.keyforma.AccessCodes706.suggestion(this);
++        if(messages706!=null&&hasSuggestionStripView()){
++            mSuggestionStripView.setExternalSuggestionView(messages706,false);return;
++        }
+         if(mKeyAntInlineView702!=null) {
+             if(mKeyAntInlineEditor702==getCurrentInputEditorInfo()&&!mAutofillDismissed648
+                     &&!currentSettings.mSuggestionStripHiddenPerUserSettings
+diff --git a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+index 7708150..f20f1b9 100644
+--- a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
++++ b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+@@ -649,7 +649,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+         offerPill(null, false)
+         isExternalSuggestionVisible = true
+         keyAntToolsVisible = view?.tag == "keyant-tools"
+-        keyAntFullWidth = view is helium314.keyboard.keyforma.PastePill || (view?.tag == "keyant-panel-header" || view?.tag == "keyant-selected-gif" || view?.tag == "keyant-language-pill" || view?.tag == "keyant-autofill" || view?.tag == "keyant-authenticator")
++        keyAntFullWidth = view is helium314.keyboard.keyforma.PastePill || (view?.tag == "keyant-panel-header" || view?.tag == "keyant-selected-gif" || view?.tag == "keyant-language-pill" || view?.tag == "keyant-autofill" || view?.tag == "keyant-authenticator" || view?.tag == "keyant-message-codes")
+ 
+         if (addCloseButton) {
+             val wrapper = LinearLayout(context)
+diff --git a/gradle/keyant-0706.gradle b/gradle/keyant-0706.gradle
+new file mode 100644
+index 0000000..be62abc
+--- /dev/null
++++ b/gradle/keyant-0706.gradle
+@@ -0,0 +1,11 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  setIncludes(chosen.collect { '**/'+it+'.class' })
++  maxHeapSize='900m'
++  maxParallelForks=1
++  forkEvery=1
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
