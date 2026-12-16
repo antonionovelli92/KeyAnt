@@ -1,0 +1,17 @@
+{
+  "version": "0.7.7",
+  "versionCode": 134,
+  "applicationId": "it.keyant.keyboard",
+  "bytes": 229055643,
+  "sha256": "eeed450d563ea090db718bcf36339648c3bfd565d75a4567c10e9fb7f3c27569",
+  "certificate_sha256": "bf7bc5998c63e50de960d4506499dce857cea819468673d0ca52d31bed527aa4",
+  "same_signature_as": "0.7.6",
+  "zip_integrity": true,
+  "zipalign_16kb": true,
+  "debuggable": false,
+  "unchanged_assets": 552,
+  "unchanged_native_libraries": 16,
+  "source_tree": "611acfcb69e52da20f80a80f50c094c2d86fb4ce",
+  "baseline_tree": "b67b3f8d6b93e35bfc66ca67f68b2ef4b2993f85",
+  "patch_sha256": "1b6e3609164f8778bdb3cc284ad293a1988b993e63d9522e4ff6dadbedb7f017"
+}

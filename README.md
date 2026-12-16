@@ -1,3 +1,13 @@
+# KeyAnt 0.7.7
+
+Quattro livelli per lo sfondo, tema **iPhone · Vetro** chiaro e scuro e accesso agli Appunti con uno swipe sulle pillole. KeyAnt distingue meglio i codici di riscatto dai codici di accesso. Ant riconosce più comandi in italiano e conserva i colori della bozza quando si modifica la forma dei tasti.
+
+[Novità, compilazione e ripristino](docs/CONTINUITA-0.7.7.md) · [Patch dalla 0.7.6](patches/KeyAnt-0.7.7-da-0.7.6.patch) · [Risultati dei test](docs/TEST-0.7.7.json) · [Verifiche APK](releases/KeyAnt-0.7.7.json)
+
+Superati 455 test in 51 classi. Le prove su Android simulato includono layout diviso e gesti sulla barra. La fluidità su Fold e il riscatto su PlayStation restano da verificare sul dispositivo. L’APK con versionCode 134 e firma originale è distribuita privatamente.
+
+---
+
 # KeyAnt 0.7.6
 
 Codici nuovi con precedenza su Authenticator, criteri coerenti nei campi numerici protetti, menu **Codici e accesso** per cambio canale e recupero temporaneo. Proposte esplicite ce/c’è e continuazioni italiane con protezione delle forme pronominali. VersionCode 133; firma originale.
