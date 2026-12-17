@@ -1,3 +1,17 @@
+# KeyAnt 0.7.10
+
+**[Scarica KeyAnt 0.7.10 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.10/KeyAnt-0.7.10.apk)** · [Release su GitHub](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.10)
+
+Apri l’APK e scegli **Aggiorna**. La firma è quella della 0.7.9. Se il browser della chat non avvia il download, apri il collegamento in Chrome.
+
+In **Sfondo e trasparenza → Livello del fondo**, Standard copre il 64%, Quasi solido l’85% e Solido il 100%. Personalizzato conserva i valori salvati. Liquid Glass indica quale sfocatura può richiedere il telefono. Se Android non offre la sfocatura, KeyAnt prova quella di Samsung sui modelli compatibili. La resa sul Fold resta da verificare.
+
+Durante la scrittura, i completamenti imparati restano selezionabili senza allungare la parola quando premi spazio. Aggiunte correzioni come “mezz’ora”, “d’accordo” e “già”. Vibrazione per tasto invariata. Nei login resta prioritaria la proposta di Android. Nuovi filtri distinguono le ricerche e i commenti dai login e i riferimenti commerciali dagli OTP.
+
+[Guida e confronto visivo](docs/CONTINUITA-0.7.10.md) · [Patch dalla 0.7.9](patches/KeyAnt-0.7.10-da-0.7.9.patch) · [Ricostruzione](tools/restore_0710.py) · [551 test in 59 classi](docs/TEST-0.7.10.json) · [Verifiche APK](releases/KeyAnt-0.7.10.json)
+
+---
+
 # KeyAnt 0.7.9
 
 **[Scarica KeyAnt 0.7.9 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.9/KeyAnt-0.7.9.apk)** · [Release su GitHub](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.9)

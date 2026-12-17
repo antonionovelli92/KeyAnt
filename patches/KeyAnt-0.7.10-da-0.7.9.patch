@@ -1,0 +1,1171 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index c44ddf30d0135eaa637eb8b5c8e4a267bc803b16..47f0e9f3f9be0b6e5acc3e08f44897021f33609d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 136
+-        versionName = "0.7.9"
++        versionCode = 137
++        versionName = "0.7.10"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java b/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java
+index 51e32c12585625fea177bf76f86a55af40336030..8dddddf0d4de137840ec5e2cc61a09bafb129975 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AdaptiveTyping.java
+@@ -38,24 +38,39 @@ public final class AdaptiveTyping {
+  public static Set<String> protectedWords(Context c){Set<String> out=new TreeSet<>();for(var e:c.getSharedPreferences("keyant_corrections",0).getAll().entrySet())if(e.getKey().startsWith("keep_")&&Boolean.TRUE.equals(e.getValue()))out.add(e.getKey().substring(5));return out;}
+  public static void unprotect(Context c,String word){c.getSharedPreferences("keyant_corrections",0).edit().remove("keep_"+word.toLowerCase(Locale.ROOT)).apply();}
+  /** A final veto only: the dictionary must still pass its own confidence threshold. */
++ // Explicit choices can teach the strip a completion, never a substitution on space.
++ private static final Set<String> CHAT_WORDS=Set.of("sta","sto","stai","ma","ci","mi","ti","gli","ora","che","non","poi","va","ok","no","si","ciao");
++ static boolean manualOnly(String word,String candidate){
++  if(word.equals(candidate))return false;
++  if(word.isEmpty()||candidate.isEmpty()||candidate.contains(" "))return true;
++  if(candidate.startsWith(word)&&!(word.equals("po")&&candidate.equals("po’")))return true;
++  if(word.indexOf('’')>=0||word.indexOf('\'')>=0)return true;
++  int n=word.length();
++  return n>=3&&word.charAt(n-1)==word.charAt(n-2)&&word.charAt(n-2)==word.charAt(n-3);
++ }
++ public static boolean currentPick(helium314.keyboard.latin.SuggestedWords list,String current){
++  if(list.mInputStyle!=helium314.keyboard.latin.SuggestedWords.INPUT_STYLE_TYPING)return true;
++  return !list.mIsObsoleteSuggestions && list.mTypedWordInfo!=null &&
++          list.mTypedWordInfo.mWord.equalsIgnoreCase(current);
++ }
+  public static boolean mayAutoCorrect(String typed,String proposed){
+   if(typed==null||proposed==null)return false;
+   // One initial is not enough evidence to replace a different letter/word on space.
+   if(typed.codePointCount(0,typed.length())<=1&&!typed.equalsIgnoreCase(proposed))return false;
++  String word=typed.toLowerCase(Locale.ROOT),candidate=proposed.toLowerCase(Locale.ROOT);
++  if(manualOnly(word,candidate))return false;
+   if(prefs==null||!prefs.getBoolean("ka_respect_style",true))return true;
+-  String word=typed.toLowerCase(Locale.ROOT);
+   if(Loanwords.protectedWord(word)||SpecialistWords670.known(word))return false;
+   if(!privateMode()&&learned!=null&&learned.getBoolean("keep_"+word,false))return false;
+   String choice=learnedCorrection(typed);
+-  if(choice!=null)return choice.equalsIgnoreCase(proposed);
++  if(choice!=null&&!manualOnly(word,choice.toLowerCase(Locale.ROOT)))return choice.equalsIgnoreCase(proposed);
++  if(word.equals("pò")&&candidate.equals("po’"))return true;
+   // A known personal spelling stays a suggestion, including near common words.
+   if(!word.equalsIgnoreCase(proposed)&&word.length()<=80&&word.codePoints().allMatch(Character::isLetter)&&PhraseMemory.readyWord(word))return false;
+   // Interior capitals and acronyms commonly identify brands or names; leave them as suggestions.
+   if(typed.codePoints().skip(1).anyMatch(Character::isUpperCase))return false;
+   if(word.codePoints().anyMatch(Character::isDigit)||word.contains("@")||word.contains("://"))return false;
+-  // A suffix prediction belongs in the suggestions, not in a replacement on space.
+-  String candidate=proposed.toLowerCase(Locale.ROOT);
+-  if(candidate.startsWith(word)&&candidate.length()>word.length())return false;
++
+   // A capitalized name is an explicit suggestion, not a replacement for unrelated prose.
+   if(!typed.isEmpty()&&!proposed.isEmpty()&&Character.isLowerCase(typed.codePointAt(0))
+       &&Character.isUpperCase(proposed.codePointAt(0))&&!typed.equalsIgnoreCase(proposed))return false;
+@@ -64,6 +79,10 @@ public final class AdaptiveTyping {
+   return word.length()>4||distance(word,proposed)<=1.0;
+  }
+  public static boolean mayAutoCorrect(String typed,String proposed,String context,String sourceLanguage,String fallback){
++  if(typed!=null&&proposed!=null&&!typed.equalsIgnoreCase(proposed)){
++   if(proposed.equalsIgnoreCase("po’")&&ItalianWriting.orthographic(typed,context,fallback)==null)return false;
++   if(CHAT_WORDS.contains(typed.toLowerCase(Locale.ROOT))&&"it".equals(contextLanguage(context,fallback)))return false;
++  }
+   if(!mayAutoCorrect(typed,proposed)||!ItalianWriting.preservesPredicate(typed,proposed,context,fallback))return false;
+   if(prefs==null||!prefs.getBoolean("ka_coherent",true)||learnedCorrection(typed)!=null||sourceLanguage==null||sourceLanguage.isBlank())return true;
+   String confident=contextLanguage(context,"");
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt b/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
+index 5b84b161fdc00ea57e762d43c8b8edb5f9de4868..9df4c28f0373780b5916e14c082b51747d9abdf4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
+@@ -18,11 +18,11 @@ internal object AntIntent707 {
+         "dettatura" to "Motore vocale", "chiamate" to "Telefonate",
+         "barra icone" to "Barra delle icone", "promemoria e chiamate" to "Azioni contestuali"
+     )
+-    private val profiles = mapOf("glass" to "glass","vetro" to "glass","piu solido" to "denser",
+-        "piu solida" to "denser","solido" to "solid","solida" to "solid",
++    private val profiles = mapOf("glass" to "glass","vetro" to "glass","piu solido" to "dense85",
++        "piu solida" to "dense85","solido" to "solid","solida" to "solid",
+         "predefinito" to "theme","predefinita" to "theme","del tema" to "theme",
+         "personalizzato" to "saved","personalizzata" to "saved","liquid glass" to "glass",
+-        "trasparente" to "clear","semitrasparente" to "denser","opaco" to "solid")
++        "trasparente" to "denser","standard" to "denser","quasi solido" to "dense85","quasi opaco" to "dense85","85" to "dense85","64" to "denser","semitrasparente" to "denser","opaco" to "solid")
+     private val preset = Regex("""^(?:ant )?(?:metti|imposta|usa|ripristina) (?:il |la )?(?:sfondo|fondo|trasparenza) (?:su )?(.+)$""")
+     fun handle(c: Context, text: String, q: String): AntDialog.Turn? {
+         if (!text.trimEnd().endsWith('?')) {
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
+index a4ce0a0cf732e9d98aa902a4766c84c06146d4fa..935664c4c274bf631c3609f22dd895f37aca82f4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
+@@ -26,13 +26,13 @@ public final class AuthenticatorBridge700 {
+  private EditorInfo dismissed;
+  private String cachedPackage;private boolean available;private long checked=-30000;
+  public static boolean codeField(EditorInfo e){
+-  if(e==null||e.inputType==InputType.TYPE_NULL)return false;
++  if(e==null||e.inputType==InputType.TYPE_NULL||AutofillFieldPolicy.nonLoginLabel(e.hintText)||AutofillFieldPolicy.nonLoginLabel(e.fieldName))return false;
+   String labels=labels(e);
+   return !REDEEM.matcher(labels).find()&&!NEGATIVE.matcher(labels).find()&&(POSITIVE.matcher(labels).find()||messageCodeField(e));
+  }
+  /** Delivery hints belong to the field, not to arbitrary text elsewhere on screen. */
+  public static boolean messageCodeField(EditorInfo e){
+-  if(e==null||e.inputType==InputType.TYPE_NULL)return false;
++  if(e==null||e.inputType==InputType.TYPE_NULL||AutofillFieldPolicy.nonLoginLabel(e.hintText)||AutofillFieldPolicy.nonLoginLabel(e.fieldName))return false;
+   String text=labels(e);
+   return !REDEEM.matcher(text).find()&&!NEGATIVE.matcher(text).find()
+     && Pattern.compile("(?iu)\\b(?:sms|whats ?app|e ?mail|posta elettronica|text message|messaggio)\\b").matcher(text).find()
+@@ -47,6 +47,7 @@ public final class AuthenticatorBridge700 {
+   if(e==null||(e.inputType&InputType.TYPE_MASK_CLASS)!=InputType.TYPE_CLASS_NUMBER
+     ||(e.inputType&(InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED))!=0
+     ||(!providerPresent&&(e.inputType&InputType.TYPE_MASK_VARIATION)!=InputType.TYPE_NUMBER_VARIATION_PASSWORD))return false;
++  if(AutofillFieldPolicy.nonLoginLabel(e.fieldName)||AutofillFieldPolicy.nonLoginLabel(e.hintText))return false;
+   String label=labels(e);
+   if(REDEEM.matcher(label).find()||NEGATIVE.matcher(label).find()||Pattern.compile("(?iu)\\b(?:pin|puk|iban|carta|card|conto|account number|peso|weight|ripetizioni|reps)\\b").matcher(label).find())return false;
+   String hint=e.hintText==null?"":e.hintText.toString().trim();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AutofillFieldPolicy.java b/app/src/main/java/helium314/keyboard/keyforma/AutofillFieldPolicy.java
+index a2b2d6188771b29b32f6093afe07308819174739..53b97957466278002940e6b61e97bc1f6a9245d9 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AutofillFieldPolicy.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AutofillFieldPolicy.java
+@@ -8,19 +8,42 @@ import helium314.keyboard.latin.utils.InputTypeUtils;
+ /** Password-manager shortcuts require a password field; an email address is not a login. */
+ public final class AutofillFieldPolicy {
+     public static boolean passwordShortcut(EditorInfo editor) {
+-        return editor != null && !AuthenticatorBridge700.redemption(editor) && InputTypeUtils.isPasswordInputType(editor.inputType);
++        return editor != null && InputTypeUtils.isPasswordInputType(editor.inputType)
++                && acceptsInline(editor) && !AuthenticatorBridge700.codeField(editor);
+     }
+ 
+     public static boolean acceptsInline(EditorInfo editor) {
+-        if (editor == null || AuthenticatorBridge700.redemption(editor)) return false;
++        if (editor == null || editor.inputType == InputType.TYPE_NULL || AuthenticatorBridge700.redemption(editor)) return false;
+         if ((editor.inputType & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT) {
+             int variation = editor.inputType & InputType.TYPE_MASK_VARIATION;
+             if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT
+                     || variation == InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE
+                     || variation == InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE) return false;
+         }
+-        // Some mail editors report plain text but do label their subject field correctly.
+-        return !isSubject(editor.hintText) && !isSubject(editor.fieldName);
++        // An Android inline view is opaque. Never inspect a credential or the user's text.
++        if (isSubject(editor.hintText) || isSubject(editor.fieldName)) return false;
++        if (nonLoginLabel(editor.hintText) || nonLoginLabel(editor.fieldName)) return false;
++        // A search action alone is sufficient only in ordinary text fields, not in logins.
++        return (editor.imeOptions & EditorInfo.IME_MASK_ACTION) != EditorInfo.IME_ACTION_SEARCH
++                || (editor.inputType & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT
++                || InputTypeUtils.isPasswordInputType(editor.inputType)
++                || AuthenticatorBridge700.codeField(editor);
++    }
++
++    private static final java.util.regex.Pattern ORDINARY = java.util.regex.Pattern.compile(
++            "(?iu)^(?:(?:cerca|ricerca|search|filter|filtra)(?:\\s.*)?|(?:scrivi|aggiungi|write|add|type|inserisci|lascia) "
++            + "(?:(?:un|il|una|a|the|your) )?(?:messaggio|commento|message|comment|nota|note)|"
++            + "(?:messaggio|message|chat|commento|comment|note|nota|notes|descrizione|description|query|reply|risposta)"
++            + "(?: (?:field|box|text|input|body|editor|composer|view))?|(?:search|query) (?:field|box|text|input|view))$");
++
++    private static final java.util.regex.Pattern CAMEL = java.util.regex.Pattern.compile("([a-z])([A-Z])");
++    private static final java.util.regex.Pattern SUFFIX = java.util.regex.Pattern.compile("[. …:]+$");
++
++    static boolean nonLoginLabel(CharSequence value) {
++        if (value == null || value.length() > 160) return false;
++        String label = CAMEL.matcher(value).replaceAll("$1 $2")
++                .replace('_',' ').replace('-',' ');
++        return ORDINARY.matcher(SUFFIX.matcher(label).replaceAll("").trim()).matches();
+     }
+ 
+     private static boolean isSubject(CharSequence value) {
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index f380010daa19378ede6dd1449210ca2bbe6cfbb8..4e731a80c381c81ec9990eccd0ba84c0e004f90b 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -14,7 +14,7 @@ public final class BackgroundMaterial {
+  public static String preset(Context c){
+   var p=KeyAntPrefs.get(c);
+   String explicit=p.getString("ka_background_preset707",null);
+-  if(explicit!=null)return explicit;
++  if(explicit!=null)return "clear".equals(explicit)?"denser":explicit;
+   // Older builds stored individual controls without a preset. Never discard them.
+   return p.contains("ka_background_material")||p.contains("ka_unified_transparency")
+     ||p.contains("ka_navigation_override_opacity")||p.contains("ka_surface_opacity")
+@@ -24,7 +24,7 @@ public final class BackgroundMaterial {
+  }
+  static boolean automatic(Context c){return preset(c).equals("theme");}
+  static int fixedOpacity(String preset){
+-  return switch(preset){case "clear" -> 28; case "denser" -> 64; case "solid" -> 100; default -> -1;};
++  return switch(preset){case "denser" -> 64; case "dense85" -> 85; case "solid" -> 100; default -> -1;};
+  }
+  public static boolean lens(String id){return "apple_lens707".equals(id);}
+  public static String mode(Context c){
+@@ -32,7 +32,7 @@ public final class BackgroundMaterial {
+   return switch(preset(c)){
+    case "solid" -> "solid";
+    case "glass" -> "glass";
+-   case "clear","denser" -> "transparent";
++   case "denser","dense85" -> "transparent";
+    case "theme" -> "theme";
+    default -> KeyAntPrefs.text(c,"background_material","theme");
+   };
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java
+index 684250bcf7cbbc11c9951029333565c7d83ee2dc..6b9783f35607bfb85aec3188f932492adafec01e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java
+@@ -30,7 +30,7 @@ final class BackgroundSample {
+   }
+   target.set(0,0,width,height);paint.setColor(Color.WHITE);canvas.drawBitmap(bitmap,null,target,paint);
+  }
+- private static void box(int[] source,int[] dest,int w,int h,int r,boolean horizontal){
++ static void box(int[] source,int[] dest,int w,int h,int r,boolean horizontal){
+   int lines=horizontal?h:w,length=horizontal?w:h,count=2*r+1;
+   for(int line=0;line<lines;line++){
+    int red=0,green=0,blue=0;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GlassDiffusion710.java b/app/src/main/java/helium314/keyboard/keyforma/GlassDiffusion710.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e90d9051a857c4abc3e66c3ad0f60b12731c1ee2
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/GlassDiffusion710.java
+@@ -0,0 +1,63 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.view.ViewGroup;
++import helium314.keyboard.keyboard.Key;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.keyboard.MainKeyboardView;
++
++/** Diffuse light from the actual key layout into the glass. No text, events or editor pixels. */
++final class GlassDiffusion710 {
++    private final Paint brush=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
++    private final Rect band=new Rect(),bounds=new Rect();
++    private Bitmap field;
++    private Keyboard layout;
++    private int top,left,width,height,base,normal,action,blur;
++    private float scale;
++    static int coverage(int alpha,int dp,boolean live){
++        if(live)return alpha;
++        // Adapt the substrate to the diffusion setting when window blur is not offered.
++        float amount=.35f+.42f*Math.min(48,Math.max(0,dp))/48f;
++        return alpha+Math.round((255-alpha)*amount);
++    }
++    void draw(Canvas out,ViewGroup frame,MainKeyboardView keys,int color,String id,boolean dark,int dp,float d){
++        Keyboard keyboard=keys.getKeyboard();
++        int w=frame.getWidth(),h=frame.getHeight();
++        if(keyboard==null||w<2||h<2)return;
++        band.set(0,0,keys.getWidth(),keys.getHeight());
++        frame.offsetDescendantRectToMyCoords(keys,band);
++        int x=band.left+keys.getPaddingLeft(),y=band.top+keys.getPaddingTop();
++        int main=ThemeCatalog.face(id,dark,0),enter=ThemeCatalog.face(id,dark,3);
++        float s=Math.min(1f,Math.min(144f/w,112f/h));
++        if(field==null||layout!=keyboard||top!=y||left!=x||width!=w||height!=h
++                ||base!=color||normal!=main||action!=enter||blur!=dp||scale!=d){
++            Bitmap next=Bitmap.createBitmap(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)),Bitmap.Config.ARGB_8888);
++            Canvas c=new Canvas(next);c.drawColor(color|0xff000000);c.scale(s,s);c.translate(x,y);
++            for(Key key:keyboard.getSortedKeys()){
++                if(key.isSpacer())continue;
++                int face=key.getCode()==10?enter:main;
++                brush.setColor(face|0xff000000);
++                float dx=key.getWidth()*.13f,dy=key.getHeight()*.13f;
++                c.drawRect(key.getX()+dx,key.getY()+dy,key.getX()+key.getWidth()-dx,key.getY()+key.getHeight()-dy,brush);
++            }
++            soften(next,Math.max(1,Math.round((5+dp*.24f)*d*s)));
++            layout=keyboard;top=y;left=x;width=w;height=h;base=color;normal=main;action=enter;
++            blur=dp;scale=d;field=next;
++        }
++        bounds.set(0,0,w,h);
++        brush.setColor(Color.WHITE);
++        brush.setAlpha(Math.round(Color.alpha(color)*(dark?.19f:.26f)));
++        out.drawBitmap(field,null,bounds,brush);
++    }
++    static void soften(Bitmap b,int radius){
++        int w=b.getWidth(),h=b.getHeight();
++        int[] pixels=new int[w*h],tmp=new int[w*h];
++        b.getPixels(pixels,0,w,0,0,w,h);
++        for(int pass=0;pass<2;pass++){
++            BackgroundSample.box(pixels,tmp,w,h,radius,true);
++            BackgroundSample.box(tmp,pixels,w,h,radius,false);
++        }
++        b.setPixels(pixels,0,w,0,0,w,h);
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GlassEngine710.java b/app/src/main/java/helium314/keyboard/keyforma/GlassEngine710.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..b594d5a5412690e5a38f9a49e0cbf5304af1d039
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/GlassEngine710.java
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.Context;
++import android.os.Build;
++import android.os.PowerManager;
++import android.os.SystemClock;
++import android.provider.Settings;
++import android.view.View;
++import java.lang.reflect.Constructor;
++import java.lang.reflect.Method;
++
++/** Optional One UI window blur. No captured mode, access overrides or changes to system settings. */
++public final class GlassEngine710 {
++    private static final boolean SAMSUNG=Build.VERSION.SDK_INT>=31 &&
++            "samsung".equalsIgnoreCase(Build.MANUFACTURER);
++    interface WindowEffect {
++        void apply(View view,int radius,float corner) throws ReflectiveOperationException;
++    }
++    private static final class Vendor implements WindowEffect {
++        final Constructor<?> constructor;
++        final Method setRadius,round,build,apply;
++        Vendor() throws ReflectiveOperationException {
++            Class<?> type=Class.forName("android.view.SemBlurInfo");
++            Class<?> builder=Class.forName("android.view.SemBlurInfo$Builder");
++            constructor=builder.getConstructor(int.class);
++            setRadius=builder.getMethod("setRadius",int.class);
++            build=builder.getMethod("build");
++            apply=View.class.getMethod("semSetBlurInfo",type);
++            Method r;
++            try{r=builder.getMethod("setBackgroundCornerRadius",float.class,float.class,float.class,float.class);}
++            catch(NoSuchMethodException unavailable){r=null;}
++            round=r;
++        }
++        public void apply(View view,int radius,float corner) throws ReflectiveOperationException {
++            if(radius==0){apply.invoke(view,new Object[]{null});return;}
++            Object b=constructor.newInstance(0); // BLUR_MODE_WINDOW
++            setRadius.invoke(b,radius);
++            if(round!=null)round.invoke(b,corner,corner,0f,0f);
++            apply.invoke(view,build.invoke(b));
++        }
++    }
++    private static WindowEffect lookup(){
++        if(SAMSUNG)try{return new Vendor();}
++        catch(ReflectiveOperationException|RuntimeException|LinkageError unavailable){return null;}
++        return null;
++    }
++    private static final WindowEffect SYSTEM=lookup();
++    private static volatile boolean rejected,requested;
++    private static boolean limited(Context c){
++        try{
++            PowerManager power=c.getSystemService(PowerManager.class);
++            return (power!=null&&power.isPowerSaveMode()) ||
++                (SAMSUNG&&Settings.System.getInt(c.getContentResolver(),"accessibility_reduce_transparency",0)!=0);
++        }catch(RuntimeException unavailable){return true;}
++    }
++    public static String status(Context c){
++        if(OpaqueMode660.enabled(c))return "Trasparenze disattivate. Il fondo è opaco.";
++        if(FloatingKeyboard.enabled(c))return "Tastiera mobile. La sfocatura tra finestre è sospesa.";
++        if(limited(c))return "Sfocatura sospesa dal risparmio energetico o dalla riduzione della trasparenza. Il vetro usa la diffusione locale.";
++        if(Lens708.available(c))return "Sfocatura Android disponibile. Si vede dove l’app disegna sotto la tastiera.";
++        if(SYSTEM!=null&&!rejected)return requested?
++            "One UI ha ricevuto la richiesta di sfocatura. La resa dipende dal dispositivo.":
++            "Sfocatura Android non disponibile. KeyAnt proverà il vetro di Samsung One UI all’apertura.";
++        return "Diffusione locale. Il sistema non offre la sfocatura tra finestre. Il fondo attenua i dettagli, ma non può sfocare l’altra app.";
++    }
++    private final WindowEffect effect;
++    private View target;
++    private int applied;
++    private float corners;
++    private boolean failed,restricted;
++    private long nextCheck;
++    GlassEngine710(){this(SYSTEM);}
++    GlassEngine710(WindowEffect effect){this.effect=effect;}
++    boolean allowed(Context c){
++        long now=SystemClock.elapsedRealtime();
++        if(now>=nextCheck){restricted=limited(c);nextCheck=now+750;}
++        return !restricted;
++    }
++    boolean update(View view,int radius,float corner){
++        if(target!=view || radius<=0)clear();
++        if(view==null||radius<=0||effect==null||failed)return false;
++        if(target==view&&radius==applied&&corners==corner)return true;
++        target=view;
++        try{
++            effect.apply(view,radius,corner);
++            applied=radius;corners=corner;
++            if(effect==SYSTEM)requested=true;
++            return true;
++        }catch(ReflectiveOperationException|RuntimeException|LinkageError unsupported){
++            failed=true;if(effect==SYSTEM)rejected=true;clear();return false;
++        }
++    }
++    void clear(){
++        if(target==null)return;
++        try{effect.apply(target,0,0);}
++        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
++        target=null;applied=0;
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java b/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
+index e3b962af4282e221611c4461a37bdaf69167f95f..287d5e05e3d72df313ea4904f96e6115336c32aa 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ItalianWriting.java
+@@ -8,7 +8,20 @@ public final class ItalianWriting {
+  private static final java.util.regex.Pattern SUFFIX_1=java.util.regex.Pattern.compile("(?iu)(?:^|\\b)(io|tu|lui|lei|loro) (o|ai|a|anno) (fame|sete|sonno|freddo|caldo|paura|bisogno|fatto|detto|visto|scritto|letto|preso|avuto|capito|mangiato|finito|comprato|trovato)([ \t]+)$");
+  private static android.content.Context app;public static void init(android.content.Context c){app=c.getApplicationContext();}
+  private static boolean enabled(String context,String language){return app!=null&&Settings.getValues()!=null&&"it".equals(AdaptiveTyping.contextLanguage(context,language))&&KeyAntPrefs.bool(app,"italian_context",true);}
+- public static String orthographic(String typed,String context,String language){if(!enabled(context,language))return null;String w=typed.toLowerCase(Locale.ROOT);String corrected=switch(w){case "perche","perchè"->"perché";case "cosi"->"così";case "cioe"->"cioè";case "piu"->"più";case "po","pò"->context.trim().toLowerCase(Locale.ROOT).matches("(?s).*(?:^|\\s)un")?"po’":null;case "percio","perciò"->"perciò";case "affinche","affinchè"->"affinché";default->null;};return corrected==null?null:matchCase(typed,corrected);}
++ public static String orthographic(String typed,String context,String language){
++  if(typed==null||typed.isEmpty()||!enabled(context,language))return null;
++  String corrected=switch(typed.toLowerCase(Locale.ROOT)){
++   case "perche","perchè"->"perché";case "cosi"->"così";case "cioe"->"cioè";case "piu"->"più";
++   case "po","pò"->context!=null&&context.trim().toLowerCase(Locale.ROOT).matches("(?s).*(?:^|\\s)un")?"po’":null;
++   case "percio"->"perciò";case "affinche","affinchè"->"affinché";
++   case "mezzora"->"mezz’ora";case "daccordo"->"d’accordo";
++   case "comè"->"com’è";case "cosè"->"cos’è";case "dovè"->"dov’è";
++   case "lunedi"->"lunedì";case "martedi"->"martedì";case "mercoledi"->"mercoledì";
++   case "giovedi"->"giovedì";case "venerdi"->"venerdì";case "gia"->"già";
++   default->null;
++  };
++  return corrected==null?null:matchCase(typed,corrected);
++ }
+  static String matchCase(String typed,String value){if(!typed.isEmpty()&&typed.codePoints().anyMatch(Character::isLetter)&&typed.equals(typed.toUpperCase(Locale.ITALIAN)))return value.toUpperCase(Locale.ITALIAN);return !typed.isEmpty()&&Character.isUpperCase(typed.charAt(0))?Character.toUpperCase(value.charAt(0))+value.substring(1):value;}
+  public static SuggestedWordInfo phrase(String typed,String context,String language){if(!enabled(context,language)||typed.isEmpty())return null;String[] words=context.trim().split("\\s+");String prev=words.length==0?"":words[words.length-1],before=words.length>1?words[words.length-2].toLowerCase(Locale.ROOT):"";String low=typed.toLowerCase(Locale.ROOT),p=prev.toLowerCase(Locale.ROOT),replacement=null,expected=null;
+   if(Set.of("fame","sete","sonno","freddo","caldo","paura","bisogno").contains(low)){String verb=p.equals("o")?"ho":p.equals("ai")&&(before.equals("tu")||before.isEmpty())?"hai":p.equals("a")&&Set.of("lui","lei","mamma","papà").contains(before)?"ha":null;if(verb!=null){replacement=matchCase(prev,verb)+" "+typed;expected=prev+" "+typed;}}
+@@ -57,9 +70,12 @@ public final class ItalianWriting {
+   return result;
+  }
+  /** Returns only a changed suffix, with explicit subject/time context. Never scans a whole document. */
++ private static final java.util.regex.Pattern HALF_HOUR=java.util.regex.Pattern.compile("(?iu)(?:^|\\s)(mezz) ora([ \\t]+)\\z");
+  public static String[] automaticSuffix(String text,String language){
+   if(!enabled(text,language)||text==null||text.length()>320)return null;
+-  java.util.regex.Matcher m=SUFFIX_0.matcher(text);
++  java.util.regex.Matcher m=HALF_HOUR.matcher(text);
++  if(m.find())return new String[]{text.substring(m.start(1)),matchCase(m.group(1),"mezz’ora")+m.group(2)};
++  m=SUFFIX_0.matcher(text);
+   if(m.find()){int begin=m.start(2);String original=text.substring(begin);return new String[]{original,matchCase(m.group(2),"è")+original.substring(1)};}
+   m=SUFFIX_1.matcher(text);
+   if(m.find()){String subject=m.group(1).toLowerCase(Locale.ROOT),verb=m.group(2).toLowerCase(Locale.ROOT);String fix=subject.equals("loro")&&verb.equals("anno")?"hanno":subject.equals("io")&&verb.equals("o")?"ho":subject.equals("tu")&&verb.equals("ai")?"hai":Set.of("lui","lei").contains(subject)&&verb.equals("a")?"ha":null;if(fix!=null)return new String[]{text.substring(m.start(2)),matchCase(m.group(2),fix)+text.substring(m.end(2))};}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyAntPrefs.java b/app/src/main/java/helium314/keyboard/keyforma/KeyAntPrefs.java
+index 6eb64577c6cd247d24f7b1d66b6cf083b93a14ea..7ec76f9fff4790c634c6595fec1d36d0817515f8 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyAntPrefs.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyAntPrefs.java
+@@ -11,6 +11,11 @@ public final class KeyAntPrefs {
+  public static void migrate(Context c){
+   LiquidMaterial.init(c);
+   var panelPrefs=get(c);
++  if("clear".equals(panelPrefs.getString("ka_background_preset707",null)))
++   panelPrefs.edit().putString("ka_background_preset707","denser").apply();
++  else if(!panelPrefs.contains("ka_053_defaults")&&!panelPrefs.contains("ka_background_preset707")
++      &&BackgroundMaterial.automatic(c))
++   panelPrefs.edit().putString("ka_background_preset707","denser").apply();
+   if(!panelPrefs.getBoolean("ka_0660_calendar_opt_in",false))panelPrefs.edit().putBoolean("ka_0660_calendar_opt_in",true).putBoolean("ka_edge_calendar",false).apply();
+   if("toolbar".equals(panelPrefs.getString("ka_calendar_gesture","hold"))){
+    panelPrefs.edit().putString("ka_calendar_gesture","hold").apply();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index 3b071e92f06d607dcff58f051c5dc9da01c05119..329be6cae4e453fc3dbd41b050ad2b8f541abc32 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -8,6 +8,7 @@ public final class KeyboardBackdrop extends Drawable {
+  private final Lens708 lens=new Lens708();
+  private boolean blurred,reactive;
+  private OpticalLayer709 optics;
++ private GlassDiffusion710 diffusion;
+  private static final Rect[] NO_HOLES=new Rect[0];
+  public static void onPress(View keys,float x,float y,long time){
+   View current=keys;
+@@ -59,22 +60,23 @@ public final class KeyboardBackdrop extends Drawable {
+  @Override public void draw(Canvas canvas){
+   int color=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);MainKeyboardView keys=activeKeys(frame);
+   if(surface(frame.getContext()))color=(color&0xffffff)|(UnifiedTransparency.surfaceOpacity(frame.getContext())*255/100<<24);
+-  if(keys==null){drawBase(canvas,color);return;}
++  if(keys==null){drawBase(canvas,color,keys);return;}
+   Rect[] holes=openingsEnabled(frame.getContext())?openings(keys):NO_HOLES;
+-  if(holes.length==0){drawBase(canvas,color);return;}
++  if(holes.length==0){drawBase(canvas,color,keys);return;}
+   Rect keyBounds=new Rect(0,0,keys.getWidth(),keys.getHeight());((ViewGroup)frame).offsetDescendantRectToMyCoords(keys,keyBounds);int dx=keyBounds.left,dy=keyBounds.top;
+-  canvas.save();for(Rect hole:holes){Rect moved=new Rect(hole);moved.offset(dx,dy);canvas.clipOutRect(moved);}drawBase(canvas,color);canvas.restore();
++  canvas.save();for(Rect hole:holes){Rect moved=new Rect(hole);moved.offset(dx,dy);canvas.clipOutRect(moved);}drawBase(canvas,color,keys);canvas.restore();
+   // Split center is clear. Unified side margins get a controllable translucent tint.
+   if(!keys.getKeyboard().mId.mIsSplitLayout){int opacity=KeyAntPrefs.number(frame.getContext(),"surround_opacity",35);paint.setColor((color&0xffffff)|(Math.max(0,Math.min(90,opacity))*255/100<<24));
+    for(Rect hole:holes){rect.set(hole);rect.offset(dx,dy);canvas.drawRect(rect,paint);}
+   }
+  }
+- private void drawBase(Canvas c,int color){
++ private void drawBase(Canvas c,int color,MainKeyboardView keys){
+   Context ctx=frame.getContext();
+   boolean glass=BackgroundMaterial.liquid(ctx,StudioMaterials644.active());
+   reactive=glass;
+-  if(!glass&&optics!=null)optics.clear();
+-  if(glass)color=(color&0xffffff)|(Lens708.opacity(Color.alpha(color),blurred)<<24);
++  if(!glass){diffusion=null;if(optics!=null)optics.clear();}
++  int blur=glass?BackgroundMaterial.blurDp(ctx):0;
++  if(glass)color=(color&0xffffff)|(GlassDiffusion710.coverage(Color.alpha(color),blur,blurred)<<24);
+   Object colors=Settings.getValues().mColors;
+   if(colors instanceof FormaColors f&&((MakeKeyAnt.get(f.getProfile())!=null&&!MakeKeyAnt.get(f.getProfile()).optString("baseImage").isEmpty())||(TranslucentShells.family(MakeKeyAnt.base(f.getProfile()))||XboxAnniversary.supports(MakeKeyAnt.base(f.getProfile())))||MakeKeyAnt.base(f.getProfile()).equals("art_barbie_crystal"))){
+    String key=f.getProfile()+f.getDark();org.json.JSONObject design=MakeKeyAnt.get(f.getProfile());if(!materialKey.equals(key)||materialDesign!=design){materialKey=key;materialDesign=design;material=new ThemeBackdrop(f.getProfile(),f.getDark());}
+@@ -92,6 +94,10 @@ public final class KeyboardBackdrop extends Drawable {
+   }
+   if(glass){
+    float d=frame.getResources().getDisplayMetrics().density;
++   if(keys!=null&&colors instanceof FormaColors f&&frame instanceof ViewGroup group){
++    if(diffusion==null)diffusion=new GlassDiffusion710();
++    diffusion.draw(c,group,keys,color,f.getProfile(),f.getDark(),blur,d);
++   }
+    if(lens.draw(c,frame.getWidth(),frame.getHeight(),d,rounded(ctx)?18*d:0,Color.luminance(color)<.4f))
+     frame.postInvalidateOnAnimation();
+   }
+@@ -103,11 +109,11 @@ public final class KeyboardBackdrop extends Drawable {
+  }
+  private static final ViewOutlineProvider ROUNDED=new ViewOutlineProvider(){@Override public void getOutline(View v,Outline o){float r=18*v.getResources().getDisplayMetrics().density;o.setRoundRect(0,0,v.getWidth(),v.getHeight()+Math.round(r),r);}};
+  private static final java.util.WeakHashMap<Window,WindowState> windows=new java.util.WeakHashMap<>();
+- private static final class WindowState{boolean applied;java.util.function.Consumer<Boolean> listener;View input;Drawable original;String signature="";int format,top,bottom;ViewTreeObserver.OnPreDrawListener blurClip;java.util.IdentityHashMap<View,Drawable> backgrounds=new java.util.IdentityHashMap<>();WindowState(Drawable original){this.original=original;}}
++ private static final class WindowState{final GlassEngine710 vendor=new GlassEngine710();boolean applied;java.util.function.Consumer<Boolean> listener;View input;Drawable original;String signature="";int format,top,bottom;ViewTreeObserver.OnPreDrawListener blurClip;java.util.IdentityHashMap<View,Drawable> backgrounds=new java.util.IdentityHashMap<>();WindowState(Drawable original){this.original=original;}}
+  public static void window(InputMethodService ime,View input){
+   Window w=ime.getWindow().getWindow();if(w==null)return;OpticalHdr692.window(w,ime);boolean enabled=enabled(ime)||NavigationSurface.enabled(ime);
+   WindowState state=windows.get(w);
+-  if(!enabled){if(state!=null){unlisten(w,state);if(state.blurClip!=null)w.getDecorView().getViewTreeObserver().removeOnPreDrawListener(state.blurClip);if(Build.VERSION.SDK_INT>=31)try{w.setBackgroundBlurRadius(0);}catch(RuntimeException ignored){}w.setBackgroundDrawable(state.original);w.setFormat(state.format);for(var entry:state.backgrounds.entrySet())entry.getKey().setBackground(entry.getValue());windows.remove(w);}return;}
++  if(!enabled){if(state!=null){state.vendor.clear();unlisten(w,state);if(state.blurClip!=null)w.getDecorView().getViewTreeObserver().removeOnPreDrawListener(state.blurClip);if(Build.VERSION.SDK_INT>=31)try{w.setBackgroundBlurRadius(0);}catch(RuntimeException ignored){}w.setBackgroundDrawable(state.original);w.setFormat(state.format);for(var entry:state.backgrounds.entrySet())entry.getKey().setBackground(entry.getValue());windows.remove(w);}return;}
+   if(state==null){state=new WindowState(w.getDecorView().getBackground());state.format=w.getAttributes().format;windows.put(w,state);WindowState tracked=state;state.blurClip=()->{clearAncestors(tracked.input,w,tracked);clipBlurLayer(w.getDecorView().getBackground(),tracked.top,tracked.bottom);return true;};w.getDecorView().getViewTreeObserver().addOnPreDrawListener(state.blurClip);}
+   state.input=input;
+   w.setFormat(PixelFormat.TRANSLUCENT);
+@@ -126,8 +132,9 @@ public final class KeyboardBackdrop extends Drawable {
+    try{w.getWindowManager().addCrossWindowBlurEnabledListener(current.listener);}
+    catch(RuntimeException unsupported){current.listener=null;}
+   }else if(!wantsBlur)unlisten(w,state);
+-  int radius=wantsBlur&&keys!=null?Lens708.radius(Lens708.available(ime),split,
++  int requested=wantsBlur&&keys!=null&&state.vendor.allowed(ime)?Lens708.radius(true,split,
+     openingsEnabled(ime),BackgroundMaterial.blurDp(ime),ime.getResources().getDisplayMetrics().density):0;
++  int radius=requested>0&&Lens708.available(ime)?requested:0;
+   int top=keys==null?w.getDecorView().getHeight():KeyboardGeometry.windowBounds(keys).top;
+   if(keys!=null&&UnifiedTransparency.joined(ime)){int[] xy=new int[2];input.getLocationInWindow(xy);top=Math.min(top,xy[1]);}
+   int bottom=keys==null?0:Math.max(0,w.getDecorView().getHeight()-KeyboardGeometry.windowBounds(keys).bottom);
+@@ -143,8 +150,13 @@ public final class KeyboardBackdrop extends Drawable {
+    state.applied=radius>0;
+   }
+   View body=input.findViewById(R.id.main_keyboard_frame);
+-  if(body!=null&&body.getBackground() instanceof KeyboardBackdrop bg&&bg.blurred!=state.applied){
+-   bg.blurred=state.applied;
++  int samsungRadius=!state.applied&&requested>0&&body!=null&&body.isShown()&&body.isHardwareAccelerated()
++      &&BackgroundMaterial.liquid(ime,StudioMaterials644.active())?requested:0;
++  boolean samsung=state.vendor.update(body,samsungRadius,
++      samsungRadius>0&&rounded(ime)?18*body.getResources().getDisplayMetrics().density:0);
++  boolean blurred=state.applied||samsung;
++  if(body!=null&&body.getBackground() instanceof KeyboardBackdrop bg&&bg.blurred!=blurred){
++   bg.blurred=blurred;
+    body.invalidate();
+   }
+  }
+@@ -163,7 +175,11 @@ public final class KeyboardBackdrop extends Drawable {
+  }
+  /** Public drawable clipping: Android's blur drawable ignores the background outline's top/bottom. */
+  static void clipBlurLayer(Drawable drawable,int top,int bottom){if(!(drawable instanceof LayerDrawable layers)||layers.getNumberOfLayers()!=2||!(layers.getDrawable(1) instanceof BlurWindowBackground))return;if(layers.getLayerInsetTop(0)==top&&layers.getLayerInsetBottom(0)==bottom)return;layers.setPadding(0,0,0,0);layers.setLayerInset(0,0,Math.max(0,top),0,Math.max(0,bottom));Rect b=layers.getBounds();int t=Math.min(b.bottom,b.top+Math.max(0,top));layers.getDrawable(0).setBounds(b.left,t,b.right,Math.max(t,b.bottom-Math.max(0,bottom)));layers.invalidateSelf();}
+- public static void release(InputMethodService ime){Window w=ime.getWindow().getWindow();WindowState state=windows.remove(w);if(state!=null)unlisten(w,state);if(state!=null&&state.blurClip!=null&&w.getDecorView().getViewTreeObserver().isAlive())w.getDecorView().getViewTreeObserver().removeOnPreDrawListener(state.blurClip);}
++ public static void hidden(InputMethodService ime){
++  WindowState state=windows.get(ime.getWindow().getWindow());
++  if(state!=null)state.vendor.clear();
++ }
++ public static void release(InputMethodService ime){hidden(ime);Window w=ime.getWindow().getWindow();WindowState state=windows.remove(w);if(state!=null)unlisten(w,state);if(state!=null&&state.blurClip!=null&&w.getDecorView().getViewTreeObserver().isAlive())w.getDecorView().getViewTreeObserver().removeOnPreDrawListener(state.blurClip);}
+  /** The blur outline must never become DecorView content padding (InsetDrawable does that). */
+  static final class BlurWindowBackground extends Drawable {
+   private final int top,bottom;private final Window window;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java b/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java
+index 5a19a8063975ed3dad1c4e746191e9dd8b09e5dc..955b4faa267412175ab679d91d5246f925599d3d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/OtpStore.java
+@@ -14,8 +14,15 @@ public final class OtpStore {
+  private static final Pattern HINT=Pattern.compile("(?iu)(?:\\botp\\b|\\bcode\\b|\\bcodice\\b|verification|verifica|one.?time|accesso|login|authentication|autenticazione|sicurezza)");
+  private static final Pattern NUMBER=Pattern.compile("(?<![\\p{L}\\d])(?:\\d{3}[ -]\\d{3}|\\d{4}[ -]\\d{4}|\\d{4,8})(?![\\p{L}\\d])");
+  private static final Pattern ALPHANUMERIC=Pattern.compile("(?<![A-Za-z0-9])[A-Z0-9]{6,10}(?![A-Za-z0-9])");
++ // Strip clearly labelled commercial references before ranking candidates. A second,
++ // independent verification code in the same notification remains eligible.
++ private static final Pattern REFERENCE=Pattern.compile(
++   "(?iu)\\b(?:codice (?:di )?(?:sconto|promozionale|ordine|cliente|prodotto|spedizione|tracciamento|postale|fiscale|riscatto)|"
++   +"(?:promo|discount|coupon|postal|zip|tracking|order|voucher|gift card|product) code)\\b"
++   +"(?:\\s*(?:[:#=-]|è|is)?\\s*(?:[0-9]{3,4}[ -][0-9]{3,4}|(?=[a-z0-9]{0,15}[0-9])[a-z0-9]{4,16})\\b)?");
+  public static String extract(String text){
+   if(text==null||text.length()>16000)return null;
++  text=REFERENCE.matcher(text).replaceAll(" ");
+   Matcher hint=HINT.matcher(text);List<Integer> hints=new ArrayList<>();while(hint.find()){hints.add(hint.start());hints.add(hint.end());}if(hints.isEmpty())return null;
+   Matcher m=NUMBER.matcher(text);String winner=null;int best=81;boolean tied=false;
+   while(m.find()){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index f15544406e5496eba6f79deb689063decfe6e72d..b71e18aba6a839aa80bc7d03a3b46c61568318ec 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -69,7 +69,7 @@ SettingResult("assistant","Posizione verticale · %"),
+ SettingResult("themes","Angoli arrotondati"),
+ SettingResult("transparency","Usa area del foro fotocamera"),
+ SettingResult("transparency","Centro e margini trasparenti"),
+-SettingResult("transparency","Livello del fondo","liquid glass vetro sfocato blur solido opaco piu solido predefinito tema trasparenza trasparente semitrasparente personalizzato"),
++SettingResult("transparency","Livello del fondo","liquid glass standard 64 85 quasi opaco vetro sfocato blur solido opaco piu solido predefinito tema trasparenza trasparente semitrasparente personalizzato"),
+ SettingResult("transparency","Tipo di fondo","materiale vetro glass trasparente solido blur"),
+ SettingResult("transparency","Sfocatura del fondo · dp","blur vetro intensita"),
+ SettingResult("transparency","Opacità delle tre zone · %","unificata base barra icone inferiore"),
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+index f2918a693fe7787476448dd6aa6b97ffd0b20595..62914ce7fe2b566ff0596d83b436de3eb9c07d6a 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+@@ -20,15 +20,15 @@ import androidx.compose.ui.viewinterop.AndroidView
+  StudioCard{
+   Text("Fondo della tastiera",Modifier.padding(16.dp),style=MaterialTheme.typography.titleMedium)
+   key(preset){Choice("Livello del fondo","background_preset707",preset,listOf(
+-   "theme" to "Predefinito del tema",
+-   "clear" to "Trasparente · 28% di opacità",
+-   "denser" to "Più solido · 64% di opacità",
++   "denser" to "Standard · 64% di opacità",
++   "dense85" to "Quasi solido · 85% di opacità",
+    "solid" to "Solido · 100% di opacità",
+    "saved" to "Personalizzato",
+-   "glass" to "Liquid Glass"))}
++   "glass" to "Liquid Glass",
++   "theme" to "Predefinito del tema"))}
+   Note(when(preset){
+-   "clear" -> "Vedi bene ciò che c’è dietro la tastiera, senza sfocatura."
+-   "denser" -> "Il fondo copre di più. Il contenuto dietro resta visibile, senza sfocatura."
++   "denser" -> "Lo sfondo resta visibile con il 36% di trasparenza, senza sfocatura."
++   "dense85" -> "Resta solo il 15% di trasparenza. Utile se dietro i tasti ci sono testo o fotografie."
+    "solid" -> "Il fondo è completamente opaco. I tasti mantengono lo stile del tema."
+    "saved" -> "Regola il materiale e le singole zone qui sotto. Puoi cambiare livello senza perdere i tuoi valori."
+    "glass" -> "Sfocatura dello sfondo e una luce delicata al tocco, senza cornice. La lente ingrandisce solo gli sfondi disegnati da KeyAnt."
+@@ -37,7 +37,14 @@ import androidx.compose.ui.viewinterop.AndroidView
+   if(preset=="glass"){
+    Range("Opacità del vetro · %","background_lens_opacity707",BackgroundMaterial.GLASS_ALPHA,10,85,live=true)
+    Range("Sfocatura del vetro · dp","background_lens_blur707",BackgroundMaterial.GLASS_BLUR,1,48,live=true)
+-   Note(if(Lens708.available(c)) "Android consente la sfocatura. Su uno sfondo uniforme vedrai soprattutto la tinta." else "Android non offre la sfocatura in questo momento. KeyAnt usa una tinta più coprente.")
++   var status by remember(revision){mutableStateOf(GlassEngine710.status(c))}
++   val host=androidx.compose.ui.platform.LocalView.current
++   DisposableEffect(host,revision){
++    val focus=android.view.ViewTreeObserver.OnWindowFocusChangeListener{focused->if(focused)status=GlassEngine710.status(c)}
++    host.viewTreeObserver.addOnWindowFocusChangeListener(focus)
++    onDispose{if(host.viewTreeObserver.isAlive)host.viewTreeObserver.removeOnWindowFocusChangeListener(focus)}
++   }
++   Note(status)
+   }
+   if(preset!="saved"){
+    TransparencyMiniPreview()
+diff --git a/app/src/main/java/helium314/keyboard/latin/LatinIME.java b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+index 29d7524d4acb46008e7980df4675f00b10ee2535..f23c5a64b2e4b3280fe017b98b78b86d289d0017 100644
+--- a/app/src/main/java/helium314/keyboard/latin/LatinIME.java
++++ b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+@@ -1050,6 +1050,7 @@ public class LatinIME extends InputMethodService implements
+ 
+     @Override
+     public void onWindowHidden() {
++        helium314.keyboard.keyforma.KeyboardBackdrop.hidden(this);
+         super.onWindowHidden();
+         Log.i(TAG, "onWindowHidden");
+         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
+diff --git a/app/src/main/java/helium314/keyboard/latin/Suggest.kt b/app/src/main/java/helium314/keyboard/latin/Suggest.kt
+index 93dfbe57ba379d18285de2baa17fb3c56f0a7f49..412b11d196e2336e0b9f46415e0201190691cb35 100644
+--- a/app/src/main/java/helium314/keyboard/latin/Suggest.kt
++++ b/app/src/main/java/helium314/keyboard/latin/Suggest.kt
+@@ -89,7 +89,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
+         val personal = if (typedWordString.isNotEmpty()) helium314.keyboard.keyforma.AdaptiveTyping.learnedCorrection(typedWordString) else null
+         val split = if (personal == null && typedWordString.isNotEmpty()) helium314.keyboard.keyforma.AdaptiveTyping.splitCorrection(typedWordString, mDictionaryFacilitator) else null
+         val orthographic = helium314.keyboard.keyforma.ItalianWriting.orthographic(typedWordString, ngramContext.extractPrevWordsContext(), mDictionaryFacilitator.currentLocale.language)
+-        val extra = (personal ?: orthographic ?: split)?.let { personalCase(it) }
++        val extra = (orthographic ?: personal ?: split)?.let { personalCase(it) }?.takeUnless { it.equals(typedWordString, true) }
+         if (extra != null) {
+             val existing = suggestionsContainer.firstOrNull { it.mWord == extra }
+             suggestionsContainer.removeAll { it.mWord.equals(extra, ignoreCase = true) }
+@@ -136,7 +136,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
+                 && !typedWordString.first().isUpperCase() && !wordComposer.isMostlyCaps && !wordComposer.hasDigits()
+                 && !helium314.keyboard.keyforma.PersonalWords.explicitWord(typedWordString)
+                 && nextWordSuggestionsCache[ngramContext]?.take(3)?.any { it.mWord.equals(edgeCandidate, true) } == true
+-        val hasAutoCorrection = grammar == null && helium314.keyboard.keyforma.AdaptiveTyping.mayAutoCorrect(typedWordString, suggestionsContainer.firstOrNull()?.mWord, ngramContext.extractPrevWordsContext(), suggestionsContainer.firstOrNull()?.mSourceDict?.mLocale?.language, mDictionaryFacilitator.currentLocale.language) && completions.isEmpty() && (nativeAutoCorrection || contextualEdge || ((personal != null || orthographic != null) && isCorrectionEnabled
++        val hasAutoCorrection = grammar == null && helium314.keyboard.keyforma.AdaptiveTyping.mayAutoCorrect(typedWordString, suggestionsContainer.firstOrNull()?.mWord, ngramContext.extractPrevWordsContext(), suggestionsContainer.firstOrNull()?.mSourceDict?.mLocale?.language, mDictionaryFacilitator.currentLocale.language) && completions.isEmpty() && (nativeAutoCorrection || contextualEdge || ((personal != null || orthographic != null) && extra != null && extra == suggestionsContainer.firstOrNull()?.mWord && isCorrectionEnabled
+             && wordComposer.isComposingWord && !wordComposer.isResumed && !wordComposer.hasDigits() && !wordComposer.isMostlyCaps))
+         completions.reversed().forEach { word ->
+             suggestionsContainer.removeAll { it.mWord.equals(word, ignoreCase = true) }
+diff --git a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+index a7b5d37a5b1cf3d9750681cf849d0ad611692677..783ccb7131f8bcff139211d576631a50809c39cd 100644
+--- a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
++++ b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+@@ -2437,7 +2437,12 @@ public final class InputLogic {
+         }
+         final SuggestedWordInfo autoCorrectionOrNull = mWordComposer.getAutoCorrectionOrNull();
+         final String typedWord = mWordComposer.getTypedWord();
+-        final String stringToCommit = (autoCorrectionOrNull != null) ? autoCorrectionOrNull.mWord : typedWord;
++        final boolean current = autoCorrectionOrNull != null && (mWordComposer.isBatchMode()
++                || (!autoCorrectionOrNull.isKindOf(SuggestedWordInfo.KIND_COMPLETION)
++                && !autoCorrectionOrNull.isKindOf(SuggestedWordInfo.KIND_PREDICTION)
++                && mSuggestedWords.mTypedWordInfo != null && !mSuggestedWords.mIsObsoleteSuggestions
++                && mSuggestedWords.mTypedWordInfo.mWord.equalsIgnoreCase(typedWord)));
++        final String stringToCommit = current ? autoCorrectionOrNull.mWord : typedWord;
+         if (stringToCommit != null) {
+             final boolean isBatchMode = mWordComposer.isBatchMode();
+             commitChosenWord(settingsValues, stringToCommit, LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator);
+diff --git a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+index 61db62c00b0dba7a897b6153fd8774ab034c5a70..8397b5b668cffcffeb58b68b11aeaea33366429d 100644
+--- a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
++++ b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+@@ -347,7 +347,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+         else null
+         val list=suggestedWords
+         pill.suggestion(choice?.let(list::getWord)){
+-            if(choice!=null && suggestedWords===list)listener.pickSuggestionManually(list.getInfo(choice))
++            if(choice!=null && suggestedWords===list && currentPick(list))listener.pickSuggestionManually(list.getInfo(choice))
+         }
+     }
+     fun showContextSuccess660() {
+@@ -768,6 +768,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+         return true
+     }
+ 
++    private fun currentPick(list: SuggestedWords): Boolean {
++        val ime = listener as? helium314.keyboard.latin.LatinIME ?: return true
++        return helium314.keyboard.keyforma.AdaptiveTyping.currentPick(list, ime.keyAntComposingPrefix())
++    }
++
+     override fun onClick(view: View) {
+         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
+         val tag = view.tag
+@@ -798,6 +803,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+             if (tag >= suggestedWords.size()) {
+                 return
+             }
++            if (!currentPick(suggestedWords)) return
+             val wordInfo = suggestedWords.getInfo(tag)
+             pendingStripUpdate = null
+             listener.pickSuggestionManually(wordInfo)
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt707Test.kt b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt707Test.kt
+index 2c307f6c753a13ef18eaaa86cb06c7cc2252116c..881261069fa655911bbe9b6a33d7b7d2a740612b 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt707Test.kt
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt707Test.kt
+@@ -126,7 +126,7 @@ class KeyAnt707Test {
+         p.edit().putString("ka_background_material","transparent").putInt("ka_surface_opacity",28)
+             .putInt("ka_navigation_override_opacity",80).putInt("ka_background_blur",11).apply()
+         assertEquals(28,UnifiedTransparency.surfaceOpacity(c))
+-        say("Metti fondo più solido")
++        say("Metti fondo standard")
+         assertEquals(64,UnifiedTransparency.surfaceOpacity(c));assertEquals(64,UnifiedTransparency.navigationOpacity(c))
+         say("Imposta trasparenza glass")
+         assertEquals(60,UnifiedTransparency.surfaceOpacity(c));assertEquals(60,UnifiedTransparency.navigationOpacity(c))
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt709Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt709Test.java
+index 38f3e6097fa146749a097dab3c9b0287cddbbe1a..2b050cf0a8e433275e8570a29d07fc6bf51b6f88 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt709Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt709Test.java
+@@ -43,7 +43,7 @@ public class KeyAnt709Test {
+   assertEquals("saved",BackgroundMaterial.preset(f.c));opacity(17);
+   preset("theme");opacity(60);assertEquals(32,BackgroundMaterial.blurDp(f.c));
+   assertTrue(BackgroundMaterial.liquid(f.c,"apple_lens707"));
+-  preset("clear");opacity(28);assertFalse(BackgroundMaterial.glass(f.c));
++  preset("dense85");opacity(85);assertFalse(BackgroundMaterial.glass(f.c));
+   preset("denser");opacity(64);assertFalse(BackgroundMaterial.glass(f.c));
+   preset("solid");opacity(100);assertFalse(BackgroundMaterial.glass(f.c));
+   preset("glass");opacity(60);assertTrue(BackgroundMaterial.glass(f.c));
+@@ -61,7 +61,7 @@ public class KeyAnt709Test {
+   f.theme("xbox25_green");
+   p.edit().putInt("ka_xbox25_surface_opacity",44).putString("ka_background_material","solid").apply();
+   preset("theme");assertEquals(28,UnifiedTransparency.surfaceOpacity(f.c));
+-  preset("clear");assertEquals(28,UnifiedTransparency.navigationOpacity(f.c));
++  preset("dense85");assertEquals(85,UnifiedTransparency.navigationOpacity(f.c));
+   preset("denser");assertEquals(64,UnifiedTransparency.surfaceOpacity(f.c));
+   preset("saved");assertEquals(100,UnifiedTransparency.surfaceOpacity(f.c));
+   p.edit().putString("ka_background_material","transparent").apply();
+@@ -98,7 +98,7 @@ public class KeyAnt709Test {
+  }
+  @Test public void rendersActualPreviewsForBothThemes() throws Exception {
+   int w=400,h=180;
+-  String[] levels={"clear","denser","solid","glass"};
++  String[] levels={"denser","dense85","solid","glass"};
+   Bitmap sheet=Bitmap.createBitmap(w*4,h*levels.length,Bitmap.Config.ARGB_8888);
+   Canvas out=new Canvas(sheet);int col=0;
+   for(String name:new String[]{"apple_lens707","apple_lens707","xbox_clear","xbox25_green"}){
+@@ -112,7 +112,7 @@ public class KeyAnt709Test {
+    assertNotEquals(sheet.getPixel(col*w+5,91),sheet.getPixel(col*w+5,2*h+91));
+    col++;
+   }
+-  KeyAntV42Test.save(sheet,"KeyAnt-0709-materials.png");
++  KeyAntV42Test.save(sheet,"KeyAnt-0710-materials.png");
+  }
+  @Test public void rapidTypingPreservesEachKeyAndItsIndividualPulse() throws Exception {
+   p.edit().putBoolean(Settings.PREF_VIBRATE_ON,true).putString("ka_haptic_profile","classic").apply();
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntAccess710Test.kt b/app/src/test/java/helium314/keyboard/keyforma/KeyAntAccess710Test.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..5864f7e54148f593ac9010083d26f338ee07919d
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntAccess710Test.kt
+@@ -0,0 +1,131 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma
++import android.content.*
++import android.content.pm.*
++import android.os.*
++import android.text.InputType
++import android.view.*
++import android.view.inputmethod.*
++import android.widget.*
++import android.widget.inline.InlineContentView
++import helium314.keyboard.latin.*
++import helium314.keyboard.latin.settings.Settings
++import org.junit.*
++import org.junit.Assert.*
++import org.junit.runner.RunWith
++import org.mockito.Mockito.*
++import org.robolectric.*
++import org.robolectric.annotation.*
++import org.robolectric.util.ReflectionHelpers
++import java.util.function.Consumer
++@RunWith(RobolectricTestRunner::class)
++@Config(sdk=[35],qualifiers="w400dp-h900dp-mdpi",shadows=[helium314.keyboard.ShadowInputMethodManager2::class])
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++class KeyAntAccess710Test {
++ private lateinit var fixture:KeyAntAccess704Test
++ private val f get()=fixture.f
++ @Before fun init(){fixture=KeyAntAccess704Test();fixture.setup()}
++ @After fun close(){fixture.close()}
++ private fun provider():InlineContentView {
++  val v=ReflectionHelpers.callConstructor(InlineContentView::class.java,ReflectionHelpers.ClassParameter.from(Context::class.java,f.c))
++  val suggestion=mock(InlineSuggestion::class.java)
++  doAnswer{it.getArgument<Consumer<InlineContentView?>>(3).accept(v);null}.`when`(suggestion).inflate(any(),any(),any(),any())
++  fixture.response(suggestion)
++  Shadows.shadowOf(Looper.getMainLooper()).idle()
++  return v
++ }
++ private fun inline()=ReflectionHelpers.getField<Boolean>(f.ime,"mInlineSuggestionsVisible")
++ private fun contains(parent:View,child:View):Boolean=parent===child||(parent is ViewGroup&&(0 until parent.childCount).any{contains(parent.getChildAt(it),child)})
++ @Test fun androidOwnsPasswordSurfaceAndSafeInCloudIsOnlyAFallback(){
++  for(variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)){
++   f.editor.inputType=InputType.TYPE_CLASS_TEXT or variation
++   fixture.response()
++   assertTrue(fixture.labels(fixture.visible()).contains("SafeInCloud"))
++   val actual=provider()
++   assertTrue(inline())
++   assertTrue(contains(fixture.visible(),actual))
++   assertFalse(fixture.labels(fixture.visible()).contains("SafeInCloud"))
++   assertFalse(fixture.labels(fixture.visible()).contains("Authenticator"))
++   fixture.response()
++   assertTrue(fixture.labels(fixture.visible()).contains("SafeInCloud"))
++  }
++  verify(f.ime,never()).onTextInput(anyString())
++ }
++ @Test fun androidEmailAndUsernameRemainAvailableWithoutALocalShortcut(){
++  for(variation in listOf(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,InputType.TYPE_TEXT_VARIATION_NORMAL)){
++   f.editor.inputType=InputType.TYPE_CLASS_TEXT or variation
++   f.editor.hintText=if(variation==0)"Nome utente" else "Email"
++   assertFalse(AutofillFieldPolicy.passwordShortcut(f.editor))
++   val actual=provider()
++   assertTrue(inline());assertTrue(contains(fixture.visible(),actual))
++   fixture.response();assertFalse(inline());assertNull(SafeInCloudBridge.suggestion(f.ime))
++  }
++ }
++ @Test fun changingFromLoginToSearchOrChatRetiresTheOldProvider(){
++  provider();assertTrue(inline())
++  f.editor.inputType=InputType.TYPE_CLASS_TEXT
++  for(label in listOf("Cerca","Cerca nei messaggi","Search contacts","Filtra","Aggiungi un commento…","Scrivi un messaggio","Message","Note","Oggetto","Email subject","Codice sconto")){
++   f.editor.hintText=label
++   provider()
++   assertFalse(label,inline());assertNull(label,SafeInCloudBridge.suggestion(f.ime))
++   assertFalse(label,f.ime.keyAntVerificationField706())
++  }
++  fixture.password();provider();assertTrue(inline())
++ }
++ @Test fun ordinaryEditorsDoNotRequestLoginEvenWhenVisuallyMasked(){
++  for(name in listOf("searchQuery","messageInput","comment_field","chatComposer","notes","query","subject")){
++   for(variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL,InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)){
++    val e=EditorInfo().apply{inputType=InputType.TYPE_CLASS_TEXT or variation;fieldName=name}
++    assertFalse(name,AutofillFieldPolicy.acceptsInline(e))
++    assertFalse(name,AutofillFieldPolicy.passwordShortcut(e))
++   }
++  }
++  val e=EditorInfo().apply{inputType=InputType.TYPE_CLASS_TEXT;imeOptions=EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING}
++  assertFalse(AutofillFieldPolicy.acceptsInline(e))
++  assertFalse(AutofillFieldPolicy.acceptsInline(EditorInfo()))
++ }
++ @Test fun explicitOtpIsNotAPasswordShortcutAndReceivedCodeNeverAutotypes(){
++  for(hint in listOf("OTP","Codice di verifica","Codice via WhatsApp","Codice via SMS","Codice via e-mail","Authenticator code")){
++   f.editor.hintText=hint
++   assertTrue(hint,AuthenticatorBridge700.codeField(f.editor))
++   assertNull(hint,SafeInCloudBridge.suggestion(f.ime))
++  }
++  verify(f.ime,never()).onTextInput(anyString())
++ }
++ @Test fun commercialAndShippingReferencesCannotBecomeAnOtp(){
++  for(label in listOf("Codice ordine","Codice di spedizione","Codice cliente","Codice sconto","Codice promozionale","Codice di riscatto","Gift card code","Order code","Promo code","Zip code")){
++   assertNull(label,OtpStore.extract(label+": 418789"))
++   assertEquals(label,"008612",OtpStore.extract(label+": 418789. Codice di verifica 008612"))
++  }
++  assertEquals("AB73CD",OtpStore.extract("Your login code is AB73CD"))
++  assertNull(OtpStore.extract("Code 123456 or code 654321"))
++ }
++ @Test fun simulatedSmsMessagingAndMailPreserveLeadingZeroAndRequireTap(){
++  val listener=Robolectric.setupService(OtpListener::class.java)
++  f.editor.inputType=InputType.TYPE_CLASS_NUMBER
++  f.editor.hintText="Codice di verifica"
++  Settings.getInstance().loadSettings(f.c,java.util.Locale.ITALIAN,InputAttributes(f.editor,false,f.c.packageName))
++  provider()
++  try{
++   for((i,pkg) in listOf("com.google.android.apps.messaging","com.whatsapp","com.google.android.gm").withIndex()){
++    val code="00171"+i
++    val n=when(i){
++     0->android.app.Notification().apply{extras=Bundle().apply{putCharSequence(android.app.Notification.EXTRA_TEXT,"OTP "+code)}}
++     1->android.app.Notification.Builder(f.c,"chat").setStyle(android.app.Notification.MessagingStyle("Me")
++       .addMessage("Codice 112344",System.currentTimeMillis()-1000,"Servizio")
++       .addMessage("Codice di accesso "+code,System.currentTimeMillis(),"Servizio")).build()
++     else->android.app.Notification().apply{extras=Bundle().apply{putCharSequenceArray(android.app.Notification.EXTRA_TEXT_LINES,arrayOf("Newsletter 2026","Codice di verifica "+code))}}
++    }
++    val sbn=mock(android.service.notification.StatusBarNotification::class.java)
++    `when`(sbn.packageName).thenReturn(pkg);`when`(sbn.postTime).thenReturn(System.currentTimeMillis());`when`(sbn.notification).thenReturn(n)
++    listener.onNotificationPosted(sbn);Shadows.shadowOf(Looper.getMainLooper()).idle()
++    val pill=fixture.visible()
++    assertTrue(pkg,pill is PastePill);assertTrue(pkg,fixture.labels(pill).contains(code))
++    verify(f.ime,never()).onTextInput(code)
++    ((pill as ViewGroup).getChildAt(1) as FrameLayout).getChildAt(0).performClick()
++    verify(f.ime,times(1)).onTextInput(code)
++    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
++   }
++  }finally{listener.onListenerDisconnected();listener.onDestroy()}
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntContext657Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntContext657Test.java
+index 2bcec989fab8d6bce7fcafd9d7ccd5e74bd7977b..1bb24d4ab7dc653995eee96b712f4382de23d28b 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntContext657Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntContext657Test.java
+@@ -76,6 +76,10 @@ public class KeyAntContext657Test {
+   view.setSuggestions(words,false);
+   TextView candidate=ReflectionHelpers.getField(pill(),"candidate");
+   assertEquals(View.VISIBLE,candidate.getVisibility());assertEquals("quaderno",candidate.getText());
++  // This fixture injects the strip directly. Model the live composer independently.
++  doReturn("quadernpi").when(f.f.f.ime).keyAntComposingPrefix();
++  candidate.performClick();verify(f.f.f.ime,never()).pickSuggestionManually(any());
++  doReturn("quadernp").when(f.f.f.ime).keyAntComposingPrefix();
+   candidate.performClick();verify(f.f.f.ime).pickSuggestionManually(correction);assertTrue(f.f.provider.inserted.isEmpty());
+  }
+  @Test public void nerdCatalogueHasUniqueIdsAndAllTextures(){
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntGlass710Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntGlass710Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a7d87c06f2f59709fec3b0346eff22e567dd41e5
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntGlass710Test.java
+@@ -0,0 +1,120 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.os.*;
++import android.view.*;
++import android.content.SharedPreferences;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import helium314.keyboard.event.HapticEvent;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAntGlass710Test {
++ private KeyAntV616Test f;
++ private SharedPreferences p;
++ @Before public void init(){
++  f=new KeyAntV616Test();f.setup();p=KeyAntPrefs.get(f.c);
++ }
++ @After public void close(){
++  AudioAndHapticFeedbackManager.init(f.c);f.close();
++ }
++ private void preset(String id){p.edit().putString("ka_background_preset707",id).apply();}
++ private void opacity(int expected){
++  assertEquals(expected,UnifiedTransparency.surfaceOpacity(f.c));
++  assertEquals(expected,UnifiedTransparency.navigationOpacity(f.c));
++  assertEquals(expected,UnifiedTransparency.previewOpacity(f.c,"apple_lens707",60));
++ }
++ @Test public void oldClearRetiresAndPersonalValueSurvivesAllPresets(){
++  f.theme("apple_lens707");
++  p.edit().putBoolean("ka_unified_transparency",true).putInt("ka_unified_opacity",43)
++      .putString("ka_background_material","transparent").apply();
++  preset("clear");opacity(64);preset("dense85");opacity(85);preset("solid");opacity(100);
++  preset("glass");opacity(60);preset("saved");opacity(43);
++ }
++ @Test public void vendorEffectReusesViewAndReleasesOnMoveAndHide(){
++  var calls=new java.util.ArrayList<Integer>();
++  var effect=new GlassEngine710((v,r,c)->calls.add(r));
++  View a=new View(f.c),b=new View(f.c);
++  assertTrue(effect.update(a,60,8));assertTrue(effect.update(a,60,8));
++  assertTrue(effect.update(b,80,10));assertFalse(effect.update(b,0,0));effect.clear();
++  assertEquals(java.util.List.of(60,0,80,0),calls);
++ }
++ @Test public void unsupportedWindowSafelyFallsBackAndHonorsSlider(){
++  var effect=new GlassEngine710((v,r,c)->{throw new SecurityException();});
++  assertFalse(effect.update(new View(f.c),32,0));
++  assertFalse(new GlassEngine710(null).update(new View(f.c),32,0));
++  for(int alpha=0;alpha<=255;alpha++){
++   assertEquals(alpha,GlassDiffusion710.coverage(alpha,32,true));
++   int low=GlassDiffusion710.coverage(alpha,1,false),high=GlassDiffusion710.coverage(alpha,48,false);
++   assertTrue(low>=alpha&&high>=low&&high<=255);
++  }
++  assertTrue(GlassDiffusion710.coverage(153,32,false)>210);
++ }
++ @Test public void keyboardLightSpreadsSmoothlyWithoutAnOutline(){
++  Bitmap image=Bitmap.createBitmap(61,41,Bitmap.Config.ARGB_8888);
++  image.eraseColor(Color.BLACK);
++  new Canvas(image).drawRect(24,12,36,28,new Paint(){{setColor(Color.WHITE);}});
++  GlassDiffusion710.soften(image,5);
++  int previous=0;
++  for(int i=0;i<30;i++){
++   int now=Color.red(image.getPixel(i,20));assertTrue(now>=previous);previous=now;
++  }
++  assertTrue(Color.red(image.getPixel(20,20))>0);assertTrue(previous<255);
++ }
++ @Test public void longChatAtVariableSpeedsKeepsEveryKeyAndPulse() throws Exception {
++  p.edit().putBoolean(Settings.PREF_VIBRATE_ON,true).putString("ka_haptic_profile","classic").apply();
++  preset("glass");f.theme("apple_lens707");
++  var manager=AudioAndHapticFeedbackManager.getInstance();
++  Vibrator motor=mock(Vibrator.class);
++  when(motor.hasVibrator()).thenReturn(true);when(motor.hasAmplitudeControl()).thenReturn(true);
++  ReflectionHelpers.setField(manager,"mVibrator",motor);
++  manager.onSettingsChanged(Settings.getValues());manager.onRingerModeChanged(false);
++  int pressed=0;
++  for(String profile:new String[]{"classic","precise"}){
++   p.edit().putString("ka_haptic_profile",profile).apply();
++   for(boolean split:new boolean[]{false,true}){
++    KeyboardLayoutSet.onKeyboardThemeChanged();
++    View input=f.ime.onCreateInputView();f.ime.setInputView(input);
++    MainKeyboardView host=input.findViewById(R.id.keyboard_view);host.bindKeyAnt(f.ime);
++    Keyboard k=f.keyboard(split);host.setKeyboard(k);host.finishLayoutMotion();
++    KeyAntV42Test.layout(host,split?760:400,k.mOccupiedHeight);
++    var listener=mock(KeyboardActionListener.class);StringBuilder text=new StringBuilder();
++    doAnswer(call->{f.ime.hapticAndAudioFeedback(call.getArgument(0),call.getArgument(1),call.getArgument(3));return null;})
++        .when(listener).onPressKey(anyInt(),anyInt(),anyBoolean(),any());
++    doAnswer(call->{text.appendCodePoint(call.getArgument(0));return null;})
++        .when(listener).onCodeInput(anyInt(),anyInt(),anyInt(),anyBoolean());
++    host.setKeyboardActionListener(listener);
++    long now=SystemClock.uptimeMillis();
++    String expected=("allora ti chiamo appena arrivo a casa ma se vuoi ci vediamo domani "+
++      "non ho capito se hai detto sabato oppure domenica fammi sapere "+
++      "aspetta un attimo che adesso sto scrivendo alla mamma "+
++      "ciaooo tutto bene per stasera ci sei oppure no ").repeat(3);
++    for(char ch:expected.toCharArray()){
++     Key key=k.getKey(ch);
++     for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
++      MotionEvent event=MotionEvent.obtain(now,now+action*5,action,key.getX()+key.getWidth()/2f,key.getY()+key.getHeight()/2f,0);
++      host.onTouchEvent(event);event.recycle();
++     }
++     now+=12+(pressed+text.length()*17)%39;
++    }
++    assertEquals(expected,text.toString());
++    verify(listener,times(expected.length())).onPressKey(anyInt(),anyInt(),anyBoolean(),eq(HapticEvent.KEY_PRESS));
++    pressed+=expected.length();
++    verify(motor,times(pressed)).vibrate(any(VibrationEffect.class),any(VibrationAttributes.class));
++    host.cancelAllOngoingEvents();
++   }
++  }
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntWriting710Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntWriting710Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc294879770924dd7239c3d6792937ed9d823f84
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntWriting710Test.java
+@@ -0,0 +1,93 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.*;
++import helium314.keyboard.latin.utils.SuggestionResults;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.event.Event;
++import android.app.Activity;
++import android.view.inputmethod.*;
++import android.widget.EditText;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import java.util.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++import static org.mockito.ArgumentMatchers.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35, shadows={helium314.keyboard.ShadowInputMethodManager2.class,helium314.keyboard.ShadowBinaryDictionaryUtils.class})
++public class KeyAntWriting710Test {
++ private KeyAntSuggestion705Test pipeline;
++ @Before public void init(){pipeline=new KeyAntSuggestion705Test();pipeline.setup();}
++ @After public void close(){pipeline.close();}
++ @Test public void twoExplicitPicksAreNeverAnInstructionToExpandOnSpace(){
++  for(String[] pair:new String[][]{{"sta","stasera"},{"tra","tra poco"},{"com","comunque"},{"arr","arrivo"},{"and","andiamo"}}){
++   AdaptiveTyping.learn(pair[0],pair[1]);AdaptiveTyping.learn(pair[0],pair[1]);
++   assertEquals(pair[1],AdaptiveTyping.learnedCorrection(pair[0]));
++   SuggestedWords list=pipeline.suggestions(pair[0],"oggi");
++   assertTrue(pipeline.words(list).toString(),pipeline.words(list).contains(pair[1]));
++   assertFalse(pair[0],list.mWillAutoCorrect);
++   assertFalse(AdaptiveTyping.mayAutoCorrect(pair[0],pair[1]));
++  }
++ }
++ @Test public void genuineLearnedSpellingStillWorksAndKeepingOriginalWins(){
++  AdaptiveTyping.learn("abbraco","abbraccio");AdaptiveTyping.learn("abbraco","abbraccio");
++  assertTrue(AdaptiveTyping.mayAutoCorrect("abbraco","abbraccio"));
++  AdaptiveTyping.learn("abbraco","abbraco");
++  assertFalse(AdaptiveTyping.mayAutoCorrect("abbraco","abbraccio"));
++ }
++ @Test public void tapMustStillReferToTheCurrentComposition(){
++  var list=pipeline.suggestions("perche","dimmi");
++  assertTrue(AdaptiveTyping.currentPick(list,"Perche"));
++  for(String now:new String[]{"","per","perchex","casa"})assertFalse(AdaptiveTyping.currentPick(list,now));
++ }
++ @Test public void commonItalianAndExpressiveChatWordsStayIntact(){
++  for(String[] pair:new String[][]{{"sta","sto"},{"ciao","caio"},{"ti","di"},{"ma","mi"},{"nooo","noo"},{"ciaooo","ciaoo"},{"mezz’ora","mezzora"},{"d'accordo","daccordo"}})
++   assertFalse(pair[0],AdaptiveTyping.mayAutoCorrect(pair[0],pair[1],"oggi sono","it","it"));
++ }
++ @Test public void italianCorrectionsReachTheFirstSlot(){
++  for(String[] pair:new String[][]{{"perche","perché"},{"cosi","così"},{"cioe","cioè"},{"piu","più"},{"gia","già"},
++   {"mezzora","mezz’ora"},{"daccordo","d’accordo"},{"comè","com’è"},{"cosè","cos’è"},{"dovè","dov’è"},
++   {"lunedi","lunedì"},{"martedi","martedì"},{"mercoledi","mercoledì"},{"giovedi","giovedì"},{"venerdi","venerdì"},{"percio","perciò"}}){
++   var list=pipeline.suggestions(pair[0],"ti dico");
++   assertTrue(pair[0]+pipeline.words(list),list.mWillAutoCorrect);
++   assertEquals(pair[1],list.getWord(SuggestedWords.INDEX_OF_AUTO_CORRECTION));
++   assertNull(ItalianWriting.orthographic(pair[1],"ti dico","it"));
++  }
++ }
++ @Test public void apostropheOnlyAfterArticleAndHalfHourOnlyOnBoundary(){
++  for(String typed:new String[]{"po","pò"}){
++   var list=pipeline.suggestions(typed,"ancora un");
++   assertTrue(typed+pipeline.words(list),list.mWillAutoCorrect);
++   assertEquals("po’",list.getWord(SuggestedWords.INDEX_OF_AUTO_CORRECTION));
++   assertFalse(AdaptiveTyping.mayAutoCorrect(typed,"po’","il fiume","it","it"));
++  }
++  assertArrayEquals(new String[]{"mezz ora ","mezz’ora "},ItalianWriting.automaticSuffix("arrivo tra mezz ora ","it"));
++  for(String text:new String[]{"arrivo tra mezz ora","fra mezz’ora ","permezz ora ","mezz ora qui ","mezza ora "})
++    assertNull(text,ItalianWriting.automaticSuffix(text,"it"));
++  assertNull(ItalianWriting.orthographic("gia","we are going to the","en"));
++ }
++ @Test public void replayChatAtEveryPrefixRejectsLateSuggestions(){
++  int n=0;
++  for(String line:new String[]{"ok ti chiamo appena arrivo a casa","aspetta un attimo sto uscendo adesso","non so se faccio in tempo ci vediamo dopo",
++    "ma quindi per domani che facciamo","va bene allora ci sentiamo tra mezzora","ciaooo tutto bene hai fatto colazione",
++    "ci sto ma perche non mi dici quando parti","se vuoi ci vediamo lunedi e poi decidi tu"}){
++   String prev="oggi";
++   for(String word:line.split(" ")){
++    for(int i=1;i<=word.length();i++){
++     String part=word.substring(0,i);
++     var list=pipeline.suggestions(part,prev);
++     if(i<word.length())assertFalse(AdaptiveTyping.currentPick(list,word));
++     if(i==word.length()&&!Set.of("mezzora","perche","lunedi").contains(word))assertFalse(word,list.mWillAutoCorrect);
++     n++;
++    }
++    prev=word;
++   }
++  }
++  assertTrue(n>200);
++ }
++}
+diff --git a/gradle/keyant-0710.gradle b/gradle/keyant-0710.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..6417e440dee9ba26b3bfb5792ccd05d23a010de4
+--- /dev/null
++++ b/gradle/keyant-0710.gradle
+@@ -0,0 +1,20 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  setIncludes(chosen.collect { '**/'+it+'.class' })
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
