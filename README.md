@@ -1,3 +1,17 @@
+# KeyAnt 0.7.9
+
+**[Scarica KeyAnt 0.7.9 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.9/KeyAnt-0.7.9.apk)** · [Release su GitHub](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.9)
+
+Apri l’APK sul telefono e scegli **Aggiorna**. Il pacchetto usa la firma originale. Se il browser interno della chat non avvia il download, apri il collegamento in Chrome.
+
+In **Sfondo e trasparenza → Livello del fondo** puoi scegliere fra il predefinito del tema, due gradi di trasparenza, il fondo opaco, i tuoi valori personalizzati e Liquid Glass. Il vetro non ha più un contorno disegnato. Il feedback di vibrazione è rimasto quello della 0.7.8.
+
+[Guida e confronto visivo](docs/CONTINUITA-0.7.9.md) · [Patch dalla 0.7.8](patches/KeyAnt-0.7.9-da-0.7.8.patch) · [Ricostruzione](tools/restore_0709.py) · [Test](docs/TEST-0.7.9.json) · [Verifiche APK](releases/KeyAnt-0.7.9.json)
+
+Superati 532 test in 56 classi. La prova sul Fold resta da fare.
+
+---
+
 # KeyAnt 0.7.8
 
 **[Scarica KeyAnt 0.7.8 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.8/KeyAnt-0.7.8.apk)** · [Pagina della release](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.8)
