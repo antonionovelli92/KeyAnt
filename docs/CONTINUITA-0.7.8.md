@@ -1,5 +1,9 @@
 # KeyAnt 0.7.8 · 17 dicembre 2026
 
+**[Scarica l’APK firmata](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.8/KeyAnt-0.7.8.apk)** · [Release v0.7.8](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.8)
+
+Su Android aprire il file e scegliere **Aggiorna**. Se il browser della chat rimane su una pagina vuota, aprire il link in Chrome oppure scegliere `KeyAnt-0.7.8.apk` tra gli allegati della release.
+
 Il pacchetto Android `it.keyant.keyboard` passa dalla versione 134 alla 135. L’APK usa la firma della 0.7.7. Installarla come aggiornamento conserva l’installazione esistente. Se Android segnala una firma incompatibile, fermarsi e verificare il certificato senza disinstallare KeyAnt.
 
 ## Vetro
@@ -38,13 +42,23 @@ Viste Android renderizzate con Robolectric, su uno sfondo dimostrativo. La colon
 
 [Rapporto per classe e metodo](TEST-0.7.8.json) · [Controlli del pacchetto e impronte](../releases/KeyAnt-0.7.8.json)
 
+La release punta al commit `3c409d5`. Il download diretto senza autenticazione da PC con identificativo browser Android ha restituito HTTP 200 dopo il reindirizzamento, come allegato APK da 229.179.862 byte. L’impronta SHA-256 coincide con quella del file locale. Sul file scaricato sono stati verificati il pacchetto, il certificato della 0.7.7, le firme v2 e v3 e l’allineamento a 16 KB. L’installazione sul telefono resta da confermare.
+
 La suite selezionata ha superato **478 test in 52 classi** senza errori o esclusioni. Include i 455 metodi della selezione precedente. I test su Windows usano percorsi Android per gli asset, una cartella temporanea breve per SQLite e nuove connessioni per i test sugli Appunti che condividevano riferimenti scaduti. Un test storico verifica ora sia la precedenza della trasparenza unificata sia il ritorno alle regolazioni del tema.
 
 Sullo smartphone restano da verificare la resa del vetro in un browser con contenuto retrostante, la transizione al risparmio energetico, l’uso in modalità divisa con e senza centro libero e la fluidità durante la digitazione. Provare una copia recente, un OTP fittizio, il ritorno al gestore password e uno swipe vicino al bordo. Per calendario e chiamate controllare l’anteprima e annullare prima della conferma. Nessuna prova diretta con credenziali reali o con un gestore password specifico.
 
 ## Riprendere lo sviluppo
 
-La base è [main alla 0.7.7](https://github.com/antonionovelli92/KeyAnt/commit/77c7cf3235aa664723384c95d417a3264b846670). Nel repository sono pubblicati i cambiamenti incrementali. La chiave privata e l’APK restano fuori da Git.
+### Proposta da provare per la lente
+
+La 0.7.8 usa `KeyboardBackdrop` e `Lens708`. Per una prova successiva mantenere la [sfocatura tra finestre](https://source.android.com/docs/core/display/window-blurs) per i contenuti dietro la tastiera. Android compone [superfici distinte](https://source.android.com/docs/core/graphics/surfaceflinger-windowmanager). La richiesta di sfocatura non fornisce a KeyAnt i pixel di un’altra finestra.
+
+Su Android 13 e successivi provare un [effetto grafico AGSL](https://developer.android.com/reference/android/graphics/RenderEffect#createRuntimeShaderEffect(android.graphics.RuntimeShader,%20java.lang.String)) solo sul fondo disegnato da KeyAnt, per esempio l’immagine di `ThemeBackdrop`. Confrontare su una griglia uno zoom centrale di 1,04× con il fondo originale, curvando le linee negli ultimi 12 dp. Tenere fermi lettere, aree di tocco e barra di compilazione. Per i temi senza immagine provare un riflesso mobile sul bordo. Evitare la cattura dello schermo. Questi parametri sono ipotesi per un prototipo e non cambiano la 0.7.8.
+
+### Sorgenti e firma
+
+La base è [main alla 0.7.7](https://github.com/antonionovelli92/KeyAnt/commit/77c7cf3235aa664723384c95d417a3264b846670). Il repository contiene i cambiamenti incrementali. GitHub Releases ospita l’APK. La chiave privata resta esclusa da entrambi.
 
 1. Partendo dai sorgenti completi 0.7.7 puliti, applicare una volta la [patch 0.7.8](../patches/KeyAnt-0.7.8-da-0.7.7.patch) con `git apply`. Per le patch usare terminatori LF.
 2. In alternativa, dalla radice di questo repository, scaricare [i sorgenti completi della 0.6.97](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Eseguire `python tools/restore_0708.py KeyAnt-0.6.97-sorgenti.zip ricostruzione`. La directory di arrivo deve essere nuova. Lo script controlla l’archivio e le impronte degli alberi 0.7.7 e 0.7.8. La sottocartella si chiama ancora `KeyAnt-0.6.97` perché conserva il nome dell’archivio di partenza.

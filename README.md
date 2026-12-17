@@ -1,10 +1,14 @@
 # KeyAnt 0.7.8
 
+**[Scarica KeyAnt 0.7.8 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.8/KeyAnt-0.7.8.apk)** · [Pagina della release](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.8)
+
+Dal telefono apri l’APK e scegli **Aggiorna**. Se il browser interno della chat non avvia il download, apri il collegamento in Chrome.
+
 Il livello **Glass** parte da 60% di opacità e 32 dp di sfocatura, con riflessi sul bordo e una tinta più coprente quando Android sospende la sfocatura. La scrittura dà precedenza alle sequenze ricorrenti nell’app in uso e protegge le grafie personali. I gesti sui lati lasciano più spazio al gestore password nelle barre strette.
 
 [Novità, confronto visivo e ripristino](docs/CONTINUITA-0.7.8.md) · [Patch dalla 0.7.7](patches/KeyAnt-0.7.8-da-0.7.7.patch) · [Ricostruzione dei sorgenti](tools/restore_0708.py) · [Test](docs/TEST-0.7.8.json) · [Verifiche APK](releases/KeyAnt-0.7.8.json)
 
-Superati 478 test in 52 classi. APK privata con versionCode 135 e firma originale. La resa sul Fold e l’integrazione con il gestore password reale restano da verificare.
+Superati 478 test in 52 classi. L’APK pubblicata ha versionCode 135 e la firma originale. La resa sul Fold e l’integrazione con il gestore password reale restano da verificare.
 
 ---
 
