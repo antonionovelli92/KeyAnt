@@ -1,3 +1,13 @@
+# KeyAnt 0.7.8
+
+Il livello **Glass** parte da 60% di opacità e 32 dp di sfocatura, con riflessi sul bordo e una tinta più coprente quando Android sospende la sfocatura. La scrittura dà precedenza alle sequenze ricorrenti nell’app in uso e protegge le grafie personali. I gesti sui lati lasciano più spazio al gestore password nelle barre strette.
+
+[Novità, confronto visivo e ripristino](docs/CONTINUITA-0.7.8.md) · [Patch dalla 0.7.7](patches/KeyAnt-0.7.8-da-0.7.7.patch) · [Ricostruzione dei sorgenti](tools/restore_0708.py) · [Test](docs/TEST-0.7.8.json) · [Verifiche APK](releases/KeyAnt-0.7.8.json)
+
+Superati 478 test in 52 classi. APK privata con versionCode 135 e firma originale. La resa sul Fold e l’integrazione con il gestore password reale restano da verificare.
+
+---
+
 # KeyAnt 0.7.7
 
 Quattro livelli per lo sfondo, tema **iPhone · Vetro** chiaro e scuro e accesso agli Appunti con uno swipe sulle pillole. KeyAnt distingue meglio i codici di riscatto dai codici di accesso. Ant riconosce più comandi in italiano e conserva i colori della bozza quando si modifica la forma dei tasti.
