@@ -30,6 +30,8 @@ La suite selezionata ha superato 609 metodi in 71 classi, compresi tutti i 601 t
 
 Per la consegna usare il link HTTPS diretto e specifico della release pubblica sopra indicato. Scaricare l’APK intero in una sessione pulita senza login né cookie, seguire i reindirizzamenti HTTPS, controllare stato HTTP, dimensione e SHA-256 e verificare pacchetto, versione e firma rispetto alla build precedente. Verificare a parte l’installazione sul telefono. [Impronte del pacchetto e della patch](../releases/KeyAnt-0.7.12.json) · [Versione precedente](CONTINUITA-0.7.11.md).
 
+Il 23 dicembre 2026 la release v0.7.12 è stata pubblicata sul commit 9d10fbd148fb910e196dc802908844891f682d00 e contrassegnata come ultima versione stabile. Il download integrale dal link HTTPS sopra, in una nuova sessione Chrome in incognito senza login né cookie preesistenti, ha restituito 229.224.918 byte. Dimensione e SHA-256 coincidono con l’originale firmato e con i metadati GitHub. Sulla copia scaricata sono stati verificati pacchetto, versione, allineamento e firme v2 e v3 con lo stesso certificato della 0.7.11. Chrome non ha mostrato il codice HTTP finale e i singoli reindirizzamenti. La verifica separata con curl si è fermata alla risoluzione DNS di github.com. La prova sul Fold resta da fare.
+
 **SHA-256 APK** `2d099b922ebefeee3d6c708285e50e882844104683d05d86072f010cdc4b76ba`
 
 **SHA-256 certificato** `bf7bc5998c63e50de960d4506499dce857cea819468673d0ca52d31bed527aa4`
