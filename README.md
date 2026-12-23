@@ -1,3 +1,17 @@
+# KeyAnt 0.7.12
+
+**[Scarica KeyAnt 0.7.12 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.12/KeyAnt-0.7.12.apk)**
+
+Apri il file sul telefono e scegli **Aggiorna**. Stesso pacchetto e stessa firma della 0.7.11.
+
+- Il menu **⋯** usa il fondo della tastiera. In **Sfondo e trasparenza** puoi disattivare **Trasparenza del menu ⋯ e di Info** per riavere il pannello opaco.
+- In **Gesti e strumenti → Info** configura Gmail, Hotmail, Codice fiscale, IBAN oppure aggiungi nuove voci. I quattro valori iniziali sono vuoti.
+- Sulla tastiera apri **⋯ → Info** e tocca un nome per copiare il valore. La matita apre la gestione dell’elenco.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.12.md) · [609 test](docs/TEST-0.7.12.json) · [Firma e integrità](releases/KeyAnt-0.7.12.json) · [Patch dalla 0.7.11](patches/KeyAnt-0.7.12-da-0.7.11.patch)
+
+---
+
 # KeyAnt 0.7.11
 
 **[Scarica KeyAnt 0.7.11 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.11/KeyAnt-0.7.11.apk)** · [Release su GitHub](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.11)
