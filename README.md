@@ -1,3 +1,17 @@
+# KeyAnt 0.7.13
+
+**[Scarica KeyAnt 0.7.13 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.13/KeyAnt-0.7.13.apk)**
+
+Scegli **Aggiorna**. L’APK usa la firma della 0.7.12. Mantieni l’app installata per conservare i dati di Info.
+
+- In **Gesti e strumenti → Info** il nuovo occhio animato mostra o nasconde il contenuto accanto al cursore.
+- **⋯ → Info** apre le sole voci pronte da copiare, in una scheda più piccola sopra la barra. Per modificarle puoi dire ad ANT «Aprimi le impostazioni della pillola Info».
+- **Appunti** adatta le righe allo spazio delle celle. La griglia mostra gli indirizzi email semplici salvo le eccezioni di privacy descritte nella guida.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.13.md) · [622 test](docs/TEST-0.7.13.json) · [Firma e integrità](releases/KeyAnt-0.7.13.json) · [Patch dalla 0.7.12](patches/KeyAnt-0.7.13-da-0.7.12.patch)
+
+---
+
 # KeyAnt 0.7.12
 
 **[Scarica KeyAnt 0.7.12 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.12/KeyAnt-0.7.12.apk)**

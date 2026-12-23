@@ -1,0 +1,669 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index e8d9db78772b475019daad335b525ecb36eb2324..0960974b6b3e13c677df80f13f8ac85ca0ccb240 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 139
+-        versionName = "0.7.12"
++        versionCode = 140
++        versionName = "0.7.13"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardLayoutParams.kt b/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardLayoutParams.kt
+index a940606ffde0dc0a6c38ed629fcd20d676878ca7..214ee323f9ae6fe1904f3cc812693dfab6c13806 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardLayoutParams.kt
++++ b/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardLayoutParams.kt
+@@ -61,8 +61,11 @@ class ClipboardLayoutParams(ctx: Context) {
+             (view as helium314.keyboard.keyforma.ClipboardTileView).setCompact(tile=="small")
+             height=if(tile=="small") android.view.ViewGroup.LayoutParams.WRAP_CONTENT else ((when(tile){"large"->176;else->148})*density).toInt()
+             val text=view.findViewById<android.widget.TextView>(R.id.clipboard_entry_content)
+-            val pad=((if(tile=="small")6 else 16)*density).toInt()
+-            text.setPadding(pad,pad,pad,(if(tile=="small") 32*density else 48*density).toInt())
++            val pad=((if(tile=="small")4 else 16)*density).toInt()
++            text.setPadding(pad,pad,pad,((if(tile=="small")21 else 48)*density+.5f).toInt())
++            text.includeFontPadding=false
++            text.breakStrategy=android.text.Layout.BREAK_STRATEGY_SIMPLE
++            text.hyphenationFrequency=android.text.Layout.HYPHENATION_FREQUENCY_NONE
+             text.textSize=if(tile=="small")12f else 14f
+             topMargin = (4*view.resources.displayMetrics.density).toInt()
+             bottomMargin = topMargin
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt b/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
+index a12659298facacadadc687fd5790bbbb028547b6..1c351218e0e27d865bb4f4fd9eb53921596af8c2 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
+@@ -66,7 +66,13 @@ internal object AntIntent707 {
+                 return AntDialog.Turn(text,"Livello del fondo · $value.$note",target="Livello del fondo",page="transparency")
+             }
+         }
+-        val raw=open.matchEntire(q)?.groupValues?.get(1) ?: return null
++        val raw=open.matchEntire(q)?.groupValues?.get(1)
++        val info=(raw ?: q).replace(fillers,"").removeSuffix(" per favore")
++        if(info in setOf("pillola info","scheda info","card info","voci info","dati personali") ||
++                (info=="info" && (raw!=null || q.startsWith("impostazioni ")))){
++            return AntDialog.Turn(text,"Apro le impostazioni di Info.",target="Info",page="info",navigate=true)
++        }
++        if(raw==null)return null
+         if (AntUtilities.tool(text)!=null || raw in setOf("authenticator","google authenticator","microsoft authenticator","codici e accesso","codici ricevuti","codici recenti")) return null
+         val name=if(raw in AntDialog.exact)raw else raw.replace(fillers,"").removeSuffix(" per favore")
+         if (name.isBlank()) return null
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ClipPrivacy.java b/app/src/main/java/helium314/keyboard/keyforma/ClipPrivacy.java
+index a5f6534490a79692bca907202f73378e40d06a80..c1100662f9a65d54dbf7bfe66155f82ddec8bbc9 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ClipPrivacy.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ClipPrivacy.java
+@@ -3,7 +3,11 @@ package helium314.keyboard.keyforma;
+ import android.content.Context;import java.nio.charset.StandardCharsets;import java.security.MessageDigest;
+ public final class ClipPrivacy {
+  private static String key(String s){try{byte[] b=MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));StringBuilder k=new StringBuilder();for(byte x:b)k.append(String.format("%02x",x));return k.toString();}catch(Exception e){throw new IllegalStateException(e);}}
+- public static boolean sensitive(String s){return s.matches("\\d{4,8}")||s.matches("(?s)(?=.*[a-zA-Z])(?=.*\\d)(?=.*[^a-zA-Z0-9\\s])[^\\s]{8,64}")||s.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(password|passcode|codice di accesso)\\s*[:=].*");}
++ // Only an entire, simple email address qualifies. Sensitive sources override this heuristic.
++ private static final java.util.regex.Pattern EMAIL=java.util.regex.Pattern.compile(
++     "[a-zA-Z0-9_+%-]+(?:\\.[a-zA-Z0-9_+%-]+)*@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*\\.[a-zA-Z]{2,63}");
++ public static boolean plainEmail(String text){return text.length()<=254&&text.indexOf('@')>0&&EMAIL.matcher(text).matches();}
++ public static boolean sensitive(String s){if(plainEmail(s))return false;return s.matches("\\d{4,8}")||s.matches("(?s)(?=.*[a-zA-Z])(?=.*\\d)(?=.*[^a-zA-Z0-9\\s])[^\\s]{8,64}")||s.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(password|passcode|codice di accesso)\\s*[:=].*");}
+  public static boolean hidden(Context c,String s){return c.getSharedPreferences("keyant_hidden",0).getBoolean(key(s),KeyAntPrefs.bool(c,"mask_sensitive",true)&&sensitive(s));}
+  public static void markOtp(Context c,String s){var p=c.getSharedPreferences("keyant_hidden",0);String id=key(s);if(!p.contains(id)&&KeyAntPrefs.bool(c,"mask_sensitive",true))p.edit().putBoolean(id,true).apply();}
+  public static void setHidden(Context c,String s,boolean hide){c.getSharedPreferences("keyant_hidden",0).edit().putBoolean(key(s),hide).apply();}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ClipboardTileView.java b/app/src/main/java/helium314/keyboard/keyforma/ClipboardTileView.java
+index 02f3495a0145e7ad6fb1533361458b838132b0b0..9b73c6c8a41f461c274733d646f320a3375c65aa 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ClipboardTileView.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ClipboardTileView.java
+@@ -4,6 +4,11 @@ package helium314.keyboard.keyforma;
+ import android.content.Context;
+ import android.util.AttributeSet;
+ import android.view.View;
++import android.widget.TextView;
++import android.util.TypedValue;
++import android.text.TextPaint;
++import android.text.StaticLayout;
++import helium314.keyboard.latin.R;
+ import android.widget.FrameLayout;
+ 
+ public final class ClipboardTileView extends FrameLayout {
+@@ -15,9 +20,66 @@ public final class ClipboardTileView extends FrameLayout {
+         if (compact != enabled) { compact = enabled; requestLayout(); }
+     }
+ 
++    // Only the rendered preview gains line breaks. The stored text and the paste stay exact.
++    private record MailLines(int at,int dot) implements android.text.method.TransformationMethod {
++        @Override public CharSequence getTransformation(CharSequence source,View view){
++            if(source==null||at>=source.length()||source.charAt(at)!='@')return source;
++            StringBuilder result=new StringBuilder(source);
++            if(dot>at&&dot<source.length()&&source.charAt(dot)=='.')result.insert(dot,'\n');
++            return result.insert(at,'\n').toString();
++        }
++        @Override public void onFocusChanged(View v,CharSequence s,boolean f,int d,android.graphics.Rect r){}
++    }
++
++    // A fixed maxLines can leave the bottom half of the last line underneath the controls.
++    // Fit the preview to the actual cell after RecyclerView has chosen the column width.
++    private void fitPreview(int width,int height) {
++        TextView text=findViewById(R.id.clipboard_entry_content);
++        if(text==null||text.getVisibility()!=VISIBLE)return;
++        int w=width-text.getPaddingLeft()-text.getPaddingRight();
++        int h=height-text.getPaddingTop()-text.getPaddingBottom();
++        if(w<=0||h<=0)return;
++        CharSequence value=text.getText();
++        boolean address=compact&&value.length()<=254&&ClipPrivacy.plainEmail(value.toString());
++        TextPaint paint=new TextPaint(text.getPaint());
++        int lines=1;
++        MailLines wrap=null;
++        paint.setTextScaleX(1f);
++        for(int step=0;step<5;step++){
++            int sp=compact?Math.max(10,12-step):14;
++            if(step>2)paint.setTextScaleX(step==3?.94f:.87f);
++            paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,sp,getResources().getDisplayMetrics()));
++            var fm=paint.getFontMetricsInt();
++            lines=Math.min(6,Math.max(1,h/Math.max(1,fm.descent-fm.ascent)));
++            if(!address)break;
++            String email=value.toString();
++            int at=email.indexOf('@'),dot=email.lastIndexOf('.');
++            if(paint.measureText(email)<=w)break;
++            if(lines>=2 && paint.measureText(email,0,at)<=w-1){
++                boolean domainFits=paint.measureText(email,at,email.length())<=w-1;
++                if(domainFits||(lines>=3 && paint.measureText(email,at,dot)<=w-1 &&
++                        paint.measureText(email,dot,email.length())<=w-1)){
++                    wrap=new MailLines(at,domainFits?-1:dot);
++                    break;
++                }
++            }
++            StaticLayout preview=StaticLayout.Builder.obtain(value,0,value.length(),paint,w)
++                    .setIncludePad(false).setMaxLines(lines+1).build();
++            if(preview.getLineCount()<=lines && preview.getHeight()<=h &&
++                    (preview.getLineEnd(0)>=4||step==4))break;
++            if(step==4)paint.setTextScaleX(1f);
++        }
++        if(!java.util.Objects.equals(wrap,text.getTransformationMethod()))text.setTransformationMethod(wrap);
++        if(text.getTextScaleX()!=paint.getTextScaleX())text.setTextScaleX(paint.getTextScaleX());
++        if(text.getTextSize()!=paint.getTextSize())text.setTextSize(TypedValue.COMPLEX_UNIT_PX,paint.getTextSize());
++        if(text.getMaxLines()!=lines)text.setMaxLines(lines);
++    }
++
+     @Override protected void onMeasure(int width, int height) {
+         if (compact && MeasureSpec.getMode(width) == MeasureSpec.EXACTLY)
+             height = View.MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(width), MeasureSpec.EXACTLY);
++        if(MeasureSpec.getMode(width)==MeasureSpec.EXACTLY&&MeasureSpec.getMode(height)==MeasureSpec.EXACTLY)
++            fitPreview(MeasureSpec.getSize(width),MeasureSpec.getSize(height));
+         super.onMeasure(width, height);
+     }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/InfoCard712.java b/app/src/main/java/helium314/keyboard/keyforma/InfoCard712.java
+index e59c12d5a8c422ac21771d9323777401e9290edc..a988b1f58a3cb1bcbcd22c84cc08bfad9b2f8002 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/InfoCard712.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/InfoCard712.java
+@@ -46,24 +46,65 @@ final class InfoCard712 {
+             display(anchor,items);
+         });
+     }
+-    private void display(View anchor,List<InfoStore712.Entry> items){
+-        Rect bounds=new Rect();anchor.getWindowVisibleDisplayFrame(bounds);
++    // Use the same screen coordinates for measurement and window placement, including the status bar.
++    Rect placement(Rect frame,int center,int top,int naturalHeight){
++        int w=Math.min(dp(304),frame.width()-dp(24));
++        int bottom=Math.min(top,frame.bottom)-dp(12);
++        int h=Math.min(Math.min(dp(232),naturalHeight),bottom-frame.top-dp(8));
++        if(w<=0||h<dp(52))return new Rect();
++        int left=Math.max(frame.left+dp(12),Math.min(frame.right-w-dp(12),center-w/2));
++        return new Rect(left,bottom-h,left+w,bottom);
++    }
++    private Rect measure(View anchor,LinearLayout card){
++        Rect frame=new Rect();anchor.getWindowVisibleDisplayFrame(frame);
+         int[] xy=new int[2];anchor.getLocationOnScreen(xy);
+-        int w=Math.min(dp(368),bounds.width()-dp(20));
+-        int available=xy[1]-bounds.top-dp(10);
+-        if(w<=0||available<dp(90)){close();return;}
+-        LinearLayout card=create(items);
+-        card.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
++        int center=xy[0]+anchor.getWidth()/2,top=xy[1];
++        View strip=anchor.getRootView().findViewById(helium314.keyboard.latin.R.id.suggestion_strip_view);
++        if(strip!=null && strip.getParent() instanceof View holder && holder.isShown() && holder.getHeight()>0){
++            holder.getLocationOnScreen(xy);top=Math.min(top,xy[1]);
++        }
++        Rect bounds=placement(frame,center,top,dp(232));
++        if(bounds.isEmpty())return bounds;
++        card.measure(View.MeasureSpec.makeMeasureSpec(bounds.width(),View.MeasureSpec.EXACTLY),
+                 View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+-        int h=Math.min(Math.min(dp(308),available),Math.max(dp(105),card.getMeasuredHeight()));
+-        popup=new PopupWindow(card,w,h,false);
+-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+-        popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+-        popup.setOutsideTouchable(true);popup.setElevation(dp(10));
+-        PillCard.transitions(popup);popup.setOnDismissListener(this::close);
+-        int left=Math.max(bounds.left+dp(10),Math.min(bounds.right-w-dp(10),xy[0]+(anchor.getWidth()-w)/2));
++        bounds=placement(frame,center,top,card.getMeasuredHeight());
++        if(android.os.Build.VERSION.SDK_INT<29 && !bounds.isEmpty()){
++            anchor.getLocationOnScreen(xy);
++            int[] local=new int[2];anchor.getLocationInWindow(local);
++            bounds.offset(local[0]-xy[0],local[1]-xy[1]);
++        }
++        return bounds;
++    }
++    private void display(View anchor,List<InfoStore712.Entry> items){
++        LinearLayout card=create(items);
++        Rect at=measure(anchor,card);
++        if(at.isEmpty()){close();return;}
++        PopupWindow win=new PopupWindow(card,at.width(),at.height(),false);
++        popup=win;
++        win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
++        win.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
++        win.setOutsideTouchable(true);win.setElevation(dp(8));
++        if(android.os.Build.VERSION.SDK_INT>=29){
++            win.setIsLaidOutInScreen(true);win.setIsClippedToScreen(true);
++            win.setAttachedInDecor(false);win.setTouchModal(false);
++        }
++        ViewTreeObserver.OnGlobalLayoutListener reposition=()->{
++            if(closed||!win.isShowing())return;
++            if(!anchor.isShown()){close();return;}
++            Rect next=measure(anchor,card);
++            if(next.isEmpty()){close();return;}
++            if(!next.equals(at)){
++                at.set(next);win.update(at.left,at.top,at.width(),at.height());
++            }
++        };
++        PillCard.transitions(win);
++        win.setOnDismissListener(()->{
++            if(anchor.getViewTreeObserver().isAlive())anchor.getViewTreeObserver().removeOnGlobalLayoutListener(reposition);
++            close();
++        });
+         try{
+-            popup.showAtLocation(anchor,Gravity.TOP|Gravity.LEFT,left,xy[1]-h-dp(6));
++            win.showAtLocation(anchor,Gravity.TOP|Gravity.LEFT,at.left,at.top);
++            anchor.getViewTreeObserver().addOnGlobalLayoutListener(reposition);
+             if(InfoSurface712.linked(ime)&&BackgroundMaterial.glass(ime)&&BackgroundMaterial.blurDp(ime)>0
+                     && new GlassEngine710().allowed(ime))PillCard.blur(card);
+         }catch(RuntimeException unavailable){close();}
+@@ -71,52 +112,67 @@ final class InfoCard712 {
+     LinearLayout create(List<InfoStore712.Entry> items){
+         int alpha=InfoSurface712.cardAlpha(ime);
+         LinearLayout list=new LinearLayout(ime);list.setOrientation(LinearLayout.VERTICAL);
++        list.setClipToPadding(false);
++        list.setPadding(dp(6),dp(4),dp(6),dp(4));
+         for(var item:items){
+-            boolean empty=item.value().isBlank();
+-            String action=empty?"Configura":"Copia";
++            if(item.value().isBlank())continue;
+             LinearLayout row=new LinearLayout(ime);
+-            row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(52));row.setPadding(dp(9),dp(5),dp(12),dp(5));
+-            int fill=ToolSurface.mix(back,ink,.055f);
++            row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(44));row.setPadding(dp(8),dp(4),dp(12),dp(4));
++            int fill=ToolSurface.mix(back,ink,.035f);
++            int opacity=InfoSurface712.tileAlpha(ime);
++            GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{
++                    InfoSurface712.tint(ToolSurface.mix(fill,Color.WHITE,.07f),opacity),
++                    InfoSurface712.tint(ToolSurface.mix(fill,Color.BLACK,.035f),opacity)});
++            face.setCornerRadius(dp(22));
++            face.setStroke(Math.max(1,dp(.6f)),InfoSurface712.tint(ink,23));
+             row.setBackground(new RippleDrawable(ColorStateList.valueOf(InfoSurface712.tint(accent,60)),
+-                    rounded(InfoSurface712.tint(fill,InfoSurface712.tileAlpha(ime)),14),rounded(Color.WHITE,14)));
+-            ImageView badge=icon(item.icon(),19);
+-            badge.setBackground(rounded(InfoSurface712.tint(accent,40),11));
+-            row.addView(badge,lp(dp(34),dp(34)));
+-            TextView label=new TextView(ime);label.setText(item.name());label.setTextSize(15);label.setTextColor(ink);
+-            label.setMaxLines(2);label.setEllipsize(TextUtils.TruncateAt.END);label.setPadding(dp(11),0,dp(6),0);
++                    face,rounded(Color.WHITE,22)));
++            row.setElevation(dp(2));
++            ImageView badge=icon(item.icon(),18);
++            badge.setBackground(rounded(InfoSurface712.tint(accent,42),16));
++            row.addView(badge,lp(dp(32),dp(32)));
++            TextView label=new TextView(ime);label.setText(item.name());label.setTextSize(14);label.setTextColor(ink);
++            label.setMaxLines(2);label.setEllipsize(TextUtils.TruncateAt.END);label.setPadding(dp(10),0,dp(6),0);
+             row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+-            if(empty){
+-                TextView prompt=new TextView(ime);prompt.setText(action);prompt.setTextColor(ink);
+-                prompt.setTextSize(12);prompt.setAlpha(.8f);row.addView(prompt);
+-            }else row.addView(icon("copy",18),lp(dp(24),dp(34)));
+-            row.setFocusable(true);row.setContentDescription(action+" "+item.name());
++            ImageView copy=icon("copy",17);copy.setAlpha(.76f);row.addView(copy,lp(dp(24),dp(32)));
++            row.setFocusable(true);row.setContentDescription("Copia "+item.name());
+             row.setOnClickListener(v->{
+                 if(closed)return;
+-                if(empty){edit();return;}
+                 try{
+                     InfoStore712.copy(ime,item);close();
+                     ime.refreshKeyAntExternalSuggestions();
+                     if(android.os.Build.VERSION.SDK_INT<33)Toast.makeText(ime,"Copiato",0).show();
+                 }catch(RuntimeException failure){close();Toast.makeText(ime,"Copia non disponibile",0).show();}
+             });
+-            LinearLayout.LayoutParams params=lp(-1,-2);params.topMargin=dp(4);list.addView(row,params);
++            LinearLayout.LayoutParams params=lp(-1,-2);params.topMargin=params.bottomMargin=dp(2);list.addView(row,params);
+         }
+-        if(items.isEmpty()){
++        if(list.getChildCount()==0){
+             TextView add=new TextView(ime);add.setGravity(Gravity.CENTER);add.setTextColor(ink);
+-            add.setText("Aggiungi la prima voce");add.setOnClickListener(v->edit());
++            add.setText("Configura Info nelle impostazioni");add.setOnClickListener(v->edit());
+             list.addView(add,lp(-1,dp(52)));
+         }
+-        ScrollView scroll=new ScrollView(ime);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);scroll.addView(list);
+-        LinearLayout card=PillCard.create(ime,"Info",scroll,ink,back,this::close);
+-        card.setBackground(rounded(InfoSurface712.tint(back,alpha),21));
+-        LinearLayout header=(LinearLayout)card.getChildAt(0);
+-        header.setBackground(rounded(InfoSurface712.tint(ToolSurface.mix(back,accent,.07f),Math.max(210,alpha)),13));
+-        header.addView(icon("info",20),0,lp(dp(34),dp(42)));
+-        ImageView manage=icon("edit",19);manage.setContentDescription("Gestisci Info");
+-        manage.setOnClickListener(v->edit());manage.setFocusable(true);
+-        header.addView(manage,header.getChildCount()-1,lp(dp(44),dp(44)));
++        ScrollView scroll=new ScrollView(ime);
++        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);scroll.setSmoothScrollingEnabled(true);
++        scroll.setScrollbarFadingEnabled(true);scroll.setVerticalScrollBarEnabled(true);
++        scroll.addView(list);
++        scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->compress(list,y,v.getHeight()));
++        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->compress(list,v.getScrollY(),b-t));
++        LinearLayout card=new LinearLayout(ime);card.setOrientation(LinearLayout.VERTICAL);
++        card.setBackground(rounded(InfoSurface712.tint(back,alpha),26));
++        card.setClipToOutline(true);
++        card.addView(scroll,lp(-1,-2));
+         return card;
+     }
++    private void compress(LinearLayout list,int offset,int viewport){
++        if(!android.animation.ValueAnimator.areAnimatorsEnabled()||viewport<=0)return;
++        for(int i=0;i<list.getChildCount();i++){
++            View row=list.getChildAt(i);
++            int cut=Math.max(offset-row.getTop(),row.getBottom()-offset-viewport);
++            float progress=Math.min(1f,Math.max(0,cut)/(float)Math.max(1,row.getHeight()));
++            row.setScaleX(1f-.085f*progress);row.setScaleY(1f-.12f*progress);
++            row.setAlpha(1f-.38f*progress);
++        }
++    }
+     void close(){
+         if(closed)return;
+         closed=true;PopupWindow window=popup;popup=null;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/InfoSettings712.kt b/app/src/main/java/helium314/keyboard/keyforma/InfoSettings712.kt
+index 91db16f4093c7c8cffdddf01cf06a78ebdfbfbd0..c84b491e4ff75594bef00340dcc08de5332d1523 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/InfoSettings712.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/InfoSettings712.kt
+@@ -1,6 +1,12 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ package helium314.keyboard.keyforma
+ 
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.tween
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.drawscope.Stroke
+ import android.text.InputFilter
+ import android.text.InputType
+ import android.text.method.PasswordTransformationMethod
+@@ -41,12 +47,47 @@ import helium314.keyboard.keyforma.InfoStore712.Entry
+     }
+ }
+ 
++@Composable private fun InfoEye713(hidden:Boolean,toggle:()->Unit){
++    val openness by animateFloatAsState(if(hidden)0f else 1f,tween(180),label="Visibilità del contenuto")
++    val ink=if(hidden)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
++    IconButton(onClick=toggle,modifier=Modifier.size(48.dp).semantics{
++        contentDescription=if(hidden)"Mostra contenuto" else "Nascondi contenuto"
++        stateDescription=if(hidden)"Nascosto" else "Visibile"
++    }){
++        Canvas(Modifier.size(24.dp)){
++            val d=size.width/24f
++            val h=openness
++            val line=Stroke(width=1.8f*d,cap=StrokeCap.Round)
++            val eye=Path().apply{
++                moveTo(2*d,12*d)
++                cubicTo(7*d,(18-15*h)*d,17*d,(18-15*h)*d,22*d,12*d)
++                if(h>0f)cubicTo(17*d,(18+3*h)*d,7*d,(18+3*h)*d,2*d,12*d)
++            }
++            drawPath(eye,ink,style=line)
++            if(h>.45f)drawCircle(ink,3*d*((h-.45f)/.55f),center)
++            if(h<.5f)for(i in -1..1){
++                val base=Offset((12+6*i)*d,(16-1.6f*i*i)*d)
++                drawLine(ink,base,base+Offset(1.6f*i*d,2.7f*d)*(1-2*h),1.6f*d,StrokeCap.Round)
++            }
++        }
++    }
++}
++
++internal fun applyInfoVisibility713(field:EditText,hidden:Boolean){
++    if((field.transformationMethod is PasswordTransformationMethod)==hidden)return
++    val start=field.selectionStart
++    val end=field.selectionEnd
++    field.transformationMethod=if(hidden)PasswordTransformationMethod.getInstance() else null
++    field.setSelection(start.coerceIn(0,field.length()),end.coerceIn(0,field.length()))
++}
++
+ // Native controls let us explicitly disable IME learning, autofill and view state restoration.
+-@Composable private fun InfoField712(label:String,initial:String,limit:Int,secret:Boolean,hidden:Boolean,change:(String)->Unit){
++@Composable private fun InfoField712(label:String,initial:String,limit:Int,secret:Boolean,hidden:Boolean,toggle:()->Unit={},change:(String)->Unit){
+     Text(label,style=MaterialTheme.typography.labelLarge)
+     val color=MaterialTheme.colorScheme.onSurface.toArgb()
+     val onChange by rememberUpdatedState(change)
+-    AndroidView(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),factory={c->
++    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
++    AndroidView(modifier=Modifier.weight(1f).heightIn(min=48.dp),factory={c->
+         EditText(c).apply{
+             setSingleLine(true)
+             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+@@ -62,12 +103,10 @@ import helium314.keyboard.keyforma.InfoStore712.Entry
+     },update={
+         it.setTextColor(color)
+         it.setHintTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(color,130))
+-        if(secret && (it.transformationMethod is PasswordTransformationMethod)!=hidden){
+-            val pos=it.selectionEnd
+-            it.transformationMethod=if(hidden)PasswordTransformationMethod.getInstance() else null
+-            it.setSelection(pos.coerceIn(0,it.length()))
+-        }
++        if(secret)applyInfoVisibility713(it,hidden)
+     })
++    if(secret)InfoEye713(hidden,toggle)
++    }
+ }
+ 
+ @Composable internal fun InfoSettings712(){
+@@ -125,7 +164,7 @@ import helium314.keyboard.keyforma.InfoStore712.Entry
+     var name by remember(index){mutableStateOf(item?.name().orEmpty())}
+     var value by remember(index){mutableStateOf(item?.value().orEmpty())}
+     var icon by remember(index){mutableStateOf(item?.icon()?:"info_tag")}
+-    var hidden by remember(index){mutableStateOf(true)}
++    var hidden by remember(index){mutableStateOf(!item?.value().isNullOrEmpty())}
+     val privacy=DialogProperties(securePolicy=SecureFlagPolicy.SecureOn)
+     if(deleting){
+         AlertDialog(properties=privacy,onDismissRequest={if(!saving)deleting=false},title={Text("Eliminare la voce?")},
+@@ -137,8 +176,7 @@ import helium314.keyboard.keyforma.InfoStore712.Entry
+     AlertDialog(properties=privacy,onDismissRequest={if(!saving)editing=null},title={Text(if(item==null)"Nuova voce" else "Modifica voce")},
+         text={Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+             InfoField712("Nome",name,48,false,false){name=it}
+-            InfoField712("Contenuto",value,4096,true,hidden){value=it}
+-            TextButton(onClick={hidden=!hidden}){Text(if(hidden)"Mostra contenuto" else "Nascondi contenuto")}
++            InfoField712("Contenuto",value,4096,true,hidden,{hidden=!hidden}){value=it}
+             Text("Icona",style=MaterialTheme.typography.labelLarge)
+             InfoStore712.icons.chunked(5).forEach{group->
+                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+@@ -148,7 +186,7 @@ import helium314.keyboard.keyforma.InfoStore712.Entry
+                     }
+                 }
+             }
+-            if(item!=null)TextButton(onClick={deleting=true},enabled=!saving){Text("Elimina voce",color=MaterialTheme.colorScheme.error)}
++            if(item!=null)TextButton(onClick={hidden=true;deleting=true},enabled=!saving){Text("Elimina voce",color=MaterialTheme.colorScheme.error)}
+         }},
+         confirmButton={TextButton(enabled=!saving&&name.isNotBlank(),onClick={
+             val row=Entry(name.trim(),icon,value)
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index ad9557e383acb21e8392566477d11b98a7f239d9..86787a4d9cf0e532acf82a712abd40b3caa78940 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -69,7 +69,7 @@ SettingResult("assistant","Posizione verticale · %"),
+ SettingResult("themes","Angoli arrotondati"),
+ SettingResult("transparency","Usa area del foro fotocamera"),
+ SettingResult("transparency","Centro e margini trasparenti"),
+-SettingResult("info","Info","voci personali dati copia nome email gmail hotmail iban codice fiscale appunti tre puntini"),
++SettingResult("info","Info","pillola info scheda info card info voci personali dati copia nome email gmail hotmail iban codice fiscale appunti tre puntini"),
+ SettingResult("transparency","Trasparenza del menu ⋯ e di Info","fondo pannello tre puntini impostazioni barra icone liquid glass"),
+ SettingResult("bars","Ombra sulle pillole chiare","ombra pillole chiare contrasto otp video immagine"),
+ SettingResult("assistant","Correggi prima di tradurre","traduzione refusi traduttore italiano"),
+diff --git a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+index 2e18b6b942b5edaa9a3fefa0a4e536f4f8c3eb68..5e5760aedcebf5e66d54bbd185a20807e3b63633 100644
+--- a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
++++ b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+@@ -196,7 +196,11 @@ class ClipboardHistoryManager(
+             val content = item.text?.toString()?.takeIf { it.isNotEmpty() }
+                 ?: uri?.takeIf { it.scheme == "https" || it.scheme == "http" }?.toString()
+             if (!content.isNullOrEmpty()) {
+-                if (ClipboardManagerCompat.getClipSensitivity(clipData.description) == true ||
++                // Keep Android's sensitive flag on every Info copy. Only a plain address from
++                // our own card may skip automatic masking in the opt-in local history.
++                val infoMail = helium314.keyboard.keyforma.InfoStore712.owns(clipData) &&
++                    helium314.keyboard.keyforma.ClipPrivacy.plainEmail(content)
++                if ((!infoMail && ClipboardManagerCompat.getClipSensitivity(clipData.description) == true) ||
+                     latinIME.currentInputEditorInfo?.let { InputTypeUtils.isPasswordInputType(it.inputType) } == true)
+                     helium314.keyboard.keyforma.ClipPrivacy.setHidden(latinIME,content,true)
+                 if (helium314.keyboard.keyforma.CopiedCode.matches(content))
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt712Test.kt b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt712Test.kt
+index 979dfed07356b1f3fec01fb3f23bcb6755d09a3f..b28cb61578c53452fc14fa5e9365dd48e1bd6f2b 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt712Test.kt
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt712Test.kt
+@@ -44,7 +44,7 @@ class KeyAnt712Test {
+     }
+     private fun card(ink:Int=Color.BLACK,base:Int=Color.WHITE,edit:Runnable=Runnable{},close:Runnable=Runnable{})=
+         InfoCard712(f.ime,ink,base,edit,close)
+-    private fun rows(root:LinearLayout)=((root.getChildAt(1) as ScrollView).getChildAt(0) as LinearLayout)
++    private fun rows(root:LinearLayout)=((root.getChildAt(0) as ScrollView).getChildAt(0) as LinearLayout)
+     @Test fun upgradeRespectsLayoutAndHiddenChoices(){
+         prefs.edit().putString("ka_panel_order","mode,theme,settings,screenshot,password").apply()
+         assertEquals(listOf("mode","theme","settings","info","screenshot","password"),ToolPanelState.ordered(c).take(6))
+@@ -139,6 +139,55 @@ class KeyAnt712Test {
+         assertTrue(runCatching{InfoStore712.copy(c,Entry("Test","info","test"))}.isFailure)
+         assertFalse(f.clipboard.hasPrimaryClip())
+     }
++    @Test fun info713ShowHideRetainsTextSelectionAndPrivateInputType(){
++        val edit=EditText(c)
++        edit.inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
++        val flags=edit.inputType
++        edit.setText("test+45@example.test");edit.setSelection(2,7)
++        repeat(10){
++            val hidden=it%2==0
++            applyInfoVisibility713(edit,hidden)
++            assertEquals(hidden,edit.transformationMethod is android.text.method.PasswordTransformationMethod)
++            assertEquals(2,edit.selectionStart);assertEquals(7,edit.selectionEnd)
++            assertEquals(flags,edit.inputType);assertEquals("test+45@example.test",edit.text.toString())
++        }
++    }
++    @Test fun info713CompactReadyOnlyNoPencilAndSingleRow(){
++        val root=card().create(InfoStore712.defaults()+Entry("Test","info_mail","private713"))
++        assertEquals(1,root.childCount);assertEquals(1,rows(root).childCount)
++        assertFalse(fixture.labels(root).contains("Gestisci Info"))
++        assertFalse(fixture.labels(root).contains("Configura"))
++        root.measure(View.MeasureSpec.makeMeasureSpec(304,View.MeasureSpec.EXACTLY),0)
++        assertTrue(root.measuredHeight in 52..60)
++        assertTrue(rows(root).getChildAt(0).elevation>0)
++    }
++    @Test fun info713PlacementAlwaysAboveStripEvenWithInsets(){
++        for(x in listOf(0,25))for(y in listOf(0,35,70))for(width in listOf(265,360,600,840))
++            for(top in listOf(150,300,465,710))for(h in listOf(56,200,1700)){
++                val frame=Rect(x,y,x+width,900)
++                val rect=card().placement(frame,frame.centerX(),top,h)
++                assertTrue(frame.contains(rect));assertEquals(top-12,rect.bottom)
++                assertTrue(rect.height() in 52..232);assertTrue(rect.width()<=304)
++            }
++        assertTrue(card().placement(Rect(0,35,360,750),180,90,200).isEmpty)
++    }
++    @Test fun info713AssistantOpensSettingsOnly(){
++        for(phrase in listOf("Aprimi le impostazioni delle Info","pillola Info","Apri la card Info",
++                "Vai nelle impostazioni della pillola Info","Ant aprimi la scheda Info","Impostazioni Info")){
++            val turn=AntDialog.submit(c,phrase,emptyList())
++            assertEquals(phrase,"info",turn.page);assertTrue(phrase,turn.navigate)
++            assertFalse(f.clipboard.hasPrimaryClip())
++        }
++        assertNotEquals("info",AntDialog.submit(c,"Apri le impostazioni della vibrazione",emptyList()).page)
++    }
++    @Test fun info713EmailsDoNotLookLikePasswords(){
++        val mail="account.739+post@example.test"
++        assertFalse(ClipPrivacy.hidden(c,mail))
++        ClipPrivacy.setHidden(c,mail,true);assertTrue(ClipPrivacy.hidden(c,mail))
++        assertTrue(ClipPrivacy.sensitive("XX7!a@b.test"))
++        assertTrue(ClipPrivacy.sensitive("012345"))
++        assertFalse(ClipPrivacy.plainEmail("test@example.test extra"))
++    }
+     @Test fun cardIsCompactScrollableAndNeverRendersValues(){
+         for(night in listOf(false,true)){
+             preset("denser",night)
+@@ -147,20 +196,25 @@ class KeyAnt712Test {
+             val list=InfoStore712.defaults().mapIndexed{i,v->if(i==1)v else Entry(v.name(),v.icon(),"private712")}
+             val root=card(ink,base).create(list)
+             root.measure(View.MeasureSpec.makeMeasureSpec(348,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+-            assertTrue("natural height "+root.measuredHeight,root.measuredHeight in 260..308)
++            assertTrue("natural height "+root.measuredHeight,root.measuredHeight in 140..160)
+             KeyAntV42Test.layout(root,348,root.measuredHeight)
+             assertFalse(fixture.labels(root).contains("private712"))
+             val bitmap=Bitmap.createBitmap(380,root.height+32,Bitmap.Config.ARGB_8888)
+             val canvas=Canvas(bitmap)
+             canvas.drawColor(if(night)0xff31244a.toInt() else 0xffdb73aa.toInt())
+             canvas.translate(16f,16f);root.draw(canvas)
+-            KeyAntV42Test.save(bitmap,"info712-"+night+".png")
++            KeyAntV42Test.save(bitmap,"info713-"+night+".png")
+             val long=card(ink,base).create(List(35){Entry("Riga "+it,"phone","0123")})
+             for(width in listOf(265,348,368)){
+                 KeyAntV42Test.layout(long,width,255)
+-                val header=long.getChildAt(0);val scroll=long.getChildAt(1) as ScrollView
++                val scroll=long.getChildAt(0) as ScrollView
+                 assertTrue(scroll.canScrollVertically(1)||scroll.scrollY>0)
+-                val top=header.top;scroll.scrollTo(0,500);assertTrue(scroll.scrollY>0);assertEquals(top,header.top)
++                scroll.scrollTo(0,500);assertTrue(scroll.scrollY>0)
++                val visible=rows(long).getChildAt(11)
++                assertEquals(1f,visible.scaleX,.001f)
++                assertTrue(rows(long).getChildAt(10).scaleX<1f)
++                scroll.scrollTo(0,0)
++                assertEquals(1f,rows(long).getChildAt(0).scaleX,.001f)
+                 assertEquals(35,rows(long).childCount)
+             }
+         }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntRevision675Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntRevision675Test.java
+index caca21ee168bd9648019bc8e8dd4f9f29b33ade6..26b658779ea33c3689661f1a5ab16a6ec46ca7aa 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntRevision675Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntRevision675Test.java
+@@ -14,6 +14,37 @@ import static org.junit.Assert.*;
+ @RunWith(RobolectricTestRunner.class)
+ @Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
+ public class KeyAntRevision675Test {
++    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
++    public void compact713LastEmailLineIsFullyVisible() throws Exception{
++        var fixture=new KeyAntV615Test();
++        fixture.setup();
++        try {
++            KeyAntPrefs.get(fixture.c).edit().putString("ka_clipboard_tile","small").apply();
++            fixture.cell();
++            View tile=fixture.holder.itemView;
++            android.widget.TextView text=tile.findViewById(R.id.clipboard_entry_content);
++            for(String value:new String[]{"a.surname92@example.com","another52@example.org","a".repeat(150)}){
++                fixture.holder.setContent(new ClipboardHistoryEntry(1,1,false,value));
++                for(int size:new int[]{60,70,72,74,89,106}){
++                    KeyAntV42Test.layout(tile,size,size);
++                    var layout=text.getLayout();
++                    String msg=value+" "+size+" width scale "+text.getTextScaleX()+" "+layout.getText()+" "+layout.getLineCount()+" lines, text size "+text.getTextSize();
++                    assertTrue(msg,layout.getLineBottom(layout.getLineCount()-1)+text.getPaddingTop()<=size-text.getPaddingBottom());
++                    if(size>=70&&value.length()<50){
++                        assertEquals(msg,0,layout.getEllipsisCount(layout.getLineCount()-1));
++                        assertEquals(msg,value,layout.getText().subSequence(0,layout.getLineEnd(layout.getLineCount()-1)).toString().replace("\n",""));
++                    }
++                    if(size==72&&value.startsWith("a.surname")){
++                        assertEquals(value,text.getText().toString());
++                        assertTrue(msg,layout.getLineEnd(0)>=4);
++                        var bitmap=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888);
++                        tile.draw(new android.graphics.Canvas(bitmap));
++                        KeyAntV42Test.save(bitmap,"clip713.png");
++                    }
++                }
++            }
++        }finally{fixture.close();}
++    }
+     @Test public void compactClipboardFitsMediaAndFollowsGridWidth() {
+         var fixture=new KeyAntV615Test();
+         fixture.setup();
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV613Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV613Test.java
+index 7013b4dcc3cc519fa32343ff3c3119b8bba58adb..1f253e8b20fc3a975901a7e1fc86be44dcbdb3a1 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV613Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV613Test.java
+@@ -13,6 +13,17 @@ public class KeyAntV613Test {
+  void copy(String value,boolean sensitive){Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1));ClipData clip=ClipData.newPlainText("Test copy",value);if(sensitive){PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(extras);}clipboard.setPrimaryClip(clip);copyStamp=Math.max(System.currentTimeMillis(),copyStamp+1);ReflectionHelpers.setField(clipboard.getPrimaryClip().getDescription(),"mTimeStamp",copyStamp);history.refreshPrimaryClip();}
+  void optIn(){KeyAntPrefs.get(c).edit().putBoolean("ka_save_sensitive_clips",true).apply();}
+  @Test public void sensitiveCopyIsOptInAndPreservesTheSystemClipboard(){KeyAntPrefs.get(c).edit().putBoolean("ka_save_sensitive_clips",false).apply();copy("test-secret",true);assertEquals(0,dao.count());assertEquals("test-secret",clipboard.getPrimaryClip().getItemAt(0).getText().toString());optIn();history.refreshPrimaryClip();assertEquals(1,dao.count());assertTrue(ClipPrivacy.hidden(c,"test-secret"));assertEquals("test-secret",history.getHistoryEntryContent(dao.getAt(0).getId()).getText());}
++ @Test public void info713MailHistoryRespectsManualAndSourceMasking(){
++  optIn();
++  String mail="sample.42@example.test";
++  InfoStore712.copy(ime,new InfoStore712.Entry("Email","info_mail",mail));
++  history.onPrimaryClipChanged();
++  assertTrue(texts().contains(mail));assertFalse(ClipPrivacy.hidden(c,mail));
++  ClipPrivacy.setHidden(c,mail,true);
++  InfoStore712.copy(ime,new InfoStore712.Entry("Email","info_mail",mail));
++  history.onPrimaryClipChanged();assertTrue(ClipPrivacy.hidden(c,mail));
++  copy("sample.22@example.test",true);assertTrue(ClipPrivacy.hidden(c,"sample.22@example.test"));
++ }
+  @Test public void copyEmailThenPasswordRetainsBothAndMasksOnlyTheSecret(){optIn();copy("person@example.test",false);copy("a synthetic secret",true);assertEquals(2,dao.count());assertTrue(ClipPrivacy.hidden(c,"a synthetic secret"));assertFalse(ClipPrivacy.hidden(c,"person@example.test"));KeyAntPrefs.get(c).edit().putBoolean("ka_save_sensitive_clips",false).apply();copy("another synthetic secret",true);assertEquals(2,dao.count());}
+  @Test public void explicitPrivateSessionsNeverSaveEvenAfterOptIn(){optIn();editor.imeOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;copy("private-test-one",true);assertEquals(0,dao.count());editor.imeOptions=0;KeyAntPrefs.get(c).edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,true).apply();Settings.getInstance().loadSettings(c);copy("private-test-two",true);assertEquals(0,dao.count());}
+  @Test public void passwordEditorOptInAllowsCopiedSecretWithoutEnablingLearning(){optIn();editor.inputType=129;Settings.getInstance().loadSettings(c,Locale.ITALIAN,new InputAttributes(editor,false,c.getPackageName()));assertTrue(Settings.getValues().mIncognitoModeEnabled);copy("synthetic-password",true);assertEquals(1,dao.count());assertTrue(Settings.getValues().mIncognitoModeEnabled);assertFalse(Settings.getValues().isSuggestionsEnabledPerUserSettings());}
+diff --git a/gradle/keyant-0713.gradle b/gradle/keyant-0713.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..780f8c5ae471268e5932b40a9fd510545a118775
+--- /dev/null
++++ b/gradle/keyant-0713.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}

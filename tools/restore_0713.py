@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Recreate a clean KeyAnt 0.7.13 source tree without signing material or a build cache."""
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import zipfile
+
+BASE = "b8c9ddcb844141a836dd0ba873380a198fa4bb914430ac384868139b0623c57c"
+TREES = {
+    "0.7.13": "6bf8d3c80165d566c3e161f01d57efa5c79cc2ce",
+    "0.7.12": "20f86174a0893218826166db4341d7a46545d724",
+    "0.7.11": "9c3b04253d0d9d46cd6872214860dc6348c84d9f",
+    "0.7.10": "21a3b9e2ff8a1c182acdcae44c1e58f8b9f16858",
+    "0.7.9": "1e546028b092de654c9d2b31d97d638c6eb2239b",
+    "0.7.7": "611acfcb69e52da20f80a80f50c094c2d86fb4ce",
+    "0.7.8": "ca2f45c8a7482ab63fa7e3e913fdf1050e2bf8f2",
+}
+VERSIONS = ["0.6.97", "0.6.98", "0.6.99"] + [f"0.7.{i}" for i in range(14)]
+PATCHES = Path(__file__).resolve().parents[1] / "patches"
+
+
+def restore(archive, target):
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != BASE:
+        raise ValueError("Expected the original KeyAnt-0.6.97-sorgenti.zip release asset")
+    target.mkdir(parents=True, exist_ok=False)
+    with zipfile.ZipFile(archive) as source:
+        source.extractall(target)
+    root = target / "KeyAnt-0.6.97"
+
+    def git(*args, data=None):
+        return subprocess.run(["git", *args], input=data, cwd=root, check=True,
+                              stdout=subprocess.PIPE).stdout.decode().strip()
+
+    git("init", "-q")
+    git("config", "core.autocrlf", "false")
+    git("config", "core.filemode", "false")
+    git("config", "core.longpaths", "true")
+    git("add", "-f", ".")
+    for old, new in zip(VERSIONS, VERSIONS[1:]):
+        patch = PATCHES / f"KeyAnt-{new}-da-{old}.patch"
+        git("apply", "--whitespace=nowarn", "-", data=patch.read_bytes().replace(b"\r\n", b"\n"))
+        if new in TREES:
+            git("add", "-A")
+            tree = git("write-tree")
+            if tree != TREES[new]:
+                raise ValueError(f"{new} tree mismatch: {tree}")
+            print(f"{new} OK {tree}", flush=True)
+    print(root)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("new_directory", type=Path)
+    args = parser.parse_args()
+    restore(args.archive, args.new_directory)
