@@ -1,3 +1,19 @@
+# KeyAnt 0.7.11
+
+**[Scarica KeyAnt 0.7.11 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.11/KeyAnt-0.7.11.apk)** · [Release su GitHub](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.11)
+
+Apri l’APK e scegli **Aggiorna**. Il certificato corrisponde alla 0.7.10. Se il browser della chat non avvia il download, apri il collegamento in Chrome.
+
+Su Samsung, in **Sfondo e trasparenza → Livello del fondo → Liquid Glass**, la sfocatura One UI usa uno strato separato dalla barra. Se il fondo continua a cambiare al primo tasto, prova a disattivare **Sfocatura One UI**. Il telefono decide se la sfocatura tra finestre è disponibile. Per togliere l’ombra leggera delle pillole cerca **Ombra sulle pillole chiare** nelle impostazioni.
+
+Nel traduttore un tocco su Maiusc vale per una lettera. Puoi controllare i refusi interpretati e riprovare con il testo originale. Aggiornati anche gli appunti in incognito, il riconoscimento dei codici, i comandi ANT e le espressioni di tempo.
+
+[Guida e continuità](docs/CONTINUITA-0.7.11.md) · [601 test automatici](docs/TEST-0.7.11.json) · [Firma e integrità](releases/KeyAnt-0.7.11.json) · [Patch dalla 0.7.10](patches/KeyAnt-0.7.11-da-0.7.10.patch)
+
+La verifica su un Fold fisico resta aperta.
+
+---
+
 # KeyAnt 0.7.10
 
 **[Scarica KeyAnt 0.7.10 per Android · 229 MB](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.10/KeyAnt-0.7.10.apk)** · [Release su GitHub](https://github.com/antonionovelli92/KeyAnt/releases/tag/v0.7.10)
