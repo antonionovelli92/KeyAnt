@@ -26,6 +26,8 @@ La suite selezionata ha superato 622 test in 72 classi, compresi i metodi della 
 
 Usare il link diretto HTTPS qui sopra. Scaricare il file intero senza login né cookie, seguire i reindirizzamenti HTTPS, controllare HTTP 200, dimensione e SHA-256, verificare pacchetto, versione e firma rispetto alla 0.7.12. Verificare a parte l’installazione sul dispositivo.
 
+Il 23 dicembre 2026 la release v0.7.13 è stata pubblicata sul commit 29919f1adef502a2883e6e557da8a83f33500a24 e contrassegnata come ultima versione stabile. Il download integrale dal link HTTPS indicato sopra in una nuova sessione Chrome in incognito, senza login né cookie preesistenti, ha restituito 229.229.014 byte. Dimensione e SHA-256 coincidono con l’originale firmato e con i metadati di GitHub. Sulla copia scaricata sono stati verificati pacchetto, versione, allineamento e firme v2 e v3 con lo stesso certificato della 0.7.12. Chrome non ha mostrato il codice HTTP finale e i singoli reindirizzamenti. La verifica separata con curl si è fermata alla risoluzione DNS di github.com. La prova della 0.7.13 sul Fold resta da fare.
+
 **SHA-256 APK** `e018530d3164005384c5a86f78e48db798b43f5aee2692be3e3f7332f1939ede`
 
 **SHA-256 certificato** `bf7bc5998c63e50de960d4506499dce857cea819468673d0ca52d31bed527aa4`
