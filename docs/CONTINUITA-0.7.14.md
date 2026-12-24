@@ -38,7 +38,7 @@ Manca la prova fisica. Verificare chiaro e scuro sui due display, battute veloci
 
 ## Consegna
 
-Verificare il download integrale dal link HTTPS in apertura senza autenticazione né cookie, seguendo i redirect HTTPS. Controllare HTTP 200, dimensione, SHA-256, pacchetto, versione e firma rispetto alla 0.7.13. L’installazione sul telefono è una prova separata.
+Il 24 dicembre 2026 la release stabile v0.7.14 è stata pubblicata sul commit a416f3eb5db3efaaee7d75d56c694aed17dd1719. Il link diretto HTTPS indicato in apertura ha scaricato l’intero APK in una nuova sessione Chrome in incognito, senza login né cookie preesistenti. I 229.233.110 byte e lo SHA-256 coincidono con l’originale firmato e con i metadati di GitHub. La copia scaricata ha superato i controlli di pacchetto, versione, allineamento e firme v2 e v3 con il certificato della 0.7.13. Chrome non ha esposto il codice HTTP 200 né la catena completa dei redirect e il controllo via curl si è fermato alla risoluzione DNS. L’installazione sul Fold è da verificare.
 
 ## Riprendere lo sviluppo
 
