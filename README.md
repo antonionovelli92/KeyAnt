@@ -1,3 +1,17 @@
+# KeyAnt 0.7.14
+
+**[Scarica KeyAnt 0.7.14 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.14/KeyAnt-0.7.14.apk)**
+
+Scegli **Aggiorna** sul telefono. La firma è la stessa della 0.7.13 e il tema attivo rimane selezionato.
+
+- In **Stile Apple → iOS 26** trovi una nuova tastiera chiara e scura con tasti arrotondati, simboli ridisegnati e lettera sospesa al tocco. **iPhone · Vetro** resta disponibile.
+- Il fondo predefinito usa Liquid Glass. Puoi scegliere anche 64%, 85%, Solido o Personalizzato.
+- **Appunti** ricollega la pillola quando cambia il campo. Nel riscatto PlayStation riconosciuto, un tocco incolla le 12 lettere e cifre del codice senza separatori.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.14.md) · [632 test](docs/TEST-0.7.14.json) · [Firma e integrità](releases/KeyAnt-0.7.14.json) · [Patch dalla 0.7.13](patches/KeyAnt-0.7.14-da-0.7.13.patch)
+
+---
+
 # KeyAnt 0.7.13
 
 **[Scarica KeyAnt 0.7.13 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.13/KeyAnt-0.7.13.apk)**
