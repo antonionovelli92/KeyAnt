@@ -37,6 +37,10 @@ La prova dei PNG in Windows usa un adattamento solo nel codice dei test. Robolec
 
 Ambiente Android simulato con Robolectric. La registrazione reale in ChatGPT, la latenza su One UI e il riscatto nell'app PlayStation restano da verificare. Durante un vocale tenere visibile una copia di prova, poi sostituirla e controllare che solo la nuova pillola entri. Provare gli swipe rapidi e interrotti su entrambi i display. Confrontare Ctrl+V e tocco in una chat che accetta immagini. Provare anche un campo solo testo, un codice fittizio a gruppi senza confermarlo e una nuova copia dopo lo screenshot.
 
+## Consegna verificata
+
+Il 27 dicembre 2026 la release stabile v0.7.15 è stata pubblicata sul commit `ec8d75a6badb7f5660717fb138900a99ff22b881`. Il link HTTPS in apertura è quello diretto e specifico di GitHub Releases. Verifica completa con curl senza configurazione personale, cookie o login, seguendo solo redirect HTTPS. Un reindirizzamento, HTTP 200 finale e 229.237.206 byte ricevuti. SHA-256 identico alla build firmata e all'impronta di GitHub. Sulla copia scaricata sono stati verificati pacchetto, versione, firme v2 e v3, certificato della 0.7.14 e allineamento a 16 KB. Per le prossime consegne ripetere questi controlli sul link pubblico della nuova versione. L'installazione sul dispositivo resta da confermare.
+
 ## Riprendere lo sviluppo
 
 1. Partendo dall’albero della 0.7.14, usare `git apply --check` e poi applicare la [patch](../patches/KeyAnt-0.7.15-da-0.7.14.patch).
