@@ -1,3 +1,17 @@
+# KeyAnt 0.7.15
+
+**[Scarica KeyAnt 0.7.15 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.15/KeyAnt-0.7.15.apk)**
+
+Scegli **Aggiorna** sul telefono. La firma coincide con quella della 0.7.14.
+
+- **Barra**. La stessa copia conserva la pillola visibile quando il campo si ricollega. Lo swipe si conclude in base alla distanza rimasta. Le parole identiche mantengono la posizione.
+- **Appunti**. La pillola e Ctrl+V danno precedenza al testo se una copia e uno screenshot importato hanno lo stesso orario. Nel campo di riscatto PlayStation riconosciuto entrambi eliminano i separatori del codice.
+- **Stile Apple**. Cinque temi sono nascosti nella raccolta. Per ripristinarli attiva **Mostra i 5 temi Apple precedenti**. iOS 26, iPhone · Liquid fumé, il tema attivo e i preferiti restano disponibili.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.15.md) · [648 test](docs/TEST-0.7.15.json) · [Firma e integrità](releases/KeyAnt-0.7.15.json) · [Patch dalla 0.7.14](patches/KeyAnt-0.7.15-da-0.7.14.patch)
+
+---
+
 # KeyAnt 0.7.14
 
 **[Scarica KeyAnt 0.7.14 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.14/KeyAnt-0.7.14.apk)**
