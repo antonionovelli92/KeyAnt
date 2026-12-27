@@ -27,6 +27,10 @@ La funzione si limita alle singole parole da 2 a 40 lettere, anche con apostrofi
 
 Pacchetto `it.keyant.keyboard`, versionCode 143. [Impronte e integrità](../releases/KeyAnt-0.7.16.json). La pubblicazione esclude allegati personali, statistiche dell’utente e chiavi.
 
+## Pubblicazione e download verificato
+
+Il 27 dicembre 2026 la release pubblica v0.7.16 è stata pubblicata dal commit `868a31c977fcf068969f66cf60f4d2de77455e13`. Il collegamento diretto in testa a questa pagina è quello da consegnare sul telefono. Scaricato integralmente con curl senza account o cookie, ha restituito HTTP 200 dopo un redirect HTTPS. Tutti i 229.241.302 byte e lo SHA-256 coincidono con l’APK originale. Sulla copia ricevuta sono stati verificati il pacchetto, la versione, l’allineamento e le firme v2 e v3. Il certificato è identico a quello della 0.7.15. Installazione sul dispositivo da confermare.
+
 ## Riprendere lo sviluppo
 
 1. Partendo dall’albero della 0.7.15, usare `git apply --check` e poi applicare la [patch](../patches/KeyAnt-0.7.16-da-0.7.15.patch).
