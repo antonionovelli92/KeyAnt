@@ -1,3 +1,17 @@
+# KeyAnt 0.7.16
+
+**[Scarica KeyAnt 0.7.16 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.16/KeyAnt-0.7.16.apk)**
+
+Aggiornamento Android con la firma della 0.7.15. Installa sopra la versione precedente per mantenere le impostazioni.
+
+- **Correggi una parola già scritta.** Selezionala con un doppio tocco e scegli una proposta nella barra. Viene sostituita solo quella parola.
+- **Samsung → One UI** aggiunge tasti più squadrati in chiaro e scuro. I temi più vivaci di Stile Apple si trovano in **Vetri colorati**.
+- **Incolla video** compare quando il campo accetta il formato. Negli altri casi rimane **Condividi video**.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.16.md) · [665 test](docs/TEST-0.7.16.json) · [Firma e integrità](releases/KeyAnt-0.7.16.json) · [Patch dalla 0.7.15](patches/KeyAnt-0.7.16-da-0.7.15.patch)
+
+---
+
 # KeyAnt 0.7.15
 
 **[Scarica KeyAnt 0.7.15 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.15/KeyAnt-0.7.15.apk)**
