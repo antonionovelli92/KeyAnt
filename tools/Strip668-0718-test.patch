@@ -1,0 +1,17 @@
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntStrip668Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntStrip668Test.java
+@@ -10,11 +10,11 @@
+  void event(int action,float x,long elapsed){MotionEvent e=MotionEvent.obtain(1000,1000+elapsed,action,x,24,0);f.strip.dispatchTouchEvent(e);e.recycle();}
+  @Test public void disableReversePreservesToolbarAndCanBeReenabled(){try(var a=Robolectric.buildActivity(Activity.class).setup().visible()){f.attach(a.get());KeyAntPrefs.get(f.c).edit().putBoolean("ka_strip_swipe_words",false).putBoolean("ka_pill_motion",false).apply();event(0,378,0);event(2,100,80);event(1,100,100);assertTrue(f.external());assertNull(f.reverse());KeyAntPrefs.get(f.c).edit().putBoolean("ka_strip_swipe_words",true).apply();event(0,378,200);event(2,100,280);event(1,100,300);assertFalse(f.external());}}
+  @Test public void calendarFromFirstCommandDoesNotRunItsTapOrStartReverse(){try(var a=Robolectric.buildActivity(Activity.class).setup().visible()){
+-  f.attach(a.get());f.tools().scrollTo(0,0);KeyAntV42Test.layout(f.strip,400,48);KeyAntPrefs.get(f.c).edit().putBoolean("ka_edge_calendar",true).putString("ka_calendar_gesture","toolbar").apply();
+-  MainKeyboardView keyboard=mock(MainKeyboardView.class);when(keyboard.beginToolbarCalendar668()).thenReturn(true);Object more=ReflectionHelpers.getField(f.strip,"moreSuggestionsView");ReflectionHelpers.setField(more,"mainKeyboardView",keyboard);
++  f.attach(a.get());f.tools().scrollTo(0,0);KeyAntV42Test.layout(f.strip,400,48);KeyAntPrefs.get(f.c).edit().putBoolean("ka_edge_calendar",true).putBoolean("ka_panel_toolbar_swipe",true).apply();
++  MainKeyboardView keyboard=mock(MainKeyboardView.class);when(keyboard.beginToolbarPanel(true)).thenReturn(true);Object more=ReflectionHelpers.getField(f.strip,"moreSuggestionsView");ReflectionHelpers.setField(more,"mainKeyboardView",keyboard);
+   View first=((ViewGroup)f.tools().getChildAt(0)).getChildAt(0);int[] p=new int[2];first.getLocationOnScreen(p);int[] s=new int[2];f.strip.getLocationOnScreen(s);float x=p[0]-s[0]+first.getWidth()/2f;int[] taps={0};first.setOnClickListener(v->taps[0]++);
+   event(0,x,0);event(2,x+40,70);event(2,x+120,110);event(1,x+120,140);
+-  verify(keyboard,times(1)).beginToolbarCalendar668();verify(keyboard).endToolbarCalendar668(false);assertEquals(0,taps[0]);assertNull(f.reverse());
++  verify(keyboard,times(1)).beginToolbarPanel(true);verify(keyboard).endToolbarCalendar668(false);assertEquals(0,taps[0]);assertNull(f.reverse());
+  }}
+  @Test public void disablingForwardSwipeStillAllowsArrowTap(){try(var a=Robolectric.buildActivity(Activity.class).setup().visible()){
+   f.attach(a.get());KeyAntPrefs.get(f.c).edit().putBoolean("ka_pill_motion",false).apply();event(0,378,0);event(2,100,80);event(1,100,100);assertFalse(f.external());KeyAntV42Test.layout(f.strip,400,48);

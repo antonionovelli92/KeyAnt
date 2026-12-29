@@ -914,5 +914,32 @@
       "pressConfigChangeDoesNotRestartMotion",
       "renderAllReferencesAndRgbPressFrames"
     ]
+  },
+  "full_rerun": {
+    "date": "2026-12-29",
+    "tests": 729,
+    "classes": 84,
+    "failures": 0,
+    "skipped": 0,
+    "errors": 0,
+    "matched_method_list": true
+  },
+  "additional_tests": {
+    "GlassMakerDeviceTest": 5,
+    "PillProbe718": 4,
+    "motion_and_panels": {
+      "classes": [
+        "KeyAntMotion652Test",
+        "KeyAntFlow667Test",
+        "KeyAntMaterials668Test",
+        "KeyAntStrip668Test",
+        "KeyAntPanels662Test",
+        "KeyAntPanels664Test"
+      ],
+      "tests": 23,
+      "initial_failures": 1,
+      "test_update": "tools/Strip668-0718-test.patch",
+      "final_failures": 0
+    }
   }
 }
