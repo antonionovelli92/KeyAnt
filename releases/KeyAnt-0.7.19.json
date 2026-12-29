@@ -30,5 +30,18 @@
   },
   "source_tree": "1af2f06c85490399758577826f77e8b99c9014d1",
   "baseline_tree": "c67da2a75889b728f79e0d0a55f52f1e50531b44",
-  "patch_sha256": "c32103071835810e8214937eb3be6d162fab56c63731e7fb65e443c1c8892919"
+  "patch_sha256": "c32103071835810e8214937eb3be6d162fab56c63731e7fb65e443c1c8892919",
+  "public_download": {
+    "url": "https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.19/KeyAnt-0.7.19.apk",
+    "date": "2026-12-29",
+    "anonymous": true,
+    "https_redirects": 1,
+    "http_status": 200,
+    "bytes": 229274070,
+    "sha256": "922808b52f27524278dbcaaa91ba954f95d73b5d2b30f6b66691e7cf2cb1a0d6",
+    "v2": true,
+    "v3": true,
+    "permissions_unchanged": true,
+    "physical_install_confirmed": false
+  }
 }

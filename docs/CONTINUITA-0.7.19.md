@@ -50,6 +50,8 @@ A sinistra il profilo precedente, a destra il nuovo. Scuro in alto e chiaro in b
 
 ## Consegna
 
+Il 29 dicembre 2026 ho scaricato per intero il [file della release](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.19/KeyAnt-0.7.19.apk) senza account né cookie, seguendo solo reindirizzamenti HTTPS. Risposta HTTP 200, dimensione e SHA-256 identici all’originale. Firme v2 e v3 valide, certificato uguale alla 0.7.18, identificativo e versione corretti, allineamento verificato e permessi invariati. Installazione sul telefono non verificata.
+
 Pacchetto it.keyant.keyboard, versione 0.7.19, codice 146. APK di 229274070 byte. SHA-256 `922808b52f27524278dbcaaa91ba954f95d73b5d2b30f6b66691e7cf2cb1a0d6`. [Certificato e integrità](../releases/KeyAnt-0.7.19.json). Attendere l’autorizzazione specifica per ogni versione successiva e ripetere la verifica del download HTTPS anonimo, con controllo del file intero e del certificato rispetto alla versione precedente.
 
 ## Riprendere lo sviluppo
