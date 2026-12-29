@@ -1,3 +1,19 @@
+# KeyAnt 0.7.19
+
+**[Scarica KeyAnt 0.7.19 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.19/KeyAnt-0.7.19.apk)**
+
+Installa sopra la 0.7.18 con la firma originale. Puoi procedere senza disinstallare KeyAnt o cancellare gli appunti. Animazioni, permessi, criteri di conservazione e formato del database restano invariati.
+
+- **Vetro più limpido** in Sfondo e trasparenza regola iOS Liquid Glass. Più colore sotto le lettere e una sfocatura leggermente ridotta. Puoi riattivare il profilo precedente dalla stessa schermata.
+- La cronologia usa il contesto dell’app, evitando di trattenere il primo servizio della tastiera nel gestore del database.
+- Più richieste simultanee all’avvio condividono la stessa connessione e la stessa copia in memoria.
+- Durante il ripristino il database temporaneo viene chiuso anche se la lettura fallisce.
+- Corretta la chiusura dell’archivio al termine di un processo simulato. Nelle stesse 23 prove gli avvisi di SQLite sono passati da nove a zero.
+
+[Prove e continuità](docs/CONTINUITA-0.7.19.md) · [773 test](docs/TEST-0.7.19.json) · [Firma e integrità](releases/KeyAnt-0.7.19.json) · [Patch dalla 0.7.18](patches/KeyAnt-0.7.19-da-0.7.18.patch)
+
+---
+
 # KeyAnt 0.7.18
 
 **[Scarica KeyAnt 0.7.18 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.18/KeyAnt-0.7.18.apk)**

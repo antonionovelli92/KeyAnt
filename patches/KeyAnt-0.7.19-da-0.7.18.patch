@@ -1,0 +1,768 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 2774915888921f1cf5ab059adcbb0b741ca1152b..0a427ff06345503489bb31483e22b2a92b8ba082 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -9,7 +9,7 @@
+ - Eseguire test significativi del comportamento e render Android reali, quindi ispezionare confronti visivi alla stessa scala. Distinguere numero di metodi, configurazioni e immagini; un grande numero non prova l'assenza di bug.
+ - Non dichiarare HDR, fluidità o comportamento sul telefono fisico verificati senza misurazioni sul dispositivo. Mantenere fallback SDR e HDR disattivato per default.
+ - Conservare checkpoint, sorgenti e APK firmata con versione crescente. Escludere chiavi, credenziali, build e video personali dai sorgenti pubblici.
+-- Consegnare un link diretto sandbox all'APK verificata. Non sostituirlo con un link Library già segnalato come non funzionante.
++- Per ogni versione autorizzata usare il link diretto HTTPS di GitHub Releases. Verificare download completo anonimo, dimensione, SHA-256, firma originale, pacchetto e versione prima della consegna.
+ - In orizzontale mantenere le proporzioni bilanciate precedenti alla 0.6.94: il margine laterale e la riduzione al 90% sui display larghi evitano tasti eccessivamente allungati. Non eliminarli per riempire lo schermo. Preservare insets Android e regolazioni manuali; verificare Fold aperto/chiuso, tap reali, numeri, split e rotazione.
+ - Menu strumenti: fasce separate per icona ed etichetta, testo ingrandito e modalità modifica verificati. Il comando RGB coordinato deve accendere un effetto visibile e seguire il tema, con stato e anteprima.
+ - Distinguere il ruolo geometrico dei tasti funzione dalle lettere anche in RGB, Maker e anteprime: una soglia basata sul rapporto larghezza/altezza non deve restringere i comandi. Spalla e piede devono restare allineati nella riga.
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index eb2eafe3247ebeb28c5025e9e2c08598e450d1b1..337080c6b9021d1150f5a4cc2661d834ec736948 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 145
+-        versionName = "0.7.18"
++        versionCode = 146
++        versionName = "0.7.19"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index a3216524c400e5d0044c06a1d1b9ef0e70bf8e70..37d3617a69cdb449212f649a1ca715334392637b 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -13,7 +13,18 @@ public final class BackgroundMaterial {
+   String preset=preset(c);
+   return !OpaqueMode660.enabled(c)&&(CLEAR.equals(preset)||CLEAR.equals(id)&&(preset.equals("theme")||preset.equals("glass")));
+  }
+- static int crystalOpacity(Context c){return Math.max(10,Math.min(85,KeyAntPrefs.number(c,"crystal_opacity718",36)));}
++ // Keep both profiles independent. Existing manual choices stay active on upgrade.
++ public static boolean clearDefault(android.content.SharedPreferences p){
++  return !p.contains("ka_crystal_opacity718")&&!p.contains("ka_crystal_caps718")&&!p.contains("ka_crystal_blur718");
++ }
++ static boolean clearProfile(android.content.SharedPreferences p){
++  return p.getBoolean("ka_crystal_clear719",clearDefault(p));
++ }
++ static String crystalKey(String part,boolean clear){return "crystal_"+part+(clear?"719":"718");}
++ static int crystalOpacity(Context c){
++  boolean clear=clearProfile(KeyAntPrefs.get(c));
++  return Math.max(10,Math.min(85,KeyAntPrefs.number(c,crystalKey("opacity",clear),clear?33:36)));
++ }
+  static boolean liquid(Context c,String id){
+   String mode=mode(c);
+   return crystal(c,id)||(mode.equals("glass")&&preset(c).equals("glass")) || (mode.equals("theme")&&lens(id));
+@@ -54,7 +65,10 @@ public final class BackgroundMaterial {
+  }
+  public static int blurDp(Context c){return blurDp(c,StudioMaterials644.active());}
+  public static int blurDp(Context c,String id){
+-  if(crystal(c,id))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,"crystal_blur718",11)));
++  if(crystal(c,id)){
++   boolean clear=clearProfile(KeyAntPrefs.get(c));
++   return Math.max(1,Math.min(48,KeyAntPrefs.number(c,crystalKey("blur",clear),clear?9:11)));
++  }
+   if(preset(c).equals("glass"))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,"background_lens_blur707",GLASS_BLUR)));
+   int base=lens(id)?GLASS_BLUR:SatinCaps.supports(id)?8:18;
+   return automatic(c)?base:Math.max(0,Math.min(48,KeyAntPrefs.number(c,"background_blur",base)));
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+index 7b780f7ea1dbdedc164a143ce50519b910b4a7b7..1dcf46037e84fbca64c4b9cac914f76a293f59c9 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+@@ -13,7 +13,8 @@ public final class LiquidMaterial {
+  }
+  static int crystalCap(boolean dark){
+   if(OpaqueMode660.enabled())return 255;
+-  int opacity=prefs==null?42:prefs.getInt("ka_crystal_caps718",42);
++  boolean clear=prefs==null||BackgroundMaterial.clearProfile(prefs);
++  int opacity=prefs==null?38:clear?prefs.getInt("ka_crystal_caps719",38):prefs.getInt("ka_crystal_caps718",42);
+   return Math.round(2.55f*Math.max(15,Math.min(100,opacity+(dark?0:16))));
+  }
+  public static boolean family(String id){return id!=null&&id.startsWith("liquid_");}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+index 185a50c5b906f41ab8458994c684ca1ee6e15bb4..2a2babbd5caf8d71590b2e4b969934e99447e812 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+@@ -122,6 +122,20 @@ public final class PhraseMemory {
+  }
+  private static <T>T query(Callable<T> call,T fallback){return query(call,fallback,3000);}
+  private static <T>T query(Callable<T> call,T fallback,long timeout){Future<T> future=worker.submit(call);try{return future.get(timeout,TimeUnit.MILLISECONDS);}catch(Exception e){future.cancel(false);return fallback;}}
++ // Application.onTerminate is an emulator hook. Drain queued writes before
++ // closing the WAL helper, while keeping service restarts inexpensive.
++ public static void onProcessTermination(){
++  Future<?> closing;
++  synchronized(PhraseMemory.class){
++   State old=state;
++   if(old==null)return;
++   state=null;
++   closing=worker.submit(()->{old.helper.close();old.db=null;});
++  }
++  try{closing.get(10,TimeUnit.SECONDS);}
++  catch(InterruptedException e){Thread.currentThread().interrupt();}
++  catch(ExecutionException|TimeoutException e){throw new IllegalStateException("Phrase memory teardown failed",e);}
++ }
+  public static void awaitIdle(){query(()->true,false,30000);}
+  static double recency(long last,long now){if(last<=0)return .45;double days=Math.max(0,now-last)/86400000.0;return .22+.78*Math.exp(-days/45.0);}
+  public static List<String> suggest(String prefix,String context) {
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+index 2d5c8c39121311e628dd1fcd4e4f46fb8c3aae41..cf164bf3d6c9ee202b1e5f78094cad87638d18aa 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+@@ -39,14 +39,18 @@ import androidx.compose.ui.viewinterop.AndroidView
+   })
+   val crystal=preset==BackgroundMaterial.CLEAR || (preset=="theme"||preset=="glass") && StudioMaterials644.active()==BackgroundMaterial.CLEAR
+   if(preset=="glass"||crystal){
++   val profilePrefs=KeyAntPrefs.get(c)
++   val clear=remember(revision){BackgroundMaterial.clearProfile(profilePrefs)}
+    if(crystal){
+-    Range("Opacità del fondo iOS · %","crystal_opacity718",36,10,85,live=true)
+-    Range("Opacità dei tasti iOS · %","crystal_caps718",42,15,100,live=true)
++    Toggle("Vetro più limpido","crystal_clear719",BackgroundMaterial.clearDefault(profilePrefs),
++      "Lascia passare più colore tra i tasti. Disattiva per tornare al vetro precedente. I due profili ricordano le regolazioni separatamente.")
++    Range("Opacità del fondo iOS · %",BackgroundMaterial.crystalKey("opacity",clear),if(clear)33 else 36,10,85,live=true)
++    Range("Opacità dei tasti iOS · %",BackgroundMaterial.crystalKey("caps",clear),if(clear)38 else 42,15,100,live=true)
+     Note("Il tema iOS Liquid Glass usa tasti più coprenti in modalità chiara. Sugli altri temi il cursore attenua il materiale originale. Le lettere restano nitide.")
+    }else Range("Opacità del vetro · %","background_lens_opacity707",BackgroundMaterial.GLASS_ALPHA,10,85,live=true)
+    if(android.os.Build.MANUFACTURER.equals("samsung",true))
+     Toggle("Sfocatura One UI","samsung_glass711",true,"Quando Android non offre la sfocatura, usa uno strato separato di Samsung. Disattiva se il fondo cambia mentre scrivi.")
+-   if(crystal)Range("Sfocatura iOS · dp","crystal_blur718",11,1,48,live=true)
++   if(crystal)Range("Sfocatura iOS · dp",BackgroundMaterial.crystalKey("blur",clear),if(clear)9 else 11,1,48,live=true)
+    else Range("Sfocatura del vetro · dp","background_lens_blur707",BackgroundMaterial.GLASS_BLUR,1,48,live=true)
+    var status by remember(revision){mutableStateOf(GlassEngine710.status(c))}
+    val host=androidx.compose.ui.platform.LocalView.current
+diff --git a/app/src/main/java/helium314/keyboard/latin/App.kt b/app/src/main/java/helium314/keyboard/latin/App.kt
+index 18e6bcbb5fc7b69164c0f750781c3072b32f4e2b..b519ebb986fea45d648b0760baca51dde138312f 100644
+--- a/app/src/main/java/helium314/keyboard/latin/App.kt
++++ b/app/src/main/java/helium314/keyboard/latin/App.kt
+@@ -34,6 +34,17 @@ class App : Application() {
+         )
+     }
+ 
++    // Android calls this only for an emulated process. Closing a keyboard or
++    // switching editors must leave the process-wide history available to OTP.
++    override fun onTerminate() {
++        try {
++            helium314.keyboard.latin.database.ClipboardDao.onProcessTermination()
++            helium314.keyboard.keyforma.PhraseMemory.onProcessTermination()
++        } finally {
++            super.onTerminate()
++        }
++    }
++
+     companion object {
+         // used so JniUtils can access application once
+         private var app: App? = null
+diff --git a/app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt b/app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt
+index 1ef2283f4ad611e5c3e6b7ee166fdf2ccb52bc4a..366028a58a65ad45be5bad732b129c02465c58c1 100644
+--- a/app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt
++++ b/app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt
+@@ -196,6 +196,14 @@ class ClipboardDao private constructor(private val db: Database, private val con
+         private var instance: ClipboardDao? = null
+ 
+         /** Returns the instance or creates a new one. Returns null if instance can't be created (e.g. no access to db due to device being locked) */
++        @Synchronized
++        internal fun onProcessTermination() {
++            instance?.listener = null
++            instance = null
++            Database.closeForTermination()
++        }
++
++        @Synchronized
+         fun getInstance(context: Context): ClipboardDao? {
+             if (instance == null)
+                 try {
+diff --git a/app/src/main/java/helium314/keyboard/latin/database/Database.kt b/app/src/main/java/helium314/keyboard/latin/database/Database.kt
+index fa85c2469d93b2928699317b2e2b0005860be811..53490ef31befde206ac493285bcaf81472230e76 100644
+--- a/app/src/main/java/helium314/keyboard/latin/database/Database.kt
++++ b/app/src/main/java/helium314/keyboard/latin/database/Database.kt
+@@ -21,29 +21,38 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
+         private const val VERSION = 1
+         const val NAME = "heliboard.db"
+         private var instance: Database? = null
+-        fun getInstance(context: Context): Database {
+-            if (instance == null)
+-                instance = Database(context)
+-            return instance!!
++        @Synchronized
++        fun getInstance(context: Context): Database =
++            instance ?: Database(context.applicationContext).also { instance = it }
++
++        @Synchronized
++        internal fun closeForTermination() {
++            val existing = instance ?: return
++            instance = null
++            existing.close()
+         }
+ 
+         // needs to be in sync with db version
+         fun copyFromDb(file: File, context: Context) {
+             if (!file.exists())
+                 return
+-            val otherDb = Database(context, file.name)
+             val clipDao = ClipboardDao.getInstance(context) // insert to dao because of cache
+             if (clipDao == null) {
+                 Log.e(TAG, "can't transfer clipboard data because ClipboardDao is null")
+                 return
+             }
+-            otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT FROM CLIPBOARD", null)
+-                .use {
+-                    clipDao.clear()
+-                    while (it.moveToNext())
+-                        clipDao.addClip(it.getLong(0), it.getInt(1) != 0, it.getString(2))
+-                }
+-            otherDb.close()
++            Database(context, file.name).use { otherDb ->
++                otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT FROM CLIPBOARD", null)
++                    .use { rows ->
++                        // Execute the query before clearing history, even on a lazy cursor.
++                        var more = rows.moveToFirst()
++                        clipDao.clear()
++                        while (more) {
++                            clipDao.addClip(rows.getLong(0), rows.getInt(1) != 0, rows.getString(2))
++                            more = rows.moveToNext()
++                        }
++                    }
++            }
+             file.delete()
+         }
+     }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/GlassMakerDeviceTest.java b/app/src/test/java/helium314/keyboard/keyforma/GlassMakerDeviceTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..24bd267c49abf25dff7ecb6ccf9ec1aa9ef86354
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/GlassMakerDeviceTest.java
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import android.content.*;
++import android.view.inputmethod.EditorInfo;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import android.graphics.*;
++import android.view.*;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.json.JSONObject;
++import static org.junit.Assert.*;
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class GlassMakerDeviceTest {
++ private final KeyAntV612Test f=new KeyAntV612Test();
++ @Before public void setup(){f.setup();LiquidMaterial.init(f.c);}
++ @After public void close(){f.close();}
++ @Test public void chartLinesAndIcons()throws Exception{
++   GlassTrial718.Chart chart=new GlassTrial718.Chart(f.c);
++   KeyAntV42Test.layout(chart,400,700);
++   Bitmap pixels=Bitmap.createBitmap(400,700,Bitmap.Config.ARGB_8888);
++   chart.draw(new Canvas(pixels));
++   assertNotEquals(pixels.getPixel(40,31),pixels.getPixel(40,34));
++   assertNotEquals(pixels.getPixel(40,34),pixels.getPixel(130,34));
++   assertEquals(pixels.getPixel(40,34),pixels.getPixel(40,34+9*54));
++ }
++ @Test public void glassAndSolidAtFoldWidths()throws Exception{
++   var caps=new ThemeCatalog.Caps();var prefs=KeyAntPrefs.get(f.c);
++   Bitmap tile=Bitmap.createBitmap(460,100,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(tile);
++   for(String id:new String[]{"ios26","oneui716","iosglass718","classic"})for(int width:new int[]{32,48,90,420})for(boolean night:new boolean[]{true,false}){
++     int original=-1;
++     for(String mode:new String[]{"solid","iosglass718","solid"}){
++       prefs.edit().putString("ka_background_preset707",mode).putInt("ka_crystal_caps718",36).apply();
++       tile.eraseColor(0);caps.draw(c,width,82,id,night,width>100?4:0,0);
++       int alpha=Color.alpha(tile.getPixel(width/2,41));
++       assertTrue(id,alpha>0);
++       if(original<0)original=alpha;
++       else if(mode.equals("solid"))assertEquals(id,original,alpha);
++       else if(!id.equals("iosglass718"))assertTrue(id+" alpha "+alpha+" normalized "+original,alpha<original);
++     }
++   }
++ }
++ @Test public void makerAllLightShapesAndReactivity()throws Exception{
++  var options=new String[]{"line","frame","focus","aura","through","ambient"};
++  for(String theme:new String[]{"iosglass718","oneui716","ios26"}){
++   java.util.Set<Integer> images=new java.util.HashSet<>();
++   for(String choice:options){
++    JSONObject draft=new JSONObject().put("id","test"+theme+choice).put("base",theme).put("rgbMode","neighbors")
++      .put("rgbContour",choice).put("rgbColor","08A8FF").put("toolbar_look","filo718");
++    String id=MakeKeyAnt.preview(draft);MakerLights lights=new MakerLights();lights.configureTheme(f.c,id);
++    assertTrue(lights.custom());assertTrue(lights.touch(36,40,500));
++    Bitmap tile=Bitmap.createBitmap(72,80,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(tile);
++    assertTrue(lights.light(c,0,0,72,80,1,0,0,520));assertTrue(lights.amount()>0);
++    new ThemeCatalog.Caps().draw(c,72,80,id,true,0,0);lights.emitter(c,72,80,1,0,0);
++    int[] buf=new int[72*80];tile.getPixels(buf,0,72,0,0,72,80);assertTrue(theme+choice,images.add(java.util.Arrays.hashCode(buf)));
++    assertFalse(lights.light(c,0,0,72,80,1,0,0,3000));assertEquals(0,lights.amount(),0.001f);
++   }
++  }
++ }
++ @Test public void compareOnIdenticalChart()throws Exception{renderComparison(false);}
++ @Test public void compareGlass719()throws Exception{renderComparison(true);}
++ private void renderComparison(boolean compareProfiles)throws Exception{
++   var prefs=KeyAntPrefs.get(f.c);
++   prefs.edit().putBoolean("ka_theme_motion",false).putBoolean("ka_rgb_enabled",false)
++       .putBoolean(Settings.PREF_THEME_DAY_NIGHT,false).apply();
++   int width=400,height=220;
++   Bitmap result=Bitmap.createBitmap(width*2+8,height*2+8,Bitmap.Config.ARGB_8888);
++   result.eraseColor(0xff17191f);
++   Canvas sheet=new Canvas(result);
++   Bitmap backdrop=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
++   GlassTrial718.Chart chart=new GlassTrial718.Chart(f.c);
++   KeyAntV42Test.layout(chart,width,height);chart.draw(new Canvas(backdrop));
++   if(!compareProfiles)GlassDiffusion710.soften(backdrop,7);
++   for(int i=0;i<4;i++){
++    String id=!compareProfiles&&i%2==0?"ios26":BackgroundMaterial.CLEAR;
++    if(compareProfiles){
++     prefs.edit().putBoolean("ka_crystal_clear719",i%2==1).apply();
++     backdrop.eraseColor(0);chart.draw(new Canvas(backdrop));
++     GlassDiffusion710.soften(backdrop,BackgroundMaterial.blurDp(f.c,id));
++    }
++    boolean dark=i<2;
++    prefs.edit().putString("ka_background_preset707","theme")
++      .putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(id,dark)).apply();
++    f.editor.imeOptions=EditorInfo.IME_ACTION_SEARCH;
++    Settings.getInstance().loadSettings(f.c,java.util.Locale.US,new InputAttributes(f.editor,false,f.c.getPackageName()));
++    KeyboardLayoutSet.onKeyboardThemeChanged();
++    View input=f.service.onCreateInputView();f.service.setInputView(input);
++    MainKeyboardView host=input.findViewById(R.id.keyboard_view);
++    Keyboard keys=new KeyboardLayoutSet.Builder(f.service,f.editor).setKeyboardGeometry(width,height)
++     .setSubtype(RichInputMethodManager.getInstance().getCurrentSubtype()).build().getKeyboard(KeyboardId.ELEMENT_ALPHABET);
++    host.setKeyboard(keys);host.finishLayoutMotion();KeyAntV42Test.layout(host,width,height);
++    assertEquals(id,StudioMaterials644.active());assertEquals(i%2==0?(compareProfiles?36:60):33,UnifiedTransparency.surfaceOpacity(f.c));
++    sheet.save();sheet.translate(i%2*(width+8),i/2*(height+8));sheet.clipRect(0,0,width,height);
++    sheet.drawBitmap(backdrop,0,0,null);
++    sheet.drawColor((ThemeCatalog.background(id,dark)&0x00ffffff)|(UnifiedTransparency.surfaceOpacity(f.c)*255/100<<24));
++    host.draw(sheet);sheet.restore();
++   }
++   KeyAntV42Test.save(result,compareProfiles?"glass719-chart.png":"glass718-chart.png");
++ }
++ @Test public void realTrialDialogOpensAndCloses(){
++  var ctl=Robolectric.buildActivity(android.app.Activity.class).setup();
++  try{
++   GlassTrial718.show(ctl.get());
++   var dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();
++   assertTrue(dialog.isShowing());
++   assertEquals(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
++     dialog.getWindow().getAttributes().softInputMode&android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST);
++   dialog.dismiss();assertFalse(dialog.isShowing());
++  }finally{ctl.pause().stop().destroy();}
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
+index 48d16bbb0c0444715ab4b7ace9677d0609318a65..d7dedf7173cb6c31832a66b78d73d22f655839ed 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
+@@ -44,12 +44,37 @@ public class KeyAnt718Test {
+    KeyboardBackdrop.clipBlurLayer(other,10,5);
+    assertEquals(new Rect(0,0,20,20),unrelated.getBounds());
+  }
++ @Test public void glass719RetainsPersonalSliderValuesAcrossBothProfiles(){
++   var p=KeyAntPrefs.get(f.c);
++   p.edit().putString("ka_background_preset707",BackgroundMaterial.CLEAR).apply();
++   LiquidMaterial.init(f.c);
++   assertTrue(BackgroundMaterial.clearProfile(p));
++   assertEquals(33,BackgroundMaterial.crystalOpacity(f.c));
++   assertEquals(9,BackgroundMaterial.blurDp(f.c));
++   assertEquals(97,LiquidMaterial.crystalCap(true));
++   assertEquals(138,LiquidMaterial.crystalCap(false));
++   p.edit().putInt("ka_crystal_caps718",47).apply();
++   assertFalse(BackgroundMaterial.clearProfile(p));
++   assertEquals(36,BackgroundMaterial.crystalOpacity(f.c));
++   assertEquals(11,BackgroundMaterial.blurDp(f.c));
++   assertEquals(120,LiquidMaterial.crystalCap(true));
++   p.edit().putBoolean("ka_crystal_clear719",true).putInt("ka_crystal_blur719",15)
++      .putInt("ka_crystal_caps719",40).putInt("ka_crystal_opacity719",35).apply();
++   assertEquals(15,BackgroundMaterial.blurDp(f.c));
++   assertEquals(35,BackgroundMaterial.crystalOpacity(f.c));
++   assertEquals(102,LiquidMaterial.crystalCap(true));
++   p.edit().putBoolean("ka_crystal_clear719",false).apply();
++   assertEquals(120,LiquidMaterial.crystalCap(true));
++   assertEquals(11,BackgroundMaterial.blurDp(f.c));
++   p.edit().putBoolean("ka_crystal_clear719",true).apply();
++   assertEquals(15,BackgroundMaterial.blurDp(f.c));
++ }
+  @Test public void glassAndSolidRememberIndependentControls(){
+    var p=KeyAntPrefs.get(f.c);
+    p.edit().putString("ka_background_preset707","glass").putInt("ka_background_lens_blur707",24)
+       .putInt("ka_background_lens_opacity707",67).apply();
+    assertEquals(24,BackgroundMaterial.blurDp(f.c,"ios26"));
+-   assertEquals(11,BackgroundMaterial.blurDp(f.c,BackgroundMaterial.CLEAR));
++   assertEquals(9,BackgroundMaterial.blurDp(f.c,BackgroundMaterial.CLEAR));
+    assertEquals(67,UnifiedTransparency.surfaceOpacity(f.c));
+    p.edit().putString("ka_background_preset707",BackgroundMaterial.CLEAR)
+       .putInt("ka_crystal_caps718",50).putInt("ka_crystal_opacity718",32).apply();
+@@ -66,14 +91,17 @@ public class KeyAnt718Test {
+    var renderer=new ThemeCatalog.Caps();
+    Bitmap pixels=Bitmap.createBitmap(260,90,Bitmap.Config.ARGB_8888);
+    Canvas c=new Canvas(pixels);
+-   for(boolean dark:new boolean[]{true,false})for(int kind:new int[]{0,1,3,4})for(int w:new int[]{72,210})for(float down:new float[]{0,.5f,1}){
++   for(boolean clearer:new boolean[]{false,true}){
++    KeyAntPrefs.get(f.c).edit().putBoolean("ka_crystal_clear719",clearer).apply();
++    for(boolean dark:new boolean[]{true,false})for(int kind:new int[]{0,1,3,4})for(int w:new int[]{72,210})for(float down:new float[]{0,.5f,1}){
+     for(String id:new String[]{"ios26",BackgroundMaterial.CLEAR}){
+      pixels.eraseColor(Color.TRANSPARENT);renderer.draw(c,w,90,id,dark,kind,down);
+      int a=Color.alpha(pixels.getPixel(w/2,45));
+      if(id.equals("ios26"))assertEquals(kind==3?255:dark?218:240,a);
+-     else if(kind!=3){assertTrue(a>96&&a<210);if(down==0)assertEquals(dark?107:148,a);}
++     else if(kind!=3){assertTrue(a>96&&a<210);if(down==0)assertEquals(clearer?(dark?97:138):(dark?107:148),a);}
+     }
+    }
++  }
+  }
+  @Test public void liveLayoutAboveTestOnlyBackdrop()throws Exception{
+   var prefs=KeyAntPrefs.get(f.c);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntDatabase719Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntDatabase719Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9885cda967ffa5334f6170f6143c2f9a89968696
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntDatabase719Test.java
+@@ -0,0 +1,155 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.app.Application;
++import android.content.Context;
++import android.content.ContextWrapper;
++import android.database.sqlite.SQLiteDatabase;
++import android.database.sqlite.SQLiteException;
++import helium314.keyboard.latin.LatinIME;
++import helium314.keyboard.latin.database.ClipboardDao;
++import helium314.keyboard.latin.database.Database;
++import java.io.File;
++import java.util.ArrayList;
++import java.util.concurrent.*;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.Config;
++import org.robolectric.util.ReflectionHelpers;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35, shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++public class KeyAntDatabase719Test {
++    private Application app;
++    private static Database helper(Context c) { return Database.Companion.getInstance(c); }
++    private static ClipboardDao dao(Context c) { return ClipboardDao.Companion.getInstance(c); }
++    @Before public void setup() { app=RuntimeEnvironment.getApplication(); }
++    @Test public void phraseCacheDrainsQueuedWorkAndReopensWithoutStaleConnections(){
++        var prefs=app.getSharedPreferences("keyant_phrases",0);
++        prefs.edit().putInt("buona\tgiornata",5).commit();
++        PhraseMemory.init(app);
++        assertEquals(1,PhraseMemory.page(app,"giornata",0).total());
++        Object state=ReflectionHelpers.getStaticField(PhraseMemory.class,"state");
++        SQLiteDatabase handle=ReflectionHelpers.getField(state,"db");
++        assertTrue(handle.isOpen());
++        PhraseMemory.forget(app,"giornata");
++        app.onTerminate();
++        assertFalse(handle.isOpen());
++        assertEquals(0,PhraseMemory.page(app,"giornata",0).total());
++        assertEquals("",PhraseMemory.status());
++    }
++    @Test public void singletonNeverOwnsTheFirstServiceContext() {
++        var wrapper=new ContextWrapper(app);
++        var shared=helper(wrapper);
++        assertSame(shared, helper(app));
++        assertSame(app, ReflectionHelpers.getField(shared,"mContext"));
++    }
++    @Test public void terminationClosesExistingHandleAndReloadsOnlyPersistedRows() {
++        var first=dao(app);
++        first.addClip(System.currentTimeMillis(),true,"pinned");
++        first.addClip(System.currentTimeMillis(),false,"second");
++        var db=helper(app).getReadableDatabase();
++        app.onTerminate();
++        assertFalse(db.isOpen());
++        app.onTerminate();
++        var again=dao(app);
++        assertNotSame(first,again);
++        assertEquals(2,again.count());
++        assertTrue(again.isPinned(0));
++        assertEquals("pinned",again.getAt(0).getText().toString());
++        again.clearNonPinned();
++        app.onTerminate();
++        assertEquals(1,dao(app).count());
++        assertTrue(dao(app).isPinned(0));
++    }
++    @Test public void terminationWithoutClipboardDoesNotCreateStorage() {
++        File path=app.getDatabasePath(Database.NAME);
++        assertFalse(path.exists());
++        app.onTerminate();
++        assertFalse(path.exists());
++    }
++    @Test public void servicesCanRestartWhileAnotherClientUsesTheHistory() {
++        for(int i=0;i<5;i++){
++            LatinIME ime=Robolectric.setupService(LatinIME.class);
++            var connection=helper(ime).getReadableDatabase();
++            var client=dao(ime);
++            client.addClip(System.currentTimeMillis()+i,true,"sample"+i);
++            ime.onDestroy();
++            assertTrue(connection.isOpen());
++            assertSame(connection,helper(app).getReadableDatabase());
++            assertSame(client,dao(app));
++            assertEquals(i+1,client.count());
++        }
++    }
++    @Test public void concurrentFirstAccessReturnsOneHandleAndCache() throws Exception {
++        var workers=Executors.newFixedThreadPool(8);
++        var start=new CountDownLatch(1);
++        var done=new ArrayList<Future<Object[]>>();
++        try {
++            for(int i=0;i<32;i++)done.add(workers.submit(()->{
++                start.await();
++                var shared=helper(app);
++                return new Object[]{shared,dao(app),shared.getReadableDatabase()};
++            }));
++            start.countDown();
++            for(var future:done){
++                var values=future.get(20,TimeUnit.SECONDS);
++                assertSame(helper(app),values[0]);
++                assertNotNull(values[1]);
++                assertSame(dao(app),values[1]);
++                assertSame(helper(app).getReadableDatabase(),values[2]);
++            }
++        }finally{workers.shutdownNow();}
++    }
++    @Test public void repeatedCloseAndReopenPreservesHistoryWithoutDuplicates() {
++        for(int i=0;i<40;i++){
++            var d=dao(app);
++            d.addClip(System.currentTimeMillis()+i,true,"fixed");
++            assertEquals(1,d.count());
++            var handle=helper(app).getReadableDatabase();
++            app.onTerminate();
++            assertFalse(handle.isOpen());
++        }
++        assertEquals("fixed",dao(app).getAt(0).getText().toString());
++    }
++    @Test public void missingRestoreLeavesActiveConnectionAndHistoryAlone(){
++        var d=dao(app);
++        d.addClip(System.currentTimeMillis(),true,"keep");
++        Database.Companion.copyFromDb(app.getDatabasePath("missing.db"),app);
++        assertSame(d,dao(app));
++        assertEquals("keep",d.getAt(0).getText().toString());
++    }
++    @Test public void failedRestoreReleasesTempDatabaseAndPreservesCurrentHistory(){
++        var d=dao(app);
++        d.addClip(System.currentTimeMillis(),true,"keep");
++        var f=app.getDatabasePath("invalid.db");
++        try(var other=SQLiteDatabase.openOrCreateDatabase(f,null)){
++            other.execSQL("CREATE TABLE UNRELATED (A INTEGER)");
++            other.setVersion(1);
++        }
++        assertThrows(SQLiteException.class,()->Database.Companion.copyFromDb(f,app));
++        assertEquals("keep",d.getAt(0).getText().toString());
++        assertTrue(f.exists());
++        assertTrue(app.deleteDatabase(f.getName()));
++        assertTrue(helper(app).getReadableDatabase().isOpen());
++    }
++    @Test public void validRestoreClosesOnlyTemporaryStorage(){
++        var d=dao(app);
++        d.addClip(System.currentTimeMillis(),true,"old");
++        var f=app.getDatabasePath("valid.db");
++        try(var other=SQLiteDatabase.openOrCreateDatabase(f,null)){
++            other.execSQL(ClipboardDao.CREATE_TABLE);
++            other.setVersion(1);
++            other.execSQL("INSERT INTO CLIPBOARD(TIMESTAMP,PINNED,TEXT) VALUES (10,1,'restored')");
++        }
++        Database.Companion.copyFromDb(f,app);
++        assertFalse(f.exists());
++        assertEquals(1,d.count());
++        assertEquals("restored",d.getAt(0).getText().toString());
++        assertTrue(helper(app).getReadableDatabase().isOpen());
++        app.onTerminate();
++        assertEquals("restored",dao(app).getAt(0).getText().toString());
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntStrip668Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntStrip668Test.java
+index 7f4e3c78ca71356087bd0bb2968067e2f0dc201e..4c2c59c4bc39c6dff2fd20bee3c1b50e8e00db22 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntStrip668Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntStrip668Test.java
+@@ -10,11 +10,11 @@ public class KeyAntStrip668Test {
+  void event(int action,float x,long elapsed){MotionEvent e=MotionEvent.obtain(1000,1000+elapsed,action,x,24,0);f.strip.dispatchTouchEvent(e);e.recycle();}
+  @Test public void disableReversePreservesToolbarAndCanBeReenabled(){try(var a=Robolectric.buildActivity(Activity.class).setup().visible()){f.attach(a.get());KeyAntPrefs.get(f.c).edit().putBoolean("ka_strip_swipe_words",false).putBoolean("ka_pill_motion",false).apply();event(0,378,0);event(2,100,80);event(1,100,100);assertTrue(f.external());assertNull(f.reverse());KeyAntPrefs.get(f.c).edit().putBoolean("ka_strip_swipe_words",true).apply();event(0,378,200);event(2,100,280);event(1,100,300);assertFalse(f.external());}}
+  @Test public void calendarFromFirstCommandDoesNotRunItsTapOrStartReverse(){try(var a=Robolectric.buildActivity(Activity.class).setup().visible()){
+-  f.attach(a.get());f.tools().scrollTo(0,0);KeyAntV42Test.layout(f.strip,400,48);KeyAntPrefs.get(f.c).edit().putBoolean("ka_edge_calendar",true).putString("ka_calendar_gesture","toolbar").apply();
+-  MainKeyboardView keyboard=mock(MainKeyboardView.class);when(keyboard.beginToolbarCalendar668()).thenReturn(true);Object more=ReflectionHelpers.getField(f.strip,"moreSuggestionsView");ReflectionHelpers.setField(more,"mainKeyboardView",keyboard);
++  f.attach(a.get());f.tools().scrollTo(0,0);KeyAntV42Test.layout(f.strip,400,48);KeyAntPrefs.get(f.c).edit().putBoolean("ka_edge_calendar",true).putBoolean("ka_panel_toolbar_swipe",true).apply();
++  MainKeyboardView keyboard=mock(MainKeyboardView.class);when(keyboard.beginToolbarPanel(true)).thenReturn(true);Object more=ReflectionHelpers.getField(f.strip,"moreSuggestionsView");ReflectionHelpers.setField(more,"mainKeyboardView",keyboard);
+   View first=((ViewGroup)f.tools().getChildAt(0)).getChildAt(0);int[] p=new int[2];first.getLocationOnScreen(p);int[] s=new int[2];f.strip.getLocationOnScreen(s);float x=p[0]-s[0]+first.getWidth()/2f;int[] taps={0};first.setOnClickListener(v->taps[0]++);
+   event(0,x,0);event(2,x+40,70);event(2,x+120,110);event(1,x+120,140);
+-  verify(keyboard,times(1)).beginToolbarCalendar668();verify(keyboard).endToolbarCalendar668(false);assertEquals(0,taps[0]);assertNull(f.reverse());
++  verify(keyboard,times(1)).beginToolbarPanel(true);verify(keyboard).endToolbarCalendar668(false);assertEquals(0,taps[0]);assertNull(f.reverse());
+  }}
+  @Test public void disablingForwardSwipeStillAllowsArrowTap(){try(var a=Robolectric.buildActivity(Activity.class).setup().visible()){
+   f.attach(a.get());KeyAntPrefs.get(f.c).edit().putBoolean("ka_pill_motion",false).apply();event(0,378,0);event(2,100,80);event(1,100,100);assertFalse(f.external());KeyAntV42Test.layout(f.strip,400,48);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/PillProbe718.java b/app/src/test/java/helium314/keyboard/keyforma/PillProbe718.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c32eefc98638ed872e74802f0d2306a1d0402ce6
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/PillProbe718.java
+@@ -0,0 +1,139 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.app.Notification;
++import android.content.ClipData;
++import android.graphics.*;
++import android.view.*;
++import android.view.inputmethod.*;
++import android.os.*;
++import android.service.notification.StatusBarNotification;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-port-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class PillProbe718 {
++    private static void send(OtpListener listener,String pkg,String body,long age){
++        Notification n=new Notification();
++        n.extras=new Bundle();
++        n.extras.putCharSequence(Notification.EXTRA_TEXT,body);
++        var sbn=mock(StatusBarNotification.class);
++        when(sbn.getPackageName()).thenReturn(pkg);
++        when(sbn.getPostTime()).thenReturn(System.currentTimeMillis()-age);
++        when(sbn.getNotification()).thenReturn(n);
++        listener.onNotificationPosted(sbn);
++        Shadows.shadowOf(Looper.getMainLooper()).idle();
++    }
++    private static View visible(KeyAnt702Test f){
++        return ReflectionHelpers.callInstanceMethod(f,"visible");
++    }
++    private static View capsule(KeyAnt702Test f,View v){
++        return ReflectionHelpers.callInstanceMethod(f,"capsule",ReflectionHelpers.ClassParameter.from(View.class,v));
++    }
++    @Test public void burstAcrossFiveSourcesKeepsOnlyLatestAction(){
++        var f=new KeyAnt702Test();
++        f.setup();
++        var listener=Robolectric.setupService(OtpListener.class);
++        try{
++            boolean initial=ReflectionHelpers.callInstanceMethod(f,"response",ReflectionHelpers.ClassParameter.from(boolean.class,false));
++            assertTrue(initial);
++            View original=visible(f);
++            String[] sources={"com.google.android.apps.messaging","com.samsung.android.messaging","com.whatsapp","com.google.android.gm","com.microsoft.office.outlook"};
++            String[] bodies={"PayPal: il tuo codice di sicurezza e' 007\u202f510","OTP 007-511","Codice di verifica 007 512","Security code: 007513","Your sign-in code is 007514"};
++            View old=null;
++            for(int i=0;i<sources.length;i++){
++                send(listener,sources[i],bodies[i],0);
++                assertTrue(sources[i],visible(f) instanceof PastePill);
++                if(old!=null)old.performClick();
++                verify(f.getIme(),never()).onTextInput(anyString());
++                assertEquals("00751"+i,OtpStore.current(f.getC()).value);
++                old=capsule(f,visible(f));
++            }
++            send(listener,sources[0],"OTP 123456",300001);
++            send(listener,sources[1],"Codice promozionale 998877",0);
++            send(listener,sources[2],"Totale EUR 123456",0);
++            assertEquals("007514",OtpStore.current(f.getC()).value);
++            old.performClick();
++            verify(f.getIme(),times(1)).onTextInput("007514");
++            assertSame(original,visible(f));
++            assertNull(OtpStore.current(f.getC()));
++        }finally{listener.onDestroy();f.close();}
++    }
++    @Test public void groupedMailIgnoresOldOtpAndHiddenMessage(){
++        var n=new Notification();
++        n.extras=new Bundle();
++        n.extras.putCharSequenceArray(Notification.EXTRA_TEXT_LINES,new String[]{"OTP 765432","Preventivo 101101"});
++        assertNull(OtpListener.extract(n));
++        n.extras.clear();
++        n.extras.putCharSequence(Notification.EXTRA_TITLE,"OTP 765432");
++        n.extras.putCharSequence(Notification.EXTRA_TEXT,"Contenuto nascosto");
++        assertNull(OtpListener.extract(n));
++        n.extras.clear();
++        n.extras.putCharSequence(Notification.EXTRA_BIG_TEXT,"Codice ordine 123456. Codice di verifica 031\u2011527");
++        assertEquals("031527",OtpListener.extract(n));
++    }
++    @Test public void switchEditorsWithEffectsAndRedeemOnlyOnTap(){
++        var f=new KeyAntV612Test();
++        f.setup();
++        try{
++            doNothing().when(f.ime).onTextInput(anyString());
++            KeyAntPrefs.get(f.c).edit().putBoolean("ka_pill_motion",true).putBoolean("ka_pill_pulse",true)
++                .putBoolean("ka_pill_shadow711",true).putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("iosglass718",false)).apply();
++            Settings.getInstance().loadSettings(f.c);
++            f.editor.packageName="com.whatsapp";
++            String code="Ab12-CD34-EF56";
++            f.primary(ClipData.newPlainText("test",code),System.currentTimeMillis());
++            f.history.onPrimaryClipChanged();
++            View current=f.offer();
++            assertTrue(current instanceof PastePill);
++            for(String pkg:new String[]{"com.instagram.android","com.twitter.android","com.openai.chatgpt","com.scee.psxandroid"}){
++                f.editor=new EditorInfo();
++                f.editor.inputType=1;
++                f.editor.packageName=pkg;
++                if(pkg.equals("com.scee.psxandroid"))f.editor.hintText="Inserisci il codice promozionale di 12 caratteri";
++                doReturn(f.editor).when(f.ime).getCurrentInputEditorInfo();
++                doReturn(mock(InputConnection.class)).when(f.ime).getCurrentInputConnection();
++                View previous=current;
++                current=f.offer();
++                assertTrue(pkg,current instanceof PastePill);
++                assertNotSame(current,previous);
++                f.chip(previous).performClick();
++                verify(f.ime,never()).onTextInput(anyString());
++            }
++            f.chip(current).performClick();
++            verify(f.ime).onTextInput("Ab12CD34EF56");
++            assertEquals(code,f.clipboard.getPrimaryClip().getItemAt(0).getText().toString());
++            assertNull(f.offer());
++        }finally{f.close();}
++    }
++    @Test public void haloRendersOnBothGlassVariantsAndStopsWhenDetached(){
++        var f=new KeyAnt702Test();
++        f.setup();
++        try{
++            for(boolean dark:new boolean[]{false,true}){
++                KeyAntPrefs.get(f.getC()).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("iosglass718",dark))
++                    .putBoolean("ka_pill_motion",true).putBoolean("ka_pill_pulse",true).apply();
++                Settings.getInstance().loadSettings(f.getC());
++                var h=new PastePill.Halo(f.getC(),dark?Color.WHITE:Color.BLACK);
++                h.setCallback(f.getStrip());
++                h.setBounds(0,0,208,52);
++                var b=Bitmap.createBitmap(208,52,Bitmap.Config.ARGB_8888);
++                h.draw(new Canvas(b));
++                assertTrue(Color.alpha(b.getPixel(104,26))>0);
++                assertEquals(0,Color.alpha(b.getPixel(0,0)));
++                h.stop();
++                h.setCallback(null);
++                h.draw(new Canvas(b));
++                assertFalse((Boolean)ReflectionHelpers.getField(h,"scheduled"));
++            }
++        }finally{f.close();}
++    }
++}
+diff --git a/gradle/keyant-0719.gradle b/gradle/keyant-0719.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..a4bac99c9b8a13f1c562d646cffbe71e44e623b3
+--- /dev/null
++++ b/gradle/keyant-0719.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
