@@ -1,3 +1,18 @@
+# KeyAnt 0.7.18
+
+**[Scarica KeyAnt 0.7.18 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.18/KeyAnt-0.7.18.apk)**
+
+Aggiornamento Android con la firma della 0.7.17. Installa sopra la versione precedente per mantenere le impostazioni.
+
+- **iOS Liquid Glass** in Stile Apple, con modalità chiara e scura. La visibilità del vetro dipende dalla sfocatura che il dispositivo offre e da ciò che l’app aperta disegna sotto la tastiera.
+- **Prova il vetro sulla tastiera reale** apre un campo con fasce colorate, cerchi e righe nitide. Il confronto si fa direttamente sul telefono.
+- **Cinque profili RGB** aggiungono alone, contorno, luce dietro le lettere, luce attraverso i tasti e fondo luminoso. Si combinano con gli effetti di movimento.
+- **Filo** aggiunge alla barra delle icone un tratto sottile e arrotondato. Il Maker e i selettori includono le anteprime.
+
+[Guida e confronti](docs/CONTINUITA-0.7.18.md) · [729 test](docs/TEST-0.7.18.json) · [Firma e integrità](releases/KeyAnt-0.7.18.json) · [Patch dalla 0.7.17](patches/KeyAnt-0.7.18-da-0.7.17.patch)
+
+---
+
 # KeyAnt 0.7.17
 
 **[Scarica KeyAnt 0.7.17 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.17/KeyAnt-0.7.17.apk)**
