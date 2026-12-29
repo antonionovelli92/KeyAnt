@@ -64,6 +64,12 @@ La nuova opzione nella pulizia con anteprima unisce alcune pause all’interno d
 
 Pacchetto `it.keyant.keyboard`, versionCode 144. Nessun nuovo permesso rispetto alla 0.7.16. [Impronte e integrità](../releases/KeyAnt-0.7.17.json).
 
+## Consegna verificata
+
+Pubblicata su GitHub Releases, tag v0.7.17 sul commit 3c4f528cbc5ebf026ae8a9a078901e991a85728e. Il link diretto in apertura è stato scaricato per intero senza login né cookie, seguendo solo HTTPS. HTTP 200 dopo 1 reindirizzamento, 229261782 byte e SHA-256 697ab28d975954c6a9b5cc75156f9baf0ce1fc7bb3febbd03d581b7ef1594c55 identici alla build locale. Verificati allineamento, pacchetto it.keyant.keyboard, versione 0.7.17 (144) e firme APK v2 e v3. Lo stesso certificato SHA-256 bf7bc5998c63e50de960d4506499dce857cea819468673d0ca52d31bed527aa4 è presente nella 0.7.16. Nessun nuovo permesso. Installazione sul telefono personale da confermare.
+
+Per una nuova versione chiedere un’autorizzazione specifica prima della pubblicazione. Usare il link HTTPS diretto al file APK firmato sulla release pubblica della versione e ripetere i controlli anonimi sul file completo.
+
 ## Riprendere lo sviluppo
 
 1. Partendo dall’albero della 0.7.16, usare `git apply --check` e poi applicare la [patch](../patches/KeyAnt-0.7.17-da-0.7.16.patch).
