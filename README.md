@@ -1,3 +1,20 @@
+# KeyAnt 0.7.17
+
+**[Scarica KeyAnt 0.7.17 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.17/KeyAnt-0.7.17.apk)**
+
+Aggiornamento Android con la firma della 0.7.16. Installa sopra la versione precedente per mantenere le impostazioni.
+
+- **Correzioni con il cursore** mostra proposte anche toccando dentro una parola. Il testo cambia soltanto scegliendo una proposta.
+- **Previsioni dalla bozza** riordina le tue sequenze abituali in base alle parole che hai già scritto nel campo attivo.
+- **Selettori in stile AntLook** con card flottante, gruppi arrotondati e scelta attiva in blu.
+- **ANT e Maker** combinano la forma di una tastiera con una palette diversa. Puoi regolare il colore delle lettere e la sfumatura dei tasti.
+- **Shift iPhone · freccia e blocco** è automatico nei temi Stile Apple e selezionabile anche nel Maker.
+- **Ricuci le pause nel parlato** migliora l’anteprima del dettato e mantiene l’originale a disposizione.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.17.md) · [724 test](docs/TEST-0.7.17.json) · [Firma e integrità](releases/KeyAnt-0.7.17.json) · [Patch dalla 0.7.16](patches/KeyAnt-0.7.17-da-0.7.16.patch)
+
+---
+
 # KeyAnt 0.7.16
 
 **[Scarica KeyAnt 0.7.16 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.16/KeyAnt-0.7.16.apk)**
