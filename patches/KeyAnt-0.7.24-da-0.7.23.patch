@@ -1,0 +1,574 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 7dc0788ba37038d20b52317db1182bd8c10a3582..966ede6a5269473837386b6ad5420d4d4c13388d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 150
+-        versionName = "0.7.23"
++        versionCode = 151
++        versionName = "0.7.24"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+index 2a2babbd5caf8d71590b2e4b969934e99447e812..3f200fadd8afca9d7d663b5a0c16a1d787e03122 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+@@ -15,7 +15,7 @@ public final class PhraseMemory {
+  private static volatile State state;
+  static java.util.function.LongSupplier clock=System::currentTimeMillis;
+  private static volatile String error="";
+- private static final String MATURE="(confirmed>=2 OR (uses>=6 AND days>=2 AND contexts>=2))";
++ static final String MATURE="(confirmed>=2 OR (uses>=6 AND days>=2 AND contexts>=2))";
+  private static final class State {
+   final Context context;final SharedPreferences prefs;final Helper helper;
+   final LruCache<String,Boolean> ready=new LruCache<>(2048);
+@@ -23,6 +23,9 @@ public final class PhraseMemory {
+   volatile List<String> hints=List.of();
+   volatile Map<String,List<String>> starters=Map.of();
+   SQLiteDatabase db;
++  volatile PredictionIndex724 index;
++  volatile Object revision=new Object();
++  final java.util.concurrent.atomic.AtomicInteger deleting=new java.util.concurrent.atomic.AtomicInteger();
+   State(Context c){context=c;prefs=KeyAntPrefs.get(c);helper=new Helper(c);}
+  }
+  private static final class Helper extends SQLiteOpenHelper {
+@@ -41,7 +44,7 @@ public final class PhraseMemory {
+  public static synchronized void init(Context c){
+   Context app=c.getApplicationContext();if(state!=null&&state.context==app)return;
+   State old=state,s=new State(app);state=s;
+-  worker.execute(()->{if(old!=null)old.helper.close();safe(()->{s.db=s.helper.getWritableDatabase();migrate(s);refreshHints(s);refreshStarters(s);});});
++  worker.execute(()->{if(old!=null)old.helper.close();safe(()->{s.db=s.helper.getWritableDatabase();migrate(s);refreshHints(s);refreshStarters(s);rebuildIndex(s);});});
+  }
+  private static boolean allowed(State s){var settings=Settings.getValues();return s!=null&&s.prefs.getBoolean("ka_phrase_learning",true)&&settings!=null&&!settings.mIncognitoModeEnabled&&!settings.mInputAttributes.mIsPasswordField&&!settings.mInputAttributes.mNoLearning&&settings.mUsePersonalizedDicts;}
+  private static void safe(Runnable task){try{task.run();error="";}catch(SQLiteException|IllegalStateException e){error="La memoria locale non è disponibile. Controlla lo spazio sul telefono.";}}
+@@ -71,7 +74,7 @@ public final class PhraseMemory {
+   String language=locale==null?"":locale.getLanguage();
+   observe(context,word,false,sentenceStart&&!language.isEmpty()?"#start "+language:null,draft);
+  }
+- public static List<String> starters(Locale locale){State s=state;if(!allowed(s)||locale==null)return List.of();
++ public static List<String> starters(Locale locale){State s=state;if(!allowed(s)||s.deleting.get()!=0||locale==null)return List.of();
+   LinkedHashSet<String> out=new LinkedHashSet<>();out.addAll(s.starters.getOrDefault(locale.getLanguage()+" "+appScope().trim(),List.of()));out.addAll(s.starters.getOrDefault(locale.getLanguage(),List.of()));return out.stream().limit(3).toList();}
+  private static void refreshStarters(State s){
+   Map<String,List<String>> result=new HashMap<>();
+@@ -85,7 +88,7 @@ public final class PhraseMemory {
+   observe(context,word,confirmed,startContext,"");
+  }
+  private static List<String> cues(State s,String scope,String draft,String pair){
+-  if(scope.isEmpty()||pair.isEmpty()||draft.isEmpty()||!s.prefs.getBoolean("ka_draft_predictions717",true))return List.of();
++  if(scope.isEmpty()||pair.isEmpty()||draft==null||draft.isEmpty()||!s.prefs.getBoolean("ka_draft_predictions717",true))return List.of();
+   return Draft717.cues(draft,pair);
+  }
+  private static void observe(String context,String word,boolean confirmed,String startContext,String draft){
+@@ -113,7 +116,13 @@ public final class PhraseMemory {
+     s.db.setTransactionSuccessful();
+    }finally{s.db.endTransaction();}
+    try(Cursor row=s.db.rawQuery("SELECT "+MATURE+" FROM words WHERE word=?",new String[]{key})){if(row.moveToFirst())s.ready.put(key,row.getInt(0)!=0);}
+-   s.predictions.evictAll();if(name||confirmed)refreshHints(s);if(startContext!=null)refreshStarters(s);
++   s.predictions.evictAll();
++   var index=s.index;
++   if(index!=null){
++    try{if(!index.refresh(s.db,key))s.index=null;}
++    catch(SQLiteException|IllegalStateException failure){s.index=null;throw failure;}
++   }
++   if(name||confirmed)refreshHints(s);if(startContext!=null)refreshStarters(s);
+   }));
+  }
+  /** Conservative admission to automatic history: same-session repetition is not sufficient. */
+@@ -121,7 +130,14 @@ public final class PhraseMemory {
+   worker.execute(()->safe(()->{if(s.db==null)return;try(Cursor row=s.db.rawQuery("SELECT "+MATURE+" FROM words WHERE word=?",new String[]{key})){s.ready.put(key,row.moveToFirst()&&row.getInt(0)!=0);}}));return false;
+  }
+  private static <T>T query(Callable<T> call,T fallback){return query(call,fallback,3000);}
+- private static <T>T query(Callable<T> call,T fallback,long timeout){Future<T> future=worker.submit(call);try{return future.get(timeout,TimeUnit.MILLISECONDS);}catch(Exception e){future.cancel(false);return fallback;}}
++ private static <T>T query(Callable<T> call,T fallback,long timeout){
++  Future<T> future=worker.submit(call);
++  try{return future.get(timeout,TimeUnit.MILLISECONDS);}
++  catch(InterruptedException interrupted){Thread.currentThread().interrupt();future.cancel(false);}
++  catch(TimeoutException timeoutError){future.cancel(false);}
++  catch(ExecutionException failure){error="La memoria locale non è disponibile. Controlla lo spazio sul telefono.";}
++  return fallback;
++ }
+  // Application.onTerminate is an emulator hook. Drain queued writes before
+  // closing the WAL helper, while keeping service restarts inexpensive.
+  public static void onProcessTermination(){
+@@ -145,7 +161,7 @@ public final class PhraseMemory {
+  }
+ 
+  // Return the spelling stored with each winning row. Voice hints have their own admission threshold.
+- private static final String DISPLAY = "CASE WHEN confirmed>=1 OR (names>=3 AND words.uses>=6 AND days>=2 AND contexts>=2) THEN display ELSE words.word END";
++ static final String DISPLAY = "CASE WHEN confirmed>=1 OR (names>=3 AND words.uses>=6 AND days>=2 AND contexts>=2) THEN display ELSE words.word END";
+ 
+  public static List<String> keyboardSuggestions(String prefix,String context) {
+   return keyboardSuggestions(prefix,context,"");
+@@ -155,11 +171,36 @@ public final class PhraseMemory {
+   if(!allowed(s))return List.of();
+   String typed=normalize(prefix),prev=tail(context,1),two=tail(context,2),scope=appScope(),language=Settings.getValues().mLocale.getLanguage();
+   List<String> cues=cues(s,scope,draft,two);
++  Object revision=s.revision;
++  if(s.deleting.get()!=0)return List.of();
+   String cacheKey=String.join(" ",cues)+"\t"+scope+"\t"+language+"\t"+typed+"\t"+prev+"\t"+two+"\t"+Math.floorDiv(clock.getAsLong(),86400000L);
+-  List<String> cached=s.predictions.get(cacheKey);
+-  if(cached!=null)return cached;
+-  return query(()->{
+-   if(s.db==null)return List.of();
++  List<String> result=null;
++  var index=s.index;
++  if(index!=null){
++   synchronized(index){
++    if(index==s.index)result=rank(s,index,typed,prev,two,scope,language,cues);
++   }
++  }
++  if(result==null){
++   result=s.predictions.get(cacheKey);
++   if(result==null)result=query(()->{
++    if(s.db==null||s.revision!=revision)return List.of();
++    var ranked=rank(s,null,typed,prev,two,scope,language,cues);
++    s.predictions.put(cacheKey,ranked);
++    return ranked;
++   },List.of(),40);
++  }
++  // An editor or privacy change while waiting must not expose the old result.
++  return state==s&&s.revision==revision&&s.deleting.get()==0&&allowed(s)&&scope.equals(appScope())
++      &&language.equals(Settings.getValues().mLocale.getLanguage())
++      &&(cues.isEmpty()||s.prefs.getBoolean("ka_draft_predictions717",true))?result:List.of();
++ }
++ private static List<PredictionIndex724.Row> rows(State s,PredictionIndex724 index,String context,String prefix){
++  return index!=null?index.matches(context,prefix):PredictionIndex724.sql(s.db,context,prefix);
++ }
++ // Same scoring for memory and SQL. null asks for an exact SQL lookup, never a partial ranking.
++ private static List<String> rank(State s,PredictionIndex724 index,String typed,String prev,String two,
++                                   String scope,String language,List<String> cues){
+    Map<String,Double> scores=new HashMap<>();
+    // A recurring two-word match in this app is more specific than global frequency.
+    Set<String> exactLocal=new HashSet<>();
+@@ -169,26 +210,23 @@ public final class PhraseMemory {
+    for(int i=0;i<contexts.length;i++){
+     String key=contexts[i];
+     if(key.isEmpty()||i%2==0&&two.equals(prev))continue;
+-    String sql="SELECT links.word,links.uses,words.last_used,"+DISPLAY+" FROM links JOIN words ON links.word=words.word WHERE context=? AND links.word>=? AND links.word<? AND links.uses>=3 ORDER BY links.uses DESC LIMIT 32";
+-    try(Cursor rows=s.db.rawQuery(sql,new String[]{key,typed,typed+'\uffff'})){
+-     while(rows.moveToNext()){
+-      String word=rows.getString(0);
+-      if(word.equals(typed))continue;
+-      if(i==2)exactLocal.add(word);
+-      scores.merge(word,Math.log1p(rows.getLong(1))*(i==2?60:i==3?24:i==0?30:12)*recency(rows.getLong(2),now),Double::sum);
+-      spellings.put(word,rows.getString(3));
+-     }
++    var hits=rows(s,index,key,typed);
++    if(hits==null)return null;
++    for(var row:hits){
++     String word=row.word();
++     if(word.equals(typed))continue;
++     if(i==2)exactLocal.add(word);
++     scores.merge(word,Math.log1p(row.uses())*(i==2?60:i==3?24:i==0?30:12)*recency(row.last(),now),Double::sum);
++     spellings.put(word,row.display());
+     }
+    }
+    // Secondary evidence can only reorder alternatives already used at least three
+    // times after this exact pair in this app. Never introduce a new candidate here.
+    if(exactLocal.size()>1)for(String cue:cues){
+-    String sql="SELECT links.word,links.uses,words.last_used FROM links JOIN words ON words.word=links.word WHERE context=? AND links.uses>=3 ORDER BY links.uses DESC LIMIT 32";
+-    try(Cursor rows=s.db.rawQuery(sql,new String[]{"#draft717:"+language+" "+scope+cue})){
+-     while(rows.moveToNext()){
+-      String word=rows.getString(0);
+-      if(exactLocal.contains(word))scores.merge(word,55*Math.log1p(rows.getLong(1))*recency(rows.getLong(2),now),Double::sum);
+-     }
++    var hits=rows(s,index,"#draft717:"+language+" "+scope+cue,"");
++    if(hits==null)return null;
++    for(var row:hits){
++     if(exactLocal.contains(row.word()))scores.merge(row.word(),55*Math.log1p(row.uses())*recency(row.last(),now),Double::sum);
+     }
+    }
+    if(!typed.isEmpty()&&prev.isEmpty()){
+@@ -201,14 +239,12 @@ public final class PhraseMemory {
+     }
+    }
+    if(typed.length()>=2){
+-    String sql="SELECT word,uses,last_used,"+DISPLAY+" FROM words WHERE word>=? AND word<? AND (confirmed>=1 OR "+MATURE+") ORDER BY confirmed DESC,uses DESC LIMIT 32";
+-    try(Cursor rows=s.db.rawQuery(sql,new String[]{typed,typed+'\uffff'})){
+-     while(rows.moveToNext()){
+-      String word=rows.getString(0);
+-      if(word.equals(typed))continue;
+-      scores.merge(word,Math.log1p(rows.getLong(1))*recency(rows.getLong(2),now),Double::sum);
+-      spellings.put(word,rows.getString(3));
+-     }
++    var hits=rows(s,index,null,typed);
++    if(hits==null)return null;
++    for(var row:hits){
++     if(row.word().equals(typed))continue;
++     scores.merge(row.word(),Math.log1p(row.uses())*recency(row.last(),now),Double::sum);
++     spellings.put(row.word(),row.display());
+     }
+    }
+    ArrayList<String> out=new ArrayList<>(scores.keySet());
+@@ -218,18 +254,34 @@ public final class PhraseMemory {
+    int count=Math.min(typed.isEmpty()?3:2,out.size());
+    List<String> result=new ArrayList<>(count);
+    for(int i=0;i<count;i++)result.add(spellings.get(out.get(i)));
+-   result=List.copyOf(result);
+-   s.predictions.put(cacheKey,result);
+-   return result;
+-  },List.of(),40);
++   return List.copyOf(result);
++ }
++ private static void rebuildIndex(State s){
++  s.index=null;
++  s.index=PredictionIndex724.load(s.db);
++ }
++ private static void deleteAndRebuild(State s,Runnable mutation){
++  s.deleting.incrementAndGet();
++  s.revision=new Object();
++  worker.execute(()->{
++   try{
++    s.index=null;
++    s.predictions.evictAll();
++    safe(()->{
++     if(s.db==null)return;
++     mutation.run();
++     rebuildIndex(s);
++    });
++   }finally{s.deleting.decrementAndGet();}
++  });
+  }
+  private static void refreshHints(State s){ArrayList<String> hints=new ArrayList<>();try(Cursor rows=s.db.rawQuery("SELECT display FROM words WHERE "+MATURE+" AND (names>=3 OR confirmed>=2) ORDER BY last_used DESC LIMIT 128",null)){while(rows.moveToNext())hints.add(rows.getString(0));}s.hints=List.copyOf(hints);}
+- public static List<String> voiceHints(){State s=state;return allowed(s)&&s.prefs.getBoolean("ka_voice_learned_names",true)?s.hints:List.of();}
++ public static List<String> voiceHints(){State s=state;return allowed(s)&&s.deleting.get()==0&&s.prefs.getBoolean("ka_voice_learned_names",true)?s.hints:List.of();}
+  public record Observation(String word,String display,long uses,long days,boolean mature){}
+  public record Page(long total,List<Observation> words){}
+  public static Page page(Context c,String prefix,int offset){init(c);State s=state;String q=normalize(prefix);return query(()->{if(s.db==null)return new Page(0,List.of());long count;String[] args={q,q+'\uffff'};try(Cursor rows=s.db.rawQuery("SELECT COUNT(*) FROM words WHERE word>=? AND word<?",args)){rows.moveToFirst();count=rows.getLong(0);}List<Observation> result=new ArrayList<>();try(Cursor rows=s.db.rawQuery("SELECT word,display,uses,days,"+MATURE+" FROM words WHERE word>=? AND word<? ORDER BY word LIMIT 30 OFFSET ?",new String[]{q,q+'\uffff',String.valueOf(Math.max(0,offset))})){while(rows.moveToNext())result.add(new Observation(rows.getString(0),rows.getString(1),rows.getLong(2),rows.getLong(3),rows.getInt(4)!=0));}return new Page(count,result);},new Page(0,List.of()));}
+- public static void forget(Context c,String word){init(c);State s=state;String key=normalize(word);worker.execute(()->safe(()->{if(s.db==null)return;s.db.beginTransaction();try{s.db.delete("words","word=?",new String[]{key});s.db.delete("links","context=? OR context LIKE ? OR context LIKE ? OR context LIKE ?",new String[]{key,key+" %","% "+key,"% "+key+" %"});s.db.execSQL("UPDATE words SET contexts=(SELECT COUNT(*) FROM links WHERE word=words.word AND instr(context,' ')=0)");s.db.setTransactionSuccessful();}finally{s.db.endTransaction();}s.ready.evictAll();s.predictions.evictAll();refreshHints(s);refreshStarters(s);}));}
++ public static void forget(Context c,String word){init(c);State s=state;String key=normalize(word);deleteAndRebuild(s,()->{s.db.beginTransaction();try{s.db.delete("words","word=?",new String[]{key});s.db.delete("links","context=? OR context LIKE ? OR context LIKE ? OR context LIKE ?",new String[]{key,key+" %","% "+key,"% "+key+" %"});s.db.execSQL("UPDATE words SET contexts=(SELECT COUNT(*) FROM links WHERE word=words.word AND instr(context,' ')=0)");s.db.setTransactionSuccessful();}finally{s.db.endTransaction();}s.ready.evictAll();s.predictions.evictAll();refreshHints(s);refreshStarters(s);});}
+  /** Legacy inspection API; UI uses paged word queries instead. */
+  public static Map<String,Integer> entries(Context c){init(c);State s=state;return query(()->{TreeMap<String,Integer> result=new TreeMap<>();if(s.db!=null)try(Cursor rows=s.db.rawQuery("SELECT context,word,uses FROM links WHERE uses>=3",null)){while(rows.moveToNext())result.put(rows.getString(0)+" → "+rows.getString(1),rows.getInt(2));}return result;},Map.of());}
+- public static void clear(Context c){init(c);State s=state;worker.execute(()->safe(()->{if(s.db==null)return;s.db.delete("words",null,null);s.context.getSharedPreferences("keyant_phrases",0).edit().clear().apply();s.ready.evictAll();s.predictions.evictAll();s.hints=List.of();s.starters=Map.of();}));}
++ public static void clear(Context c){init(c);State s=state;deleteAndRebuild(s,()->{s.db.delete("words",null,null);s.context.getSharedPreferences("keyant_phrases",0).edit().clear().apply();s.ready.evictAll();s.predictions.evictAll();s.hints=List.of();s.starters=Map.of();});}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java b/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..051ea7b71b10238dde7413fb92463ce914e7af2f
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java
+@@ -0,0 +1,93 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.database.Cursor;
++import android.database.sqlite.SQLiteDatabase;
++import java.util.*;
++
++/** In-process projection of committed prediction evidence. No draft or recipient data.
++ * Built and updated on the memory worker. The reader lock never encloses SQLite I/O.
++ * A missing, oversized or incomplete projection falls back to the indexed SQL path. */
++final class PredictionIndex724 {
++    static final int CAP = 16384;
++    // SQLite resolves larger ranges. Keep the work on a reader bounded even for
++    // very common prefixes, and break ties in the same order as the SQL queries.
++    private static final int MAX_SCAN = 256;
++    private static final int MAX_MATCHES = 32;
++    record Row(String word, long uses, long last, String display, long confirmations) {}
++    private record Entry(String context, Row row, boolean completion, long total) {}
++    private final Map<String, NavigableMap<String, Row>> links = new HashMap<>();
++    private final NavigableMap<String, Row> words = new TreeMap<>();
++    private int size;
++
++    private static final String QUALIFIED = PhraseMemory.MATURE.replace("uses","words.uses");
++    private static final String READ = "SELECT words.word, words.uses, words.last_used, "
++        + PhraseMemory.DISPLAY + ", (confirmed>=1 OR " + QUALIFIED + "), links.context, links.uses, confirmed "
++        + "FROM words LEFT JOIN links ON words.word=links.word AND links.uses>=3 "
++        + "AND links.context NOT LIKE '#start %' WHERE ";
++    private static final String ELIGIBLE = "(links.context IS NOT NULL OR confirmed>=1 OR " + QUALIFIED + ")";
++
++    private static Entry entry(Cursor c) {
++        long total=c.getLong(1);
++        String context=c.getString(5);
++        Row row=new Row(c.getString(0),context==null?total:c.getLong(6),c.getLong(2),c.getString(3),c.getLong(7));
++        return new Entry(context,row,c.getInt(4)!=0,total);
++    }
++    private void put(Entry entry) {
++        Row r=entry.row;
++        if(entry.context!=null){
++            var bucket=links.computeIfAbsent(entry.context,ignored->new TreeMap<>());
++            if(bucket.put(r.word,r)==null)size++;
++        }
++        if(entry.completion && words.put(r.word,new Row(r.word,entry.total,r.last,r.display,r.confirmations))==null)size++;
++    }
++    static PredictionIndex724 load(SQLiteDatabase db) {
++        PredictionIndex724 next=new PredictionIndex724();
++        try(Cursor c=db.rawQuery(READ+ELIGIBLE+" LIMIT "+(CAP+1),null)){
++            while(c.moveToNext()){
++                next.put(entry(c));
++                if(next.size>CAP)return null;
++            }
++        }
++        return next;
++    }
++    // Learning only increases counts. Deletions and migrations rebuild the whole projection.
++    boolean refresh(SQLiteDatabase db,String word) {
++        ArrayList<Entry> changes=new ArrayList<>();
++        try(Cursor c=db.rawQuery(READ+"words.word=? AND "+ELIGIBLE+" LIMIT "+(CAP+1),new String[]{word})){
++            while(c.moveToNext())changes.add(entry(c));
++        }
++        synchronized(this){
++            for(Entry entry:changes)put(entry);
++            return size<=CAP;
++        }
++    }
++    private static final Comparator<Row> FREQUENCY = Comparator.comparingLong(Row::uses).reversed().thenComparing(Row::word);
++    private static final Comparator<Row> COMPLETION = Comparator.comparingLong(Row::confirmations).reversed().thenComparing(FREQUENCY);
++
++    // Caller holds this index's monitor. null means SQL must decide the top 32.
++    List<Row> matches(String context,String prefix){
++        NavigableMap<String,Row> bucket=context==null?words:links.get(context);
++        if(bucket==null)return List.of();
++        ArrayList<Row> rows=new ArrayList<>();
++        for(Row r:bucket.tailMap(prefix,true).values()){
++            if(!r.word.startsWith(prefix))break;
++            if(rows.size()==MAX_SCAN)return null;
++            rows.add(r);
++        }
++        if(rows.size()<=MAX_MATCHES)return rows;
++        rows.sort(context==null?COMPLETION:FREQUENCY);
++        return rows.subList(0,MAX_MATCHES);
++    }
++    static List<Row> sql(SQLiteDatabase db,String context,String prefix){
++        String statement=context==null
++            ? "SELECT word,uses,last_used,"+PhraseMemory.DISPLAY+",confirmed FROM words WHERE word>=? AND word<? AND (confirmed>=1 OR "+PhraseMemory.MATURE+") ORDER BY confirmed DESC,uses DESC,word LIMIT 32"
++            : "SELECT links.word,links.uses,words.last_used,"+PhraseMemory.DISPLAY+",confirmed FROM links JOIN words ON links.word=words.word WHERE context=? AND links.word>=? AND links.word<? AND links.uses>=3 ORDER BY links.uses DESC,links.word LIMIT 32";
++        String[] args=context==null?new String[]{prefix,prefix+'\uffff'}:new String[]{context,prefix,prefix+'\uffff'};
++        ArrayList<Row> rows=new ArrayList<>();
++        try(Cursor c=db.rawQuery(statement,args)){
++            while(c.moveToNext())rows.add(new Row(c.getString(0),c.getLong(1),c.getLong(2),c.getString(3),c.getLong(4)));
++        }
++        return rows;
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt724Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt724Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a52a27994d4c4752f10546d9cd0d88be6b8b783b
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt724Test.java
+@@ -0,0 +1,189 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.database.sqlite.SQLiteDatabase;
++import android.text.InputType;
++import android.view.inputmethod.EditorInfo;
++import java.util.*;
++import java.util.concurrent.*;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,shadows={helium314.keyboard.ShadowInputMethodManager2.class,helium314.keyboard.ShadowBinaryDictionaryUtils.class})
++public class KeyAnt724Test {
++    private static final String PAIR="ti mando un";
++    private static final String WORK="riunione";
++    private static final String CHAT="amore";
++    private final KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();
++    private ExecutorService worker;
++    @Before public void setup(){
++        f.setup();worker=ReflectionHelpers.getStaticField(PhraseMemory.class,"worker");
++        PhraseMemory.clock=()->1800000000000L;
++        seed(WORK,"file",5);seed(CHAT,"saluto",4);seed("partita","invito",4);
++        PhraseMemory.awaitIdle();assertEquals("",PhraseMemory.status());
++    }
++    @After public void close(){
++        PhraseMemory.awaitIdle();PhraseMemory.clock=System::currentTimeMillis;f.close();
++    }
++    private static String draft(String cue){return "Ci sentiamo dopo. "+cue+". Ti mando un ";}
++    private static void seed(String cue,String chosen,int n){
++        for(int i=0;i<3;i++)PhraseMemory.learn("",cue);
++        for(int i=0;i<n;i++)PhraseMemory.learn(PAIR,chosen,false,Locale.ITALIAN,draft(cue));
++    }
++    private static List<String> predict(String prefix,String cue){
++        return PhraseMemory.keyboardSuggestions(prefix,PAIR,draft(cue));
++    }
++    private static void expect(String prefix,String cue,String word){
++        List<String> result=predict(prefix,cue);
++        assertFalse(prefix+"/"+cue,result.isEmpty());
++        assertEquals(word,result.get(0));
++        assertFalse(result.contains("bacio"));
++    }
++    private static Object state(){return ReflectionHelpers.getStaticField(PhraseMemory.class,"state");}
++    private static SQLiteDatabase db(){return ReflectionHelpers.getField(state(),"db");}
++    private static PredictionIndex724 index(){return ReflectionHelpers.getField(state(),"index");}
++    private final class HeldWorker implements AutoCloseable {
++        final CountDownLatch release=new CountDownLatch(1);
++        final Future<Boolean> held;
++        HeldWorker() throws Exception {
++            CountDownLatch entered=new CountDownLatch(1);
++            held=worker.submit(()->{entered.countDown();return release.await(30,TimeUnit.SECONDS);});
++            assertTrue(entered.await(5,TimeUnit.SECONDS));
++        }
++        public void close() throws Exception {release.countDown();assertTrue(held.get());}
++    }
++    @Test public void exactRegressionAndAllPrefixesSurviveBlockedDatabase() throws Exception {
++        try(var block=new HeldWorker()){
++            for(int i=0;i<12;i++)expect("sal".substring(0,i%4),CHAT,"saluto");
++            for(int i=0;i<256;i++){
++                String cue="contesto"+(char)('a'+i/26)+(char)('a'+i%26);
++                expect("",cue+" "+WORK,"file");expect("",cue+" "+CHAT,"saluto");
++                expect("in",cue+" partita","invito");
++            }
++            assertTrue(predict("zz",WORK).isEmpty());
++            assertTrue(PhraseMemory.keyboardSuggestions("","mai scritto",draft(CHAT)).isEmpty());
++            assertFalse(block.held.isDone());
++        }
++    }
++    @Test public void fourReadersAndPendingWritesNeverSwapCues() throws Exception {
++        ExecutorService callers=Executors.newFixedThreadPool(4);
++        try(var block=new HeldWorker()){
++            for(int i=0;i<100;i++)PhraseMemory.learn("contesto diverso","esempio");
++            List<Future<?>> finished=new ArrayList<>();
++            for(int n=0;n<4;n++){
++                int offset=n;
++                finished.add(callers.submit(()->{
++                    for(int i=0;i<2048;i++){
++                        switch((i+offset)%3){
++                            case 0 -> expect("file".substring(0,i%4),WORK,"file");
++                            case 1 -> expect("saluto".substring(0,i%4),CHAT,"saluto");
++                            default -> expect("invito".substring(0,i%4),"partita","invito");
++                        }
++                    }
++                }));
++            }
++            for(var job:finished)job.get(20,TimeUnit.SECONDS);
++            assertFalse(block.held.isDone());
++        }finally{callers.shutdownNow();}
++        PhraseMemory.awaitIdle();expect("",CHAT,"saluto");
++        assertEquals("esempio",PhraseMemory.keyboardSuggestions("","contesto diverso").get(0));
++    }
++    @Test public void ongoingLearningDoesNotEraseUnrelatedPredictions(){
++        for(int i=0;i<256;i++){
++            PhraseMemory.learn("altra frase","domani");
++            for(int p=0;p<4;p++)expect("sal".substring(0,p),CHAT,"saluto");
++        }
++        PhraseMemory.awaitIdle();assertEquals("",PhraseMemory.status());
++        assertEquals("domani",PhraseMemory.keyboardSuggestions("","altra frase").get(0));
++    }
++    @Test public void noReadDuringForgetOrClearEvenBeforeWorkerResumes() throws Exception {
++        expect("",CHAT,"saluto");
++        try(var block=new HeldWorker()){
++            PhraseMemory.forget(f.f.ime,"saluto");
++            assertTrue(predict("",CHAT).isEmpty());
++            assertTrue(predict("sa",CHAT).isEmpty());
++        }
++        PhraseMemory.awaitIdle();assertFalse(predict("",CHAT).contains("saluto"));expect("",WORK,"file");
++        try(var block=new HeldWorker()){
++            PhraseMemory.clear(f.f.ime);assertTrue(predict("",WORK).isEmpty());
++        }
++        PhraseMemory.awaitIdle();assertTrue(predict("",WORK).isEmpty());
++        assertEquals(0,PhraseMemory.page(f.f.ime,"",0).total());
++    }
++    @Test public void reopenRebuildsCommittedAssociationsAndForgetCueReorders() throws Exception {
++        PhraseMemory.onProcessTermination();PhraseMemory.init(f.f.ime);PhraseMemory.awaitIdle();
++        try(var block=new HeldWorker()){expect("",CHAT,"saluto");expect("",WORK,"file");}
++        PhraseMemory.forget(f.f.ime,CHAT);PhraseMemory.awaitIdle();
++        expect("",CHAT,"file");
++    }
++    @Test public void weakEvidenceOptOutIncognitoAndPasswordsStaySilent(){
++        seed("vacanza","biglietto",2);PhraseMemory.awaitIdle();
++        assertFalse(predict("bi","vacanza").contains("biglietto"));
++        var prefs=KeyAntPrefs.get(f.f.ime);
++        prefs.edit().putBoolean("ka_draft_predictions717",false).apply();
++        expect("",CHAT,"file");
++        prefs.edit().putBoolean("ka_draft_predictions717",true).putBoolean("ka_phrase_learning",false).apply();
++        assertTrue(predict("",CHAT).isEmpty());
++        prefs.edit().putBoolean("ka_phrase_learning",true).apply();
++        f.f.settings("example.chat",InputType.TYPE_CLASS_TEXT,EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,false);
++        assertTrue(predict("",CHAT).isEmpty());
++        f.f.settings("example.chat",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,0,false);
++        assertTrue(predict("sa",CHAT).isEmpty());
++        f.f.settings("example.chat",1,0,false);expect("",CHAT,"saluto");
++    }
++    @Test public void applicationSwitchKeepsLearnedLocalChoicesDistinct(){
++        f.f.settings("com.whatsapp",1,0,false);
++        seed(WORK,"riepilogo",4);seed(CHAT,"messaggio",5);PhraseMemory.awaitIdle();
++        for(int i=0;i<20;i++){
++            f.f.settings("com.whatsapp",1,0,false);expect("",WORK,"riepilogo");expect("",CHAT,"messaggio");
++            f.f.settings("example.chat",1,0,false);expect("",WORK,"file");expect("",CHAT,"saluto");
++        }
++    }
++    @Test public void rankedListsMatchSqlIncludingCaseRecencyAndPrefix(){
++        for(String word:List.of("Milano","Michele","Mimosa","Miriam","Mira")){
++            PhraseMemory.confirm(PAIR,word);PhraseMemory.confirm(PAIR,word);
++        }
++        PhraseMemory.awaitIdle();assertNotNull(index());
++        ArrayList<List<String>> expected=new ArrayList<>();
++        for(String cue:List.of(CHAT,WORK,"partita","ignoto"))
++            for(String p:List.of("","f","fi","fil","s","sa","i","in","mi","mir","xyz"))
++                expected.add(predict(p,cue));
++        assertTrue(predict("mi",CHAT).stream().allMatch(word->word.startsWith("Mi")));
++        ReflectionHelpers.setField(state(),"index",null);
++        int n=0;
++        for(String cue:List.of(CHAT,WORK,"partita","ignoto"))
++            for(String p:List.of("","f","fi","fil","s","sa","i","in","mi","mir","xyz"))
++                assertEquals(expected.get(n++),predict(p,cue));
++    }
++    @Test public void crowdedPrefixesUseTheSameTop32AsSql() throws Exception {
++        for(int i=0;i<48;i++){
++            String word="mio"+(char)('a'+i/26)+(char)('a'+i%26);
++            for(int n=0;n<3+i%3;n++)PhraseMemory.confirm(PAIR,word);
++        }
++        PhraseMemory.awaitIdle();
++        worker.submit(()->{
++            for(String key:new String[]{null,"mando un","un"})
++                for(String p:List.of("mi","mio","mioa")){
++                    var expected=PredictionIndex724.sql(db(),key,p);
++                    List<PredictionIndex724.Row> got;
++                    var idx=index();synchronized(idx){got=idx.matches(key,p);}
++                    if(expected.size()==32)assertEquals(expected,got);
++                    else assertEquals(new HashSet<>(expected),new HashSet<>(got));
++                }
++        }).get(10,TimeUnit.SECONDS);
++    }
++    @Test public void capacityDoesNotTrimDatabaseOrRankAnIncompleteProjection() throws Exception {
++        worker.submit(()->{
++            db().execSQL("WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<"+(PredictionIndex724.CAP+1)+") INSERT INTO words(word,display,confirmed) SELECT 'zz'||i,'zz'||i,1 FROM seq");
++        }).get(10,TimeUnit.SECONDS);
++        PhraseMemory.onProcessTermination();PhraseMemory.init(f.f.ime);PhraseMemory.awaitIdle();
++        assertNull(index());assertEquals(PredictionIndex724.CAP+1,PhraseMemory.page(f.f.ime,"zz",0).total());
++        expect("",WORK,"file");expect("",CHAT,"saluto");
++        PhraseMemory.clear(f.f.ime);PhraseMemory.awaitIdle();assertNotNull(index());
++    }
++}
+diff --git a/gradle/keyant-0724.gradle b/gradle/keyant-0724.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..d824a74b33ec8b03ab731eb6326d1ff1e8d53f25
+--- /dev/null
++++ b/gradle/keyant-0724.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAnt724Test,AccessMatrix723Test,KeyAnt723Test,KeyAnt722Test,KeyAnt721Test,KeyAnt720Test,KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}

@@ -1,3 +1,17 @@
+# KeyAnt 0.7.24
+
+**[Scarica KeyAnt 0.7.24 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.24/KeyAnt-0.7.24.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+- **Previsioni contestuali** più stabili mentre KeyAnt aggiorna la memoria. Le associazioni già imparate sono disponibili anche quando la coda del database è occupata.
+- **Nessuna nuova impostazione.** Restano le soglie di apprendimento e le preferenze per i suggerimenti personali. Le frasi di prova non vengono aggiunte al vocabolario.
+- **Memoria locale.** Il nuovo indice si ricostruisce all’avvio e dopo le cancellazioni. Non richiede una migrazione né nuovi permessi.
+
+[Diagnosi e verifiche](docs/CONTINUITA-0.7.24.md) · [Test](docs/TEST-0.7.24.json) · [Firma e integrità](releases/KeyAnt-0.7.24.json) · [Patch dalla 0.7.23](patches/KeyAnt-0.7.24-da-0.7.23.patch)
+
+---
+
 # KeyAnt 0.7.23
 
 **[Scarica KeyAnt 0.7.23 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.23/KeyAnt-0.7.23.apk)**
