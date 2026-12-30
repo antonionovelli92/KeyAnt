@@ -1,3 +1,17 @@
+# KeyAnt 0.7.26
+
+**[Scarica KeyAnt 0.7.26 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.26/KeyAnt-0.7.26.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+- **Previsioni al primo avvio**. La prima ricerca ha precedenza sull’indicizzazione. Con archivi lenti, KeyAnt riprova nel campo ancora attivo.
+- **Moduli web**. Se mancano suggerimenti utilizzabili, resta disponibile la barra con **⋯ → Info**. I suggerimenti validi possono tornare appena arrivano.
+- **iOS Liquid Glass**. In **Sfondo e trasparenza → Luce sul vetro** regola **Rilievo del vetro**. Il valore iniziale è 75%. A 0% ritrovi l’illuminazione della 0.7.25.
+
+[Modifiche e verifiche](docs/CONTINUITA-0.7.26.md) · [Test](docs/TEST-0.7.26.json) · [Firma e integrità](releases/KeyAnt-0.7.26.json) · [Patch dalla 0.7.25](patches/KeyAnt-0.7.26-da-0.7.25.patch)
+
+---
+
 # KeyAnt 0.7.25
 
 **[Scarica KeyAnt 0.7.25 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.25/KeyAnt-0.7.25.apk)**
