@@ -24,6 +24,10 @@ La 0.7.22 identificava già «Codice di verifica» nel nome o nel suggerimento d
 
 La regola specifica riguarda il [pacchetto di PS App](https://play.google.com/store/apps/details?id=com.scee.psxandroid). Valuta i metadati [EditorInfo di Android](https://developer.android.com/reference/android/view/inputmethod/EditorInfo), senza leggere la schermata. Cerca un campo di testo a riga singola, senza selezione avanzata, con nome mancante o generico e azione Avanti, Vai, Fine su editor web oppure Verifica. Può comparire su campi indistinguibili e può mancare se il login si apre in un browser esterno. Disattivare l’opzione dedicata lascia attivo il riconoscimento esplicito. La scorciatoia da sola non cambia il testo copiato. Nessuna apertura automatica, richiesta di nuovi permessi o integrazione con gli archivi degli account.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.23/KeyAnt-0.7.23.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.23, codice 150, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.22. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Verifiche e ripresa
 
 La selezione Gradle include i 794 metodi della 0.7.22 e 17 nuovi metodi. [Rapporto per classe](TEST-0.7.23.json). Test locali JVM e Robolectric con Android 15 simulato. Le combinazioni nella tabella sono incluse nei metodi della matrice. Si tratta di 20 profili di pacchetto simulati, non di 20 app installate.
