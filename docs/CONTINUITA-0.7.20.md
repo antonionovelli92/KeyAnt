@@ -57,6 +57,10 @@ Su 86 parole, 3 modifiche per TinyASR e 4 per Parakeet, concentrate su “Ehm”
 - [ta1yo1022](https://x.com/ta1yo1022/status/2137885129359950218) mostra una tastiera che si adatta alla mano. Stabilizzare la geometria durante l’interazione. Per i cambiamenti più grandi offrire una conferma e una via di ritorno.
 - [Vane AI Lab](https://x.com/VaneAILab/status/2137808741416509533) raccoglie piccole transizioni per chat e strumenti. Espandere nel punto di origine, conservare lo scorrimento e mostrare solo le azioni pertinenti allo stato corrente.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.20/KeyAnt-0.7.20.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.20, codice 147, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.19. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Ripresa
 
 Versione 0.7.20, codice 147, pacchetto it.keyant.keyboard. APK di 229315254 byte. SHA-256 `ff0c7dd8b0a452c71ce5d2d5a3ac64361e63d36fd323dbc87d79c3667827f17a`. Albero sorgenti `e381bd8a481e6d1c9d4923cd7d0c027d84c2a60a`. Autorizzazione specifica per ogni nuova pubblicazione. Usare il link diretto HTTPS di GitHub Releases e ripetere i controlli anonimi sull'intero file.
