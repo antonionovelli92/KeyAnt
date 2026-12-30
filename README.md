@@ -1,3 +1,17 @@
+# KeyAnt 0.7.22
+
+**[Scarica KeyAnt 0.7.22 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.22/KeyAnt-0.7.22.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+- **iOS Liquid Glass** usa gli stessi valori per fondo, tasti e sfocatura sia in chiaro sia in scuro. Il passaggio automatico cambia solo i colori. In **Sfondo e trasparenza** trovi anche **Vetro profondo**.
+- **Temi → Speciali → Synth · Voliera** ha un pannello integrato con nove uccellini, dischi in rilievo e quattro manopole. Tocca ●, digita, poi premi ▶ per ripetere il ritmo e ■ per fermarlo. Sono memorizzati soltanto intervalli approssimati tra tocchi, nella sessione corrente. Nessun testo o audio registrato dal pannello.
+- Restano la scelta del suono di scrittura, i controlli sulle lettere a comparsa e le protezioni della 0.7.21.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.22.md) · [Test](docs/TEST-0.7.22.json) · [Firma e integrità](releases/KeyAnt-0.7.22.json) · [Patch dalla 0.7.21](patches/KeyAnt-0.7.22-da-0.7.21.patch)
+
+---
+
 # KeyAnt 0.7.21
 
 **[Scarica KeyAnt 0.7.21 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.21/KeyAnt-0.7.21.apk)**
