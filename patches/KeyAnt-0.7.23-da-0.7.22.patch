@@ -1,0 +1,563 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ab15a1334eb9330fdfc0fbb70b507c7be47d07d6..7dc0788ba37038d20b52317db1182bd8c10a3582 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 149
+-        versionName = "0.7.22"
++        versionCode = 150
++        versionName = "0.7.23"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt b/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt
+index 7d9d56eb20209e6001cb67b1584ce90a1f939a0c..0614f71e0a32cc193296f5e75f4c9a17dfeffc1a 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt
+@@ -11,6 +11,7 @@ internal object AntSwitches {
+  val keys:Map<String,String> by lazy { mapOf(
+   "Pillola Authenticator" to "ka_authenticator_pill",
+   "Authenticator nei campi numerici non descritti" to "ka_authenticator_numeric_fallback",
++  "Authenticator in PS App" to "ka_authenticator_playstation",
+   "Authenticator anche in incognito" to "ka_authenticator_private",
+   "Anteprima vocale leggibile" to "ka_voice_readable",
+   "Ripensamenti temporali espliciti" to "ka_voice_temporal_repairs",
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
+index 935664c4c274bf631c3609f22dd895f37aca82f4..e655e6e91c1e68b26385db441c2849aa7f78d789 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorBridge700.java
+@@ -19,26 +19,85 @@ import java.util.regex.Pattern;
+ /** User-initiated launch only. No account database, secret, screen or TOTP access. */
+ public final class AuthenticatorBridge700 {
+  public static final String GOOGLE="com.google.android.apps.authenticator2", MICROSOFT="com.azure.authenticator";
+- private static final Pattern POSITIVE=Pattern.compile("(?iu)(?:\\b(?:otp|totp|2fa|mfa|authenticator)\\b|one[ -]?time(?:[ -]?(?:code|password))?|verification[ -]?code|authentication[ -]?code|two[ -]?(?:step|factor)|codice(?: di)? (?:verifica|autenticazione|monouso)|codice (?:a|di) (?:6|sei|8|otto) cifre)");
+- private static final Pattern NEGATIVE=Pattern.compile("(?iu)codice (?:fiscale|postale|cliente|prodotto|sconto|articolo)|postal|zip code|coupon|promo code|cvv|cvc|card security|sicurezza della carta");
++ private static final Pattern POSITIVE=Pattern.compile("(?iu)(?:\\b(?:otp|totp|2fa|mfa|authenticator)\\b|\\bone[ -]?time(?:[ -]?(?:code|password))?\\b|verification[ -]?code|authentication[ -]?code|two[ -]?(?:step|factor)|codice(?: di)? (?:verifica|autenticazione|monouso)|codice (?:a|di) (?:6|sei|8|otto) cifre)");
++ private static final Pattern NEGATIVE=Pattern.compile("(?iu)codice (?:fiscale|postale|cliente|prodotto|sconto|articolo)|postal|zip code|coupon|promo code|cvv|cvc|card security|card verification|verification (?:code )?(?:of|for) (?:the )?card|(?:sicurezza|verifica) (?:della |della tua )?carta");
+  private static final Pattern REDEEM=Pattern.compile("(?iu)\\b(?:riscatt(?:o|a|are|abile)|buon[oi](?: regalo| acquisto| sconto)|voucher|redeem(?:able|ing)?|redemption|coupons?|promo(?:zional[ei]|tional)?|gift ?(?:cards?|code)|car(?:ta|te) regalo|discount|sconto|product key|chiave prodotto|codice prodotto|codice psn|psn code|prepaid code|codice prepagato)\\b");
+  public static boolean redemption(EditorInfo e){return e!=null&&REDEEM.matcher(labels(e)).find();}
+  private EditorInfo dismissed;
+  private String cachedPackage;private boolean available;private long checked=-30000;
++ private static final Pattern EXTRA_CODE=Pattern.compile("(?iu)\\b(?:2sv|two step verification|verification token|auth code|verifica (?:in|a) (?:due|2) passaggi|autenticazione a (?:due|2) fattori|codice dell['’]app di autenticazione)\\b");
++ private static final Pattern CHANNEL=Pattern.compile("(?iu)\\b(?:sms|whats ?app|e ?mail|posta elettronica|text message|messaggio)\\b");
++ private static final Pattern CODE_WORD=Pattern.compile("(?iu)\\b(?:code|codice|otp|verification|verifica)\\b");
++ private static final Pattern CAMEL=Pattern.compile("([a-z])([A-Z])"),ACRONYM=Pattern.compile("([A-Z]+)([A-Z][a-z])");
++ private static final Pattern SEPARATORS=Pattern.compile("[\\s\\p{Z}\\p{Pd}_]+");
++ private static final Pattern SHORT_ID=Pattern.compile("(?iu)\\b(otp|totp|mfa|2fa|2sv)(?=code\\b|token\\b|input\\b|field\\b|digit\\b|[0-9]+\\b)");
++ private static String normalize(CharSequence value){
++  if(value==null)return "";
++  String s=CAMEL.matcher(value).replaceAll("$1 $2");
++  s=ACRONYM.matcher(s).replaceAll("$1 $2");
++  s=SHORT_ID.matcher(s).replaceAll("$1 ");
++  return SEPARATORS.matcher(s).replaceAll(" ").trim();
++ }
++ private static String labels(EditorInfo e){return normalize(e.hintText)+" "+normalize(e.fieldName);}
++ private static boolean eligible(EditorInfo e){
++  if(e==null||e.inputType==InputType.TYPE_NULL||(e.imeOptions&EditorInfo.IME_MASK_ACTION)==EditorInfo.IME_ACTION_SEARCH
++      ||AutofillFieldPolicy.nonLoginLabel(e.hintText)
++      ||AutofillFieldPolicy.nonLoginLabel(e.fieldName))return false;
++  int kind=e.inputType&InputType.TYPE_MASK_CLASS;
++  if(kind==InputType.TYPE_CLASS_NUMBER)return (e.inputType&(InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED))==0;
++  if(kind==InputType.TYPE_CLASS_PHONE)return true;
++  if(kind!=InputType.TYPE_CLASS_TEXT)return false;
++  int v=e.inputType&InputType.TYPE_MASK_VARIATION;
++  if(v!=InputType.TYPE_TEXT_VARIATION_NORMAL&&v!=InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
++      &&v!=InputType.TYPE_TEXT_VARIATION_PASSWORD&&v!=InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
++      &&v!=InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD&&v!=InputType.TYPE_TEXT_VARIATION_FILTER)return false;
++  return true;
++ }
++ private static boolean excluded(String text){return REDEEM.matcher(text).find()||NEGATIVE.matcher(text).find();}
++ private static boolean delivered(String text){return CHANNEL.matcher(text).find()&&CODE_WORD.matcher(text).find();}
+  public static boolean codeField(EditorInfo e){
+-  if(e==null||e.inputType==InputType.TYPE_NULL||AutofillFieldPolicy.nonLoginLabel(e.hintText)||AutofillFieldPolicy.nonLoginLabel(e.fieldName))return false;
+-  String labels=labels(e);
+-  return !REDEEM.matcher(labels).find()&&!NEGATIVE.matcher(labels).find()&&(POSITIVE.matcher(labels).find()||messageCodeField(e));
++  if(!eligible(e))return false;
++  String text=labels(e);
++  return !excluded(text)&&(POSITIVE.matcher(text).find()||EXTRA_CODE.matcher(text).find()||delivered(text));
+  }
+  /** Delivery hints belong to the field, not to arbitrary text elsewhere on screen. */
+  public static boolean messageCodeField(EditorInfo e){
+-  if(e==null||e.inputType==InputType.TYPE_NULL||AutofillFieldPolicy.nonLoginLabel(e.hintText)||AutofillFieldPolicy.nonLoginLabel(e.fieldName))return false;
++  if(!eligible(e))return false;
+   String text=labels(e);
+-  return !REDEEM.matcher(text).find()&&!NEGATIVE.matcher(text).find()
+-    && Pattern.compile("(?iu)\\b(?:sms|whats ?app|e ?mail|posta elettronica|text message|messaggio)\\b").matcher(text).find()
+-    && Pattern.compile("(?iu)\\b(?:code|codice|otp|verification|verifica)\\b").matcher(text).find();
++  return !excluded(text)&&delivered(text);
++ }
++ // Sony may draw the label outside a text editor. This is only an invitation to
++ // open an app. Never use it to identify OTPs, read messages or transform a paste.
++ static boolean playStationShortcut(EditorInfo e){
++  if(e==null||!"com.scee.psxandroid".equals(e.packageName)||!eligible(e)
++      ||(e.inputType&InputType.TYPE_MASK_CLASS)!=InputType.TYPE_CLASS_TEXT
++      ||(e.inputType&(InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE
++         |InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_AUTO_CORRECT))!=0
++      ||e.initialSelStart>0||e.initialSelEnd>0)return false;
++  int v=e.inputType&InputType.TYPE_MASK_VARIATION;
++  if(v!=InputType.TYPE_TEXT_VARIATION_NORMAL&&v!=InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)return false;
++  int action=e.imeOptions&EditorInfo.IME_MASK_ACTION;
++  if(action==EditorInfo.IME_ACTION_SEND||action==EditorInfo.IME_ACTION_PREVIOUS)return false;
++  String button=normalize(e.actionLabel);
++  boolean verify=button.matches("(?iu)verifica|verify");
++  if(!verify&&(!button.isEmpty()||!(action==EditorInfo.IME_ACTION_GO||action==EditorInfo.IME_ACTION_NEXT
++      ||(action==EditorInfo.IME_ACTION_DONE&&v==InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT))))return false;
++  return normalize(e.hintText).matches("(?iu)(?:codice|code|[•*·]{6})?")
++      &&normalize(e.fieldName).matches("(?iu)(?:(?:code|codice|input|text field|edit text|input field|text input|field)(?: ?[0-9]+)?)?");
++ }
++ static boolean offerShortcut(Context c,EditorInfo e,boolean provider){
++  if(e==null||!KeyAntPrefs.bool(c,"authenticator_pill",true))return false;
++  boolean explicit=codeField(e);
++  if(explicit&&messageCodeField(e))return false;
++  // A real inline provider takes precedence over the ambiguous Sony heuristic.
++  if(!explicit){
++   boolean numeric=numericCandidate(e,provider)&&KeyAntPrefs.bool(c,"authenticator_numeric_fallback",true);
++   boolean sony=!provider&&playStationShortcut(e)&&KeyAntPrefs.bool(c,"authenticator_playstation",true);
++   if(!numeric&&!sony)return false;
++  }
++  if((Settings.getValues().mIncognitoModeEnabled||privateField(e))&&!KeyAntPrefs.bool(c,"authenticator_private",true))return false;
++  return unlocked(c);
+  }
+- private static String labels(EditorInfo e){return (String.valueOf(e.hintText)+" "+String.valueOf(e.fieldName)).replaceAll("([a-z])([A-Z])","$1 $2").replaceAll("([A-Z]+)([A-Z][a-z])","$1 $2").replace('_',' ').replace('-',' ');}
+  /** A shortcut candidate, NOT evidence that an unlabelled numeric password is an OTP.
+   * Apps often expose segmented verification fields only as numberPassword. Keep the
+   * credential provider available; never use this heuristic to insert or normalize text. */
+@@ -47,7 +106,11 @@ public final class AuthenticatorBridge700 {
+   if(e==null||(e.inputType&InputType.TYPE_MASK_CLASS)!=InputType.TYPE_CLASS_NUMBER
+     ||(e.inputType&(InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED))!=0
+     ||(!providerPresent&&(e.inputType&InputType.TYPE_MASK_VARIATION)!=InputType.TYPE_NUMBER_VARIATION_PASSWORD))return false;
+-  if(AutofillFieldPolicy.nonLoginLabel(e.fieldName)||AutofillFieldPolicy.nonLoginLabel(e.hintText))return false;
++  if(!eligible(e))return false;
++  // A descriptive resource ID counts even when the box has no visible hint.
++  String id=normalize(e.fieldName);
++  if(!id.isEmpty()&&!id.matches("(?iu)(?:(?:security |access )?code|codice(?: di (?:sicurezza|accesso))?|password|(?:digit|cifra|field|input|text field|edit text|input field|text input|box|cell|segment|number|numero)(?: ?[0-9]+)?(?: (?:of|di) [0-9]+)?|[0-9]+)")
++      &&!codeField(e))return false;
+   String label=labels(e);
+   if(REDEEM.matcher(label).find()||NEGATIVE.matcher(label).find()||Pattern.compile("(?iu)\\b(?:pin|puk|iban|carta|card|conto|account number|peso|weight|ripetizioni|reps)\\b").matcher(label).find())return false;
+   String hint=e.hintText==null?"":e.hintText.toString().trim();
+@@ -89,11 +152,9 @@ public final class AuthenticatorBridge700 {
+  public View suggestion(LatinIME ime){return suggestion(ime,false);}
+  public View suggestion(LatinIME ime,boolean providerPresent){
+   EditorInfo e=ime.getCurrentInputEditorInfo();
+-  if(!ime.keyAntAccessMode706().equals("auto")||e==dismissed||messageCodeField(e)||!(codeField(e)||(KeyAntPrefs.bool(ime,"authenticator_numeric_fallback",true)&&numericCandidate(e,providerPresent)))||!unlocked(ime)||!KeyAntPrefs.bool(ime,"authenticator_pill",true))return null;
+-  boolean privacy=Settings.getValues().mIncognitoModeEnabled||privateField(e);
+-  if(privacy&&!KeyAntPrefs.bool(ime,"authenticator_private",true))return null;
++  if(!ime.keyAntAccessMode706().equals("auto")||e==dismissed||!offerShortcut(ime,e,providerPresent))return null;
+   String pkg=selected(ime);if(!installed(ime,pkg))return null;
+-  return pill(ime,name(ime,pkg),()->{if(ime.getCurrentInputEditorInfo()==e&&KeyAntPrefs.bool(ime,"authenticator_pill",true)&&(!privacy||KeyAntPrefs.bool(ime,"authenticator_private",true)))open(ime);},()->{dismissed=e;ime.showKeyAntTools();},()->settings(ime));
++  return pill(ime,name(ime,pkg),()->{if(ime.getCurrentInputEditorInfo()==e&&e!=dismissed&&ime.keyAntAccessMode706().equals("auto")&&offerShortcut(ime,e,providerPresent)&&pkg.equals(selected(ime)))open(ime);},()->{dismissed=e;ime.showKeyAntTools();},()->settings(ime));
+  }
+  public void resetDismissal(){dismissed=null;}
+  public static View pill(Context c,String label,Runnable open,Runnable dismiss,Runnable settings){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt
+index d6f2387650a52b264a01a34800332ea98ed1804a..0b1f71bf35ea9e1ccd5be7ead9a5184b5a5ab387 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AuthenticatorSettings700.kt
+@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
+  StudioCard{
+   Toggle("Pillola Authenticator","authenticator_pill",true,"Compare nei campi per codici e nei campi numerici protetti non descritti. Il pulsante a destra alterna Authenticator e gestore password; i codici già copiati hanno la precedenza.")
+   Toggle("Authenticator nei campi numerici non descritti","authenticator_numeric_fallback",true,"Offre l’alternativa nei campi numerici protetti o quando il gestore password invia una proposta. Non tratta ogni numero come codice e non inserisce nulla da solo.")
++  Toggle("Authenticator in PS App","authenticator_playstation",true,"Propone l’apertura anche in alcuni campi di testo senza etichetta con freccia avanti. Se compare fuori dal login puoi disattivare solo questa opzione.")
+   Choice("App Authenticator","authenticator_app",AuthenticatorBridge700.GOOGLE,apps)
+   Choice("Apertura Authenticator","authenticator_window","compact",listOf("compact" to "Finestra compatta · se supportata","normal" to "Apertura normale"))
+   Toggle("Authenticator anche in incognito","authenticator_private",true,"Mostra solo il collegamento all’app, senza leggere account o codici. L’inserimento dagli appunti segue le sue impostazioni separate.")
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java b/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java
+index 85fc2476705c60265caa4794e2b5758918cd0969..92aa65511252fdba8c348282759151fcc64bac75 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AutofillActions648.java
+@@ -27,11 +27,8 @@ public final class AutofillActions648 {
+         int ink = Settings.getValues().mColors.get(ColorType.KEY_TEXT);
+         int size = Math.round(21 * ime.getResources().getDisplayMetrics().density);
+         Runnable showAuth = () -> {
+-            if (ime.getCurrentInputEditorInfo() != editor || AuthenticatorBridge700.redemption(editor) || AuthenticatorBridge700.messageCodeField(editor)) return;
+-            if ((!AuthenticatorBridge700.codeField(editor) && !KeyAntPrefs.bool(ime,"authenticator_numeric_fallback",true))
+-                || !KeyAntPrefs.bool(ime,"authenticator_pill",true)
+-                || ((Settings.getValues().mIncognitoModeEnabled || AuthenticatorBridge700.privateField(editor))
+-                && !KeyAntPrefs.bool(ime,"authenticator_private",true))) return;
++            if (ime.getCurrentInputEditorInfo() != editor || !ime.keyAntAccessMode706().equals("auto")
++                || !AuthenticatorBridge700.offerShortcut(ime,editor,true)) return;
+             host.removeAllViews();host.addView(authenticator,new FrameLayout.LayoutParams(-1,-1));
+         };
+         authSwitch.setImageDrawable(new ToolbarIcon("password",ink,size));
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/AccessMatrix723Test.java b/app/src/test/java/helium314/keyboard/keyforma/AccessMatrix723Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2323a0b19e31bc5b6a91f8bee6910df0ba416446
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/AccessMatrix723Test.java
+@@ -0,0 +1,159 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.os.Looper;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.inputmethod.*;
++import android.widget.inline.InlineContentView;
++import android.content.Context;
++import helium314.keyboard.latin.LatinIME;
++import helium314.keyboard.latin.InputAttributes;
++import helium314.keyboard.latin.settings.Settings;
++import java.util.*;
++import java.util.function.Consumer;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import static android.text.InputType.*;
++import static android.view.inputmethod.EditorInfo.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++/** Synthetic editors and callbacks. No accounts, app data, provider secrets or real notifications. */
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class AccessMatrix723Test {
++    static final String PS="com.scee.psxandroid";
++    static final String[] PACKAGES={PS,"com.android.chrome","com.sec.android.app.sbrowser","org.mozilla.firefox",
++        "com.microsoft.emmx","com.whatsapp","org.telegram.messenger","com.instagram.android","com.twitter.android",
++        "com.facebook.katana","com.discord","com.google.android.gm","com.microsoft.office.outlook",
++        "com.paypal.android.p2pmobile","com.myklarnamobile","com.google.android.apps.messaging",
++        "com.safeincloud.free","com.openai.chatgpt","com.amazon.mShop.android.shopping","example.browser.webview"};
++    static final int WEB=TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_EDIT_TEXT;
++    static final int PASS=TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_PASSWORD;
++    static final int NUM=TYPE_CLASS_NUMBER;
++    static final int PIN=NUM|TYPE_NUMBER_VARIATION_PASSWORD;
++    static final int EMAIL=TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS;
++    final KeyAntAccess704Test ui=new KeyAntAccess704Test();
++    KeyAnt702Test f;LatinIME ime;
++    @Before public void setup(){ui.setup();f=ui.getF();ime=f.getIme();}
++    @After public void close(){ui.close();}
++    EditorInfo field(String pkg,int type,String hint,String id,int opts){
++        EditorInfo e=new EditorInfo();e.packageName=pkg;e.inputType=type;e.hintText=hint;e.fieldName=id;
++        e.imeOptions=opts;e.initialSelStart=e.initialSelEnd=0;return e;
++    }
++    void focus(EditorInfo e){
++        doReturn(e).when(ime).getCurrentInputEditorInfo();
++        doReturn(mock(InputConnection.class)).when(ime).getCurrentInputConnection();
++        ime.setNeutralSuggestionStrip();
++    }
++    View auth(){return f.getStrip().findViewWithTag("keyant-authenticator");}
++    void idle(){Shadows.shadowOf(Looper.getMainLooper()).idle();}
++    void matrix(String name,List<String> bad,int n){
++        System.out.println(name+" "+n+" mismatches "+bad.size());
++        assertTrue(name+" "+bad.subList(0,Math.min(12,bad.size())),bad.isEmpty());
++    }
++    @Test public void verificationDeliveryAndCredentialMatrix(){
++        List<String> bad=new ArrayList<>();int n=0;
++        for(String pkg:PACKAGES)for(boolean priv:new boolean[]{false,true})for(boolean provider:new boolean[]{false,true})
++        for(int type:new int[]{WEB,NUM,PASS,PIN})for(boolean useId:new boolean[]{false,true})
++        for(String s:new String[]{"OTP","verificationCode","mfaCode","2FA","one‑time password","Codice di verifica",
++                "verification_token","codice di autenticazione","TOTP","2svCode","OTP via SMS","emailVerificationCode",
++                "Codice via WhatsApp","codice via e-mail","smsOTP","OTP via posta elettronica"}){
++            EditorInfo e=field(pkg,type,useId?null:s,useId?s:null,IME_ACTION_GO|(priv?IME_FLAG_NO_PERSONALIZED_LEARNING:0));
++            boolean message=s.matches("(?iu).*(sms|email|whatsapp|e-mail|posta elettronica).*");
++            n++;
++            if(!AuthenticatorBridge700.codeField(e)||AuthenticatorBridge700.messageCodeField(e)!=message||
++               AuthenticatorBridge700.offerShortcut(ime,e,provider)==message||AutofillFieldPolicy.passwordShortcut(e)
++               ||!"001234".equals(CopiedCode.forEditor("001 234",e)))bad.add(s+"/"+type);
++        }
++        matrix("verification",bad,n);
++    }
++    @Test public void ambiguousAndContradictoryLabels(){
++        List<String> bad=new ArrayList<>();int n=0;
++        for(String pkg:PACKAGES)for(boolean priv:new boolean[]{false,true})for(boolean provider:new boolean[]{false,true})
++        for(boolean useId:new boolean[]{false,true})for(int type:new int[]{WEB,NUM,PIN})
++        for(String s:new String[]{"Codice fiscale","Codice postale","Codice promozionale","CVV","CVC","IBAN","PIN",
++                "coupon","Quantità","Importo","Prezzo","Peso","Ripetizioni","Numero carta","accountNumber","credit card verification code",
++                "Codice di verifica della carta","Numero ordine","orderId","shippingCode","phoneNumber","Data di nascita","CAP",
++                "address","username","Email","searchQuery","messageInput","comment","passwordHint","postalCode","taxId","discountCode",
++                "giftCard","redeemCode","prepaidCode","codiceCliente","ID cliente","cardExpiry","timestamp","Numero di telefono","phoneTime","verification code for card","searchField"}){
++            EditorInfo e=field(pkg,type,useId?null:s,useId?s:null,IME_ACTION_GO|(priv?IME_FLAG_NO_PERSONALIZED_LEARNING:0));
++            n++;
++            if(AuthenticatorBridge700.codeField(e)||AuthenticatorBridge700.offerShortcut(ime,e,provider)||
++               !"001 234".equals(CopiedCode.forEditor("001 234",e)))bad.add(s+"/"+type+"/"+provider);
++        }
++        matrix("unrelated",bad,n);
++    }
++    @Test public void noGuessOnOrdinaryEditorsEvenWithMisleadingIds(){
++        int n=0;List<String> bad=new ArrayList<>();
++        for(String pkg:PACKAGES)for(String id:new String[]{"otp","verificationCode","twoFactor","mfa","smsCode","2sv","code",""})
++        for(int type:new int[]{TYPE_NULL,EMAIL,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_URI,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_EMAIL_SUBJECT,
++                    TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_SHORT_MESSAGE,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_LONG_MESSAGE,
++                    TYPE_CLASS_DATETIME,NUM|TYPE_NUMBER_FLAG_DECIMAL,NUM|TYPE_NUMBER_FLAG_SIGNED})
++        for(int action:new int[]{IME_ACTION_GO,IME_ACTION_SEND,IME_ACTION_SEARCH,IME_ACTION_NEXT}){
++            EditorInfo e=field(pkg,type,null,id,action);n++;
++            if(AuthenticatorBridge700.offerShortcut(ime,e,true)||AuthenticatorBridge700.codeField(e))bad.add(id+"/"+type);
++        }
++        matrix("incompatible",bad,n);
++    }
++    @Test public void segmentedFieldsKeepTheNumericOptionAndSeparateProvider(){
++        int n=0;List<String> bad=new ArrayList<>();
++        for(String pkg:PACKAGES)for(int type:new int[]{NUM,PIN})for(boolean provider:new boolean[]{true,false})
++        for(int i=1;i<=8;i++)for(String stem:new String[]{"digit","box","input","cifra","segment","cell"}){
++            EditorInfo e=field(pkg,type,null,stem+i,IME_ACTION_NEXT);n++;
++            if(AuthenticatorBridge700.offerShortcut(ime,e,provider)!=(type==PIN||provider)
++                ||AuthenticatorBridge700.codeField(e)||!"012 345".equals(CopiedCode.forEditor("012 345",e)))bad.add(stem+i);
++        }
++        matrix("segments",bad,n);
++    }
++    @Test public void appSwitchesAndLateLaunchOnTheActualStrip(){
++        int n=0;
++        for(String pkg:PACKAGES){
++            focus(field(pkg,EMAIL,"Email",null,IME_ACTION_NEXT));assertNull(auth());n++;
++            focus(field(pkg,PASS,"Password",null,IME_ACTION_GO));assertNull(auth());
++            assertTrue(ui.labels(ui.visible()).contains("SafeInCloud"));n++;
++            focus(field(pkg,WEB,null,"mfaCode",IME_ACTION_GO));assertNotNull(auth());n++;
++            View detached=((ViewGroup)((ViewGroup)auth()).getChildAt(1)).getChildAt(0);
++            focus(field(pkg,NUM,"Codice via SMS",null,IME_ACTION_DONE));assertNull(auth());
++            assertNotNull(f.getStrip().findViewWithTag("keyant-message-codes"));n++;
++            focus(field(pkg,WEB,"Cerca",null,IME_ACTION_SEARCH));assertNull(auth());n++;
++            focus(field(pkg,WEB,null,null,IME_ACTION_GO));assertEquals(PS.equals(pkg),auth()!=null);n++;
++            focus(field(pkg,WEB,"Messaggio",null,IME_ACTION_SEND));assertNull(auth());n++;
++            detached.performClick();
++        }
++        assertNull(Shadows.shadowOf((android.app.Application)f.getC()).getNextStartedActivity());
++        verify(ime,never()).onTextInput(anyString());
++        System.out.println("strip "+n);
++    }
++    Consumer<InlineContentView> late;
++    InlineContentView delay(){
++        InlineContentView provider=ReflectionHelpers.callConstructor(InlineContentView.class,
++            ReflectionHelpers.ClassParameter.from(Context.class,f.getC()));
++        InlineSuggestion suggestion=mock(InlineSuggestion.class);
++        doAnswer(call->{late=call.getArgument(3);return null;}).when(suggestion).inflate(any(),any(),any(),any());
++        ui.response(suggestion);return provider;
++    }
++    @Test public void delayedInlineReplacesOnlyAmbiguousShortcutAndReturns(){
++        focus(field(PS,WEB,null,null,IME_ACTION_GO));assertNotNull(auth());
++        InlineContentView provider=delay();assertNotNull(auth());
++        late.accept(provider);idle();assertNull(auth());
++        assertSame(f.getStrip().getRootView(),provider.getRootView());
++        ui.response(null);idle();assertNotNull(auth());
++        provider=delay();focus(field("com.whatsapp",WEB,"Messaggio",null,IME_ACTION_SEND));
++        late.accept(provider);idle();assertNull(auth());assertFalse(provider.isAttachedToWindow());assertNotSame(f.getStrip().getRootView(),provider.getRootView());
++        verify(ime,never()).onTextInput(anyString());
++    }
++    @Test public void ambiguousPrivateFieldNeverAuthorizesNotificationCode(){
++        EditorInfo e=field(PS,WEB,null,null,IME_ACTION_NEXT|IME_FLAG_NO_PERSONALIZED_LEARNING);
++        Settings.getInstance().loadSettings(f.getC(),Locale.ITALIAN,new InputAttributes(e,false,f.getC().getPackageName()));
++        focus(e);assertNotNull(auth());assertFalse(ime.keyAntVerificationField706());
++        OtpStore.offer("000713");idle();ime.refreshKeyAntExternalSuggestions();
++        assertNotNull(auth());assertFalse(ui.labels(ui.visible()).contains("000713"));
++        verify(ime,never()).onTextInput(anyString());
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt723Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt723Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..053ef2a4236ea1c91d6b8725c268292b9e60169e
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt723Test.java
+@@ -0,0 +1,176 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.app.Application;
++import android.app.KeyguardManager;
++import android.content.ClipData;
++import android.os.Looper;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.inputmethod.EditorInfo;
++import android.view.inputmethod.InputConnection;
++import helium314.keyboard.latin.LatinIME;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import static android.text.InputType.*;
++import static android.view.inputmethod.EditorInfo.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAnt723Test {
++    private static final String PS="com.scee.psxandroid";
++    private static final int WEB=TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_EDIT_TEXT;
++    private static final int PASS=TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_PASSWORD;
++    private final KeyAntAccess704Test ui=new KeyAntAccess704Test();
++    private KeyAnt702Test f;
++    private LatinIME ime;
++    @Before public void setup(){ui.setup();f=ui.getF();ime=f.getIme();}
++    @After public void close(){ui.close();}
++    private EditorInfo editor(int type,String hint,int action){
++        EditorInfo e=new EditorInfo();
++        e.packageName=PS;e.inputType=type;e.hintText=hint;e.imeOptions=action;
++        e.initialSelStart=e.initialSelEnd=0;
++        return e;
++    }
++    private void focus(EditorInfo e){
++        doReturn(e).when(ime).getCurrentInputEditorInfo();
++        doReturn(mock(InputConnection.class)).when(ime).getCurrentInputConnection();
++        ime.setNeutralSuggestionStrip();
++    }
++    private View auth(){return f.getStrip().findViewWithTag("keyant-authenticator");}
++    private View chip(View row){return ((ViewGroup)((ViewGroup)row).getChildAt(1)).getChildAt(0);}
++    private void option(String name,boolean value){
++        KeyAntPrefs.get(ime).edit().putBoolean("ka_authenticator_"+name,value).apply();
++        ime.refreshKeyAntExternalSuggestions();
++    }
++    @Test public void sonyFromEmailToPasswordToVerificationAndBack(){
++        focus(editor(TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,"Email",IME_ACTION_NEXT));
++        assertNull(auth());
++        focus(editor(PASS,"Password",IME_ACTION_GO));
++        assertNull(auth());assertTrue(ui.labels(ui.visible()).contains("SafeInCloud"));
++        focus(editor(WEB,"Codice di verifica",IME_ACTION_GO));
++        assertNotNull(auth());assertTrue(ui.labels(auth()).contains("Google Authenticator"));
++        focus(editor(WEB,null,IME_ACTION_NEXT));
++        assertNotNull(auth());assertFalse(ime.keyAntVerificationField706());
++        ui.response(null);assertNotNull(auth());
++        focus(editor(TYPE_CLASS_TEXT,"Messaggio",IME_ACTION_NEXT));
++        assertNull(auth());verify(ime,never()).onTextInput(anyString());
++    }
++    @Test public void sonyAlphabeticFallbackNeverConfersOtpPrivileges(){
++        for(int type:new int[]{WEB,TYPE_CLASS_TEXT,WEB|TYPE_TEXT_FLAG_NO_SUGGESTIONS})
++            for(int action:new int[]{IME_ACTION_GO,IME_ACTION_NEXT})
++                for(String id:new String[]{null,"","input","input1","textField","code"}){
++                    EditorInfo e=editor(type,null,action);e.fieldName=id;
++                    assertTrue(AuthenticatorBridge700.playStationShortcut(e));
++                    assertFalse(AuthenticatorBridge700.codeField(e));
++                    assertEquals("001 234",CopiedCode.forEditor("001 234",e));
++                    assertFalse(AuthenticatorBridge700.offerShortcut(ime,e,true));
++                }
++        EditorInfo e=editor(WEB,null,IME_ACTION_DONE);
++        assertTrue(AuthenticatorBridge700.playStationShortcut(e));
++        e.imeOptions=IME_ACTION_UNSPECIFIED;
++        assertFalse(AuthenticatorBridge700.playStationShortcut(e));
++        e.actionLabel="Verifica";assertTrue(AuthenticatorBridge700.playStationShortcut(e));
++        e.initialSelEnd=1;assertFalse(AuthenticatorBridge700.playStationShortcut(e));
++    }
++    @Test public void fieldNamesWithoutVisibleHintWorkAcrossApps(){
++        for(String pkg:new String[]{PS,"com.android.chrome","com.whatsapp","org.example"})
++            for(String label:new String[]{"2sv","2SVCode","totpInput","otp1","mfa_token","authCode","one‑time‑code",
++                    "twoStepVerificationCode","codice_di_verifica","codice  di  verifica","verifica in 2 passaggi",
++                    "autenticazione a due fattori","verificationToken","codice dell’app di autenticazione"})
++                for(int type:new int[]{WEB,TYPE_CLASS_NUMBER,PASS,TYPE_CLASS_PHONE}){
++                    EditorInfo e=editor(type,null,IME_ACTION_DONE);
++                    e.packageName=pkg;e.fieldName=label;
++                    assertTrue(label,AuthenticatorBridge700.codeField(e));
++                    assertTrue(label,AuthenticatorBridge700.offerShortcut(ime,e,false));
++                    assertFalse(label,AutofillFieldPolicy.passwordShortcut(e));
++                }
++    }
++    @Test public void ordinaryAndPrivateEditorsDoNotInheritTheShortcut(){
++        for(String pkg:new String[]{null,"com.scee.psxandroid.test","com.whatsapp","com.android.chrome","com.instagram.android","com.twitter.android"}){
++            EditorInfo e=editor(WEB,null,IME_ACTION_GO);e.packageName=pkg;
++            assertFalse(AuthenticatorBridge700.offerShortcut(ime,e,false));
++        }
++        for(int type:new int[]{TYPE_NULL,TYPE_CLASS_NUMBER,TYPE_CLASS_PHONE,TYPE_CLASS_DATETIME,PASS,
++                TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_PASSWORD,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
++                TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_EMAIL_ADDRESS,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
++                TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_EMAIL_SUBJECT,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_URI,
++                TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_SHORT_MESSAGE,TYPE_CLASS_TEXT|TYPE_TEXT_VARIATION_LONG_MESSAGE,
++                WEB|TYPE_TEXT_FLAG_AUTO_CORRECT,WEB|TYPE_TEXT_FLAG_MULTI_LINE,WEB|TYPE_TEXT_FLAG_CAP_SENTENCES}){
++            assertFalse("type "+type,AuthenticatorBridge700.offerShortcut(ime,editor(type,null,IME_ACTION_GO),false));
++        }
++        for(int action:new int[]{IME_ACTION_SEARCH,IME_ACTION_SEND,IME_ACTION_PREVIOUS,IME_ACTION_NONE})
++            assertFalse(AuthenticatorBridge700.playStationShortcut(editor(WEB,null,action)));
++        for(String label:new String[]{"Account","password","login","search","Nome utente","onlineId","PSN code","voucher",
++                "Codice promozionale","Codice fiscale","CAP","carta","PIN","indirizzo","messaggio","CVV","Email","commento"}){
++            EditorInfo e=editor(WEB,label,IME_ACTION_GO);
++            assertFalse(label,AuthenticatorBridge700.offerShortcut(ime,e,false));
++            e.fieldName=label;e.hintText=null;
++            assertFalse(label,AuthenticatorBridge700.offerShortcut(ime,e,false));
++        }
++    }
++    @Test public void privateSettingAndSeparateSwitchAreLive(){
++        EditorInfo e=editor(WEB,null,IME_ACTION_GO|IME_FLAG_NO_PERSONALIZED_LEARNING);
++        focus(e);assertNotNull(auth());
++        option("private",false);assertNull(auth());
++        option("private",true);assertNotNull(auth());
++        option("playstation",false);assertNull(auth());
++        e.hintText="Codice di verifica";ime.refreshKeyAntExternalSuggestions();assertNotNull(auth());
++        option("pill",false);assertNull(auth());
++    }
++    @Test public void dismissAndOldTapCannotOpenAuthenticatorInAnotherField(){
++        focus(editor(WEB,null,IME_ACTION_GO));
++        View original=auth();assertNotNull(original);
++        ((ViewGroup)original).getChildAt(0).performClick();
++        ime.refreshKeyAntExternalSuggestions();assertNull(auth());
++        chip(original).performClick();
++        focus(editor(WEB,null,IME_ACTION_GO));assertNotNull(auth());
++        View old=chip(auth());
++        focus(editor(PASS,"Password",IME_ACTION_GO));old.performClick();
++        assertNull(Shadows.shadowOf((Application)f.getC()).getNextStartedActivity());
++        verify(ime,never()).onTextInput(anyString());
++    }
++    @Test public void deviceLockBlocksOldAndNewLaunch(){
++        focus(editor(WEB,null,IME_ACTION_NEXT));View old=chip(auth());
++        var lock=Shadows.shadowOf(ime.getSystemService(KeyguardManager.class));
++        lock.setIsDeviceLocked(true);
++        try{
++            old.performClick();ime.refreshKeyAntExternalSuggestions();
++            assertNull(Shadows.shadowOf((Application)f.getC()).getNextStartedActivity());
++            assertNull(new AuthenticatorBridge700().suggestion(ime));
++        } finally {lock.setIsDeviceLocked(false);}
++    }
++    @Test public void receivedCodeRouteBeatsAuthenticator(){
++        for(String hint:new String[]{"Codice via SMS","Codice via WhatsApp","Codice via e-mail","emailVerificationCode"}){
++            focus(editor(WEB,hint,IME_ACTION_GO));
++            assertNull(auth());assertNotNull(hint,f.getStrip().findViewWithTag("keyant-message-codes"));
++        }
++        verify(ime,never()).onTextInput(anyString());
++    }
++    @Test public void copiedCodeOnReturnWinsAndNeedsOneTap(){
++        focus(editor(WEB,null,IME_ACTION_GO));chip(auth()).performClick();
++        assertEquals(AuthenticatorBridge700.GOOGLE,Shadows.shadowOf((Application)f.getC()).getNextStartedActivity().getComponent().getPackageName());
++        f.getClipboard().setPrimaryClip(ClipData.newPlainText("test","001234"));
++        ReflectionHelpers.setField(f.getClipboard().getPrimaryClip().getDescription(),"mTimeStamp",System.currentTimeMillis());
++        f.getHistory().refreshPrimaryClip();
++        Shadows.shadowOf(Looper.getMainLooper()).idle();
++        focus(editor(WEB,null,IME_ACTION_GO));
++        assertTrue(ui.visible() instanceof PastePill);
++        verify(ime,never()).onTextInput(anyString());
++        chip(ui.visible()).performClick();verify(ime).onTextInput("001234");
++    }
++    @Test public void redeemAndLoginInSamePackageStaySeparate(){
++        focus(editor(WEB,null,IME_ACTION_GO));assertNotNull(auth());
++        EditorInfo e=editor(WEB,"Inserisci il codice promozionale di 12 caratteri",IME_ACTION_GO);
++        focus(e);assertNull(auth());assertFalse(ime.keyAntVerificationField706());
++        assertEquals("AB12CD34EF56",CopiedCode.forEditor("AB12-CD34-EF56",e));
++        focus(editor(WEB,"Codice di verifica",IME_ACTION_GO));assertNotNull(auth());
++        verify(ime,never()).onTextInput(anyString());
++    }
++}
+diff --git a/gradle/keyant-0723.gradle b/gradle/keyant-0723.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..79f8e81f0e67b2aca370fd0e281879fae38a9de9
+--- /dev/null
++++ b/gradle/keyant-0723.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'AccessMatrix723Test,KeyAnt723Test,KeyAnt722Test,KeyAnt721Test,KeyAnt720Test,KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}

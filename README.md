@@ -1,3 +1,17 @@
+# KeyAnt 0.7.23
+
+**[Scarica KeyAnt 0.7.23 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.23/KeyAnt-0.7.23.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+- **PS App** può proporre Authenticator anche quando il modulo di verifica presenta una casella alfabetica senza etichetta. Tocca la pillola per aprire l’app scelta. Al ritorno, il codice copiato si incolla con un tocco.
+- **Appunti e codici → Authenticator in PS App** disattiva solo questa scorciatoia aggiuntiva. Se la pillola manca, prova **⋯ → Authenticator** nella disposizione predefinita.
+- In tutte le app KeyAnt riconosce altri nomi di verifica in due passaggi e distingue meglio gli identificativi di campi numerici, importi e codici delle carte. Restano le preferenze per incognito, codici ricevuti e gestore Android.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.23.md) · [Test](docs/TEST-0.7.23.json) · [Firma e integrità](releases/KeyAnt-0.7.23.json) · [Patch dalla 0.7.22](patches/KeyAnt-0.7.23-da-0.7.22.patch)
+
+---
+
 # KeyAnt 0.7.22
 
 **[Scarica KeyAnt 0.7.22 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.22/KeyAnt-0.7.22.apk)**
