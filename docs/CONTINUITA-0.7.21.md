@@ -26,6 +26,10 @@ L’origine esatta dell’avviso resta sconosciuta. Google documenta [finestre d
 
 Nessun tentativo di aggirare i controlli esterni. Se l’avviso ricompare, verificare chi lo emette e il testo esatto senza condividere dati finanziari. Lasciare attive le protezioni di sistema. Se necessario, usare temporaneamente la tastiera di sistema e rivolgersi all’assistenza di Klarna.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.21/KeyAnt-0.7.21.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.21, codice 148, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.20. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Verifiche e ripresa
 
 La selezione Gradle include i 777 metodi della 0.7.20 e sei prove dedicate. Verifiche di identificazione esatta, sette tipi di campo, ripristino delle preferenze, proprietà del flag di finestra, cambio di contesto durante lo scatto, incolla e OTP a ingresso simulato. Il test della pillola verifica la consegna alla funzione di inserimento della tastiera. Eseguiti anche 18.048 controlli di calendario e testo. Gli scenari Android usano Robolectric, senza transazioni, dispositivi reali o accesso ad account. Restano da verificare l’avviso reale sul Fold e la risposta delle app di destinazione.
