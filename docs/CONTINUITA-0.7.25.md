@@ -50,6 +50,10 @@ Luce sul vetro varia il pigmento del pannello senza aggiungere uno strato opaco.
 - Prove HTTPS anonime con termini generici su Google, Bing, DuckDuckGo, Wikizionario e API Wikipedia, tutte con risposta 200. La seconda richiesta Wikipedia ha restituito anche il riepilogo della pagina attesa. La visualizzazione dei risultati nella WebView sul Fold rimane da controllare.
 - Verificati rendering, ritorno a riposo del pulsante, aspetto chiaro e scuro, anteprime e configurazione del Maker. Da provare su dispositivo la resa One UI, la digitazione con uno storico reale, i fornitori di dettatura e traduzione con audio e modelli effettivi, i flussi delle app esterne e la ricezione di notifiche autentiche. Nessun account o contenuto personale usato nei test.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.25/KeyAnt-0.7.25.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.25, codice 152, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.24. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Ripresa e build
 
 Pacchetto it.keyant.keyboard, versione 0.7.25, codice 152. APK di 229323446 byte. SHA-256 `2aa9a8782133654dd800e031414fe58c1e7fad1725cedfb654b31c5419f0db65`. Albero sorgenti `c37ad9547790ba4921fe12c8a9aa8aa727e67757`. Ripetere la verifica del download anonimo completo per ogni nuova consegna autorizzata.
