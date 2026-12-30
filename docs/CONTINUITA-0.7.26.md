@@ -37,6 +37,10 @@ Il pannello di iOS Liquid Glass diffonde luce e ombre ricavate dalla geometria d
 
 La sfocatura del contenuto di un’altra finestra dipende dal dispositivo e dallo sfondo effettivamente disegnato sotto la tastiera. Dove resta solo un colore uniforme è visibile il rilievo locale. Non si può promettere lo stesso effetto di una barra sovrapposta ai contenuti della propria app. Nessuna modifica all’app usata come riferimento. Verificare sul Fold a 0 e 75%, su uno sfondo con dettagli e su un fondo uniforme.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.26/KeyAnt-0.7.26.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.26, codice 153, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.25. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Ripresa e build
 
 Pacchetto it.keyant.keyboard, versione 0.7.26, codice 153. APK di 229327542 byte. SHA-256 `edf04dc9e7185b722a01d227df8763265fc9f45692f7629c2ee4fc628673452c`. Albero sorgenti `9b787377c80d571fc05df87cde71bbfc12fc200c`. Ripetere la verifica del download anonimo completo per ogni nuova consegna autorizzata.
