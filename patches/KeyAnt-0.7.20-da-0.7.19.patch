@@ -1,0 +1,1589 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 337080c6b9021d1150f5a4cc2661d834ec736948..86f120cac1651e2984d2f4d177c742f1f294a66f 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 146
+-        versionName = "0.7.19"
++        versionCode = 147
++        versionName = "0.7.20"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/Key.java b/app/src/main/java/helium314/keyboard/keyboard/Key.java
+index 090bdcdf051d7c79740607d213180a74be0445d5..912d5e353f5e9c27f03204248a2747e1e9b97924 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/Key.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/Key.java
+@@ -261,7 +261,8 @@ public class Key implements Comparable<Key> {
+ 
+     /** Geometry copy: cached keyboards and their popup/actions are never mutated. */
+     public Key withGeometry(int x,int width){return new Key(this,x,width);}
+-    private Key(@NonNull final Key key, int x, int width) {
++    private Key(@NonNull final Key key, int x, int width) {this(key,x,width,0);}
++    public Key(@NonNull final Key key, int x, int width,int verticalShift) {
+         // Final attributes.
+         mCode = key.mCode;
+         mLabel = key.mLabel;
+@@ -273,8 +274,8 @@ public class Key implements Comparable<Key> {
+         mHorizontalGap = key.mHorizontalGap;
+         mVerticalGap = key.mVerticalGap;
+         mX = x;
+-        mY = key.mY;
+-        mHitBox.set(x-mHorizontalGap/2,key.mHitBox.top,x+mWidth+mHorizontalGap/2,key.mHitBox.bottom);
++        mY = key.mY+verticalShift;
++        mHitBox.set(x-mHorizontalGap/2,key.mHitBox.top+verticalShift,x+mWidth+mHorizontalGap/2,key.mHitBox.bottom+verticalShift);
+         mPopupKeys = key.mPopupKeys;
+         mPopupKeysColumnAndFlags = key.mPopupKeysColumnAndFlags;
+         mBackgroundType = key.mBackgroundType;
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/Keyboard.java b/app/src/main/java/helium314/keyboard/keyboard/Keyboard.java
+index 157e3be31886a998af58119b477f55a9f02e30a2..3859a0440ea5bd718b29e6fcb8a8d59184fb3632 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/Keyboard.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/Keyboard.java
+@@ -108,7 +108,9 @@ public class Keyboard {
+         mTopPadding = params.mTopPadding;
+         mVerticalGap = params.mVerticalGap;
+ 
+-        mSortedKeys = Collections.unmodifiableList(new ArrayList<>(params.mSortedKeys));
++        mSortedKeys = Collections.unmodifiableList(params.mOrbit720
++                ? helium314.keyboard.keyforma.Orbit720.keys(this,params)
++                : new ArrayList<>(params.mSortedKeys));
+         mShiftKeys = Collections.unmodifiableList(params.mShiftKeys);
+         mAltCodeKeysWhileTyping = Collections.unmodifiableList(params.mAltCodeKeysWhileTyping);
+         mIconsSet = params.mIconsSet;
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
+index 3f0cc6f3f075e15326546eb8d9cdc8cac2f2de5e..bd695e370a18ed0055c15c4101baef89e3911abc 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
+@@ -60,6 +60,22 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+     private KeyboardWrapperView mKeyboardViewWrapper;
+     private View mMainKeyboardFrame;
+     private MainKeyboardView mKeyboardView;
++    private helium314.keyboard.keyforma.SynthPanel720 synthPanel;
++    private void updateSynth(int visibility){
++        if(synthPanel==null)return;
++        if(visibility==View.VISIBLE && Settings.getValues().mColors instanceof helium314.keyboard.keyforma.FormaColors colors
++                && helium314.keyboard.keyforma.SpecialCaps720.synth(helium314.keyboard.keyforma.MakeKeyAnt.base(colors.getProfile()))
++                && !helium314.keyboard.keyforma.KeyAntPrefs.bool(synthPanel.getContext(),"floating",false)
++                && helium314.keyboard.keyforma.KeyAntPrefs.bool(synthPanel.getContext(),"synth_panel720",true)){
++            var res=synthPanel.getResources();
++            int dp=Math.min(440,Math.min(res.getConfiguration().screenWidthDp-6,res.getConfiguration().screenHeightDp/2));
++            float density=res.getDisplayMetrics().density;
++            var lp=synthPanel.getLayoutParams();
++            int w=Math.round(Math.max(180,dp)*density);
++            if(lp.width!=w){lp.width=w;lp.height=w/4;synthPanel.setLayoutParams(lp);}
++            synthPanel.palette(colors.getDark());synthPanel.setVisibility(View.VISIBLE);
++        }else synthPanel.setVisibility(View.GONE);
++    }
+     private EmojiPalettesView mEmojiPalettesView;
+     private View mEmojiTabStripView;
+     private LinearLayout mClipboardStripView;
+@@ -227,6 +243,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+ 
+     public void onPressKey(final int code, final boolean isSinglePointer,
+             final int currentAutoCapsState, final int currentRecapitalizeState) {
++        if(synthPanel!=null&&synthPanel.getVisibility()==View.VISIBLE)synthPanel.beat();
+         mState.onPressKey(code, isSinglePointer, currentAutoCapsState, currentRecapitalizeState);
+     }
+ 
+@@ -316,7 +333,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         final int stripVisibility = settingsValues.mToolbarMode == ToolbarMode.HIDDEN && !helium314.keyboard.keyforma.KeyAntPrefs.bool(mLatinIME,"toolbar",true) ? View.GONE : View.VISIBLE;
+         mStripContainer.setVisibility(stripVisibility);
+         PointerTracker.switchTo(mKeyboardView);
+-        mKeyboardView.setVisibility(visibility);
++        mKeyboardView.setVisibility(visibility);updateSynth(visibility);
+         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
+         // @see #getVisibleKeyboardView() and
+         // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
+@@ -341,7 +358,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
+         // @see #getVisibleKeyboardView() and
+         // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
+-        mKeyboardView.setVisibility(View.GONE);
++        mKeyboardView.setVisibility(View.GONE);updateSynth(View.GONE);
+         mSuggestionStripView.setVisibility(View.GONE);
+         mStripContainer.setVisibility(helium314.keyboard.keyforma.ToolCatalog.unified(mLatinIME)
+                 ? View.VISIBLE : getSecondaryStripVisibility());
+@@ -364,7 +381,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
+         // @see #getVisibleKeyboardView() and
+         // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
+-        mKeyboardView.setVisibility(View.GONE);
++        mKeyboardView.setVisibility(View.GONE);updateSynth(View.GONE);
+         mEmojiTabStripView.setVisibility(View.GONE);
+         mSuggestionStripView.setVisibility(View.GONE);
+         mStripContainer.setVisibility(getSecondaryStripVisibility());
+@@ -445,7 +462,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+                 mClipboardHistoryView.setVisibility(View.GONE);
+ 
+                 mMainKeyboardFrame.setVisibility(View.VISIBLE);
+-                mKeyboardView.setVisibility(View.VISIBLE);
++                mKeyboardView.setVisibility(View.VISIBLE);updateSynth(View.VISIBLE);
+                 setKeyboard(toggleState.mKeyboardId, toggleState);
+             }
+         }
+@@ -719,6 +736,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+ 
+         mKeyboardViewWrapper = mCurrentInputView.findViewById(R.id.keyboard_view_wrapper);
+         mKeyboardViewWrapper.setKeyboardActionListener(mLatinIME.mKeyboardActionListener);
++        synthPanel = mCurrentInputView.findViewById(R.id.synth_panel720);
+         mKeyboardView = mCurrentInputView.findViewById(R.id.keyboard_view);
+         mKeyboardView.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled);
+         mKeyboardView.setKeyboardActionListener(mLatinIME.mKeyboardActionListener);
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index 24393c523ca62f73e98668d0db0e21674e8ee03e..df285c6af4fc7ca4b1d6b65575b9c6cdc50ca5ad 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -457,6 +457,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             mMaterialCaps.row(key.getY()/(float)Math.max(1,mKeyboard.mOccupiedHeight-key.getHeight()));
+             mMaterialCaps.position(key.getX(),key.getY(),mKeyboard.mOccupiedWidth,mKeyboard.mOccupiedHeight);
+             Integer pigment=helium314.keyboard.keyforma.KeyColorOverrides.colorForKey(getContext(),profile,dark,mKeyboard,key,materialKind(key,profile));
++            pigment=helium314.keyboard.keyforma.SpecialCaps720.tint(profile,key.getCode(),dark,pigment);
+             if(pigment==null && profile.equals("refcap_apricot") && ("7890".indexOf(key.getCode())>=0))pigment=0xffedbb94;
+             pigment=mKeyEffects.active.pigment(key,pigment);
+             pigment=helium314.keyboard.keyforma.MakerGeometry.pigment(profile,helium314.keyboard.keyforma.ThemeCatalog.face(profile,dark,materialKind(key,profile)),pigment,press);
+@@ -525,6 +526,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+         Integer activeInk=mKeyEffects.active.ink(key);if(activeInk!=null)return activeInk;
+         helium314.keyboard.keyforma.FormaColors colors=(helium314.keyboard.keyforma.FormaColors)mColors;
+         Integer pigment=helium314.keyboard.keyforma.KeyColorOverrides.colorForKey(getContext(),colors.getProfile(),colors.getDark(),mKeyboard,key,materialKind(key,colors.getProfile()));
++        pigment=helium314.keyboard.keyforma.SpecialCaps720.tint(colors.getProfile(),key.getCode(),colors.getDark(),pigment);
+         if(pigment!=null)return helium314.keyboard.keyforma.KeyColorOverrides.legend(getContext(),colors.getProfile(),key.getCode(),formaKind(key),helium314.keyboard.keyforma.KeyColorOverrides.ink(pigment));
+         if(helium314.keyboard.keyforma.ReferenceCollection691.duoLegend(colors.getProfile(),materialKind(key,colors.getProfile())))return helium314.keyboard.keyforma.KeyColorOverrides.legend(getContext(),colors.getProfile(),key.getCode(),formaKind(key),helium314.keyboard.keyforma.ReferenceCollection691.duoInk(colors.getDark(),(key.getX()+key.getWidth()*.5f)/mKeyboard.mOccupiedWidth,(key.getY()+key.getHeight()*.5f)/mKeyboard.mOccupiedHeight));
+         return helium314.keyboard.keyforma.KeyColorOverrides.legend(getContext(),colors.getProfile(),key.getCode(),formaKind(key),colors.getProfile().equals("nova")?helium314.keyboard.keyforma.SculptedCaps.ink(formaKind(key),colors.getDark()):helium314.keyboard.keyforma.ThemeCatalog.ink(colors.getProfile(),colors.getDark(),materialKind(key,colors.getProfile())));
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardParams.java b/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardParams.java
+index ad8932b98e6e93a2cdaaf59ea435ca7133d4bba9..6e0de2c52e7eb1f59c24f466c8f518a5e7790eea 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardParams.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardParams.java
+@@ -30,6 +30,7 @@ import java.util.SortedSet;
+ import java.util.TreeSet;
+ 
+ public class KeyboardParams {
++    public boolean mOrbit720;
+     public String mPreviewProfile;
+     public String mSizingProfile;
+     private static final int DEFAULT_KEYBOARD_COLUMNS = 10;
+@@ -266,10 +267,20 @@ public class KeyboardParams {
+                 mTopPadding = Math.round(4 * density);
+                 mBottomPadding = Math.round(4 * density * Settings.getValues().mBottomPaddingScale);
+                 mLeftPadding = mRightPadding = Math.max(Math.round(3 * density * Settings.getValues().mSidePaddingScale), helium314.keyboard.keyforma.KeyboardGeometry.balancedPadding(width,density,(height/density-8)/(mId.mNumberRowEnabled?5:4),mId.mIsSplitLayout,helium314.keyboard.keyforma.KeyAntPrefs.bool(context,"balanced_caps",true) && !helium314.keyboard.keyforma.CutoutSpace.expandCompact(context),mPreviewProfile!=null?mPreviewProfile:Settings.getValues().mColors instanceof helium314.keyboard.keyforma.FormaColors fc?fc.getProfile():""));
+-                mLeftPadding = mRightPadding = helium314.keyboard.keyforma.DimensionProfiles697.padding(context,mSizingProfile!=null?mSizingProfile:helium314.keyboard.keyforma.DimensionProfiles697.current(context),width,mLeftPadding);
++                String sizeProfile = mSizingProfile!=null?mSizingProfile:helium314.keyboard.keyforma.DimensionProfiles697.current(context);
++                if(sizeProfile.startsWith("wide_portrait") && !mId.mIsSplitLayout && !helium314.keyboard.keyforma.KeyAntPrefs.bool(context,"floating",false)){
++                    mLeftPadding=helium314.keyboard.keyforma.DimensionProfiles697.innerMargin(sizeProfile,width,mLeftPadding,
++                            Math.round(3*density*Settings.getValues().mSidePaddingScale),false,helium314.keyboard.keyforma.DimensionProfiles697.foldable(context));
++                }
++                mLeftPadding = mRightPadding = helium314.keyboard.keyforma.DimensionProfiles697.padding(context,sizeProfile,width,mLeftPadding);
+                 mBaseWidth = mOccupiedWidth - mLeftPadding - mRightPadding;
+                 mHorizontalGap = Math.round((Settings.getValues().mNarrowKeyGaps ? 2 : 4) * density);
+                 mVerticalGap = Math.round(4 * density);
++                String material720=mPreviewProfile==null?helium314.keyboard.keyforma.StudioMaterials644.active():helium314.keyboard.keyforma.MakeKeyAnt.base(mPreviewProfile);
++                mOrbit720="orbit720".equals(material720)&&mId.isAlphabetKeyboard();
++                if(helium314.keyboard.keyforma.SpecialCaps720.synth(material720)){
++                    mHorizontalGap=mVerticalGap=Math.max(1,Math.round(1.25f*density));
++                }
+                 mRelativeHorizontalGap = (float) mHorizontalGap / width;
+                 mRelativeVerticalGap = (float) mVerticalGap / height;
+                 mDefaultAbsoluteKeyWidth = (int) (mDefaultKeyWidth * mBaseWidth);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index 37d3617a69cdb449212f649a1ca715334392637b..36b7b6dcbde052f633fd6855224dbc28b5dbf40d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -25,6 +25,16 @@ public final class BackgroundMaterial {
+   boolean clear=clearProfile(KeyAntPrefs.get(c));
+   return Math.max(10,Math.min(85,KeyAntPrefs.number(c,crystalKey("opacity",clear),clear?33:36)));
+  }
++ // Only the stock light glass. Custom pigments and explicit opacity always win.
++ static int lightGlass(Context c,int argb){
++  if((argb&0xffffff)!=0xe6e9f4||!KeyAntPrefs.bool(c,"crystal_milk720",true))return argb;
++  var p=KeyAntPrefs.get(c);
++  boolean clear=clearProfile(p);
++  String milk="ka_"+crystalKey("milk_opacity",clear);
++  int alpha=p.contains(milk)?Math.max(10,Math.min(85,p.getInt(milk,62)))*255/100
++    :p.contains("ka_"+crystalKey("opacity",clear))?argb>>>24:clear?158:168;
++  return (alpha<<24)|0xbac2dc;
++ }
+  static boolean liquid(Context c,String id){
+   String mode=mode(c);
+   return crystal(c,id)||(mode.equals("glass")&&preset(c).equals("glass")) || (mode.equals("theme")&&lens(id));
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+index b370b01d5caa1e0e24eaf774a14b346739dc5137..d23ec72cb5dd867598403a231b1c5107e31460ee 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+@@ -52,11 +52,13 @@ private final GlassCaps glassCaps=new GlassCaps();
+     @Override public boolean onTouchEvent(android.view.MotionEvent e){if(passive)return false;if(gallery&&previewKey==null&&(isClickable()||isLongClickable())){if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){touchX=e.getX();touchY=e.getY();if(AnimatedThemes.enabled(getContext()))kinetic.tap(e.getEventTime());pulses.touch(touchX,touchY,e.getEventTime());pressMotion.setPressed(true,android.os.SystemClock.uptimeMillis());invalidate();}else if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP||e.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){pressMotion.setPressed(false,android.os.SystemClock.uptimeMillis());invalidate();}return super.onTouchEvent(e);}if(e.getActionMasked()==0){touchX=e.getX();touchY=e.getY();if(AnimatedThemes.enabled(getContext()))kinetic.tap(e.getEventTime());if(!gallery)PreviewFeedback.play(getContext(),touchY>getHeight()*.72f?32:97);pulses.touch(touchX,touchY,e.getEventTime());pressMotion.setPressed(true,android.os.SystemClock.uptimeMillis());invalidate();return true;}if(e.getActionMasked()==1||e.getActionMasked()==3){pressMotion.setPressed(false,android.os.SystemClock.uptimeMillis());invalidate();if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP){if(previewKey!=null){int code=hitCode(e.getX(),e.getY());if(code!=0)previewKey.accept(code);}performClick();}return true;}return true;}
+     private boolean trialShift669,trialSymbols669;
+     public void trialLayer669(boolean shift,boolean symbols){if(trialShift669!=shift||trialSymbols669!=symbols){trialShift669=shift;trialSymbols669=symbols;invalidate();}}
++    private SynthPanel720 deck;
++    private float panelHeight(){return gallery&&SpecialCaps720.synth(profile)?getHeight()*.32f:0;}
+     private String[] trialRows669(){return trialSymbols669?new String[]{"1234567890","@#$%&*()-","⇧!?/=:;+⌫"}:new String[]{"QWERTYUIOP","ASDFGHJKL","⇧ZXCVBNM⌫"};}
+     public int hitCode(float px,float py){
+      if(px<0||py<0||px>=getWidth()||py>=getHeight())return 0;
+-     float u=getWidth()/340f,kw=31*u,kh=getHeight()/4.15f;
+-     if(py>=3*kh){float[] widths={49*u,33*u,156*u,33*u,49*u};int[] codes={-10001,44,32,46,10};float x=6*u;for(int i=0;i<5;i++){if(px>=x&&px<x+widths[i]-2*u)return codes[i];x+=widths[i]+2*u;}return 0;}
++     float u=getWidth()/340f,kw=31*u,kh=(getHeight()-panelHeight())/4.15f;
++     py-=panelHeight();if(py>=3*kh){float[] widths={49*u,33*u,156*u,33*u,49*u};int[] codes={-10001,44,32,46,10};float x=6*u;for(int i=0;i<5;i++){if(px>=x&&px<x+widths[i]-2*u)return codes[i];x+=widths[i]+2*u;}return 0;}
+      int row=(int)((py-3*u)/kh);if(py<3*u||row<0||row>2)return 0;
+      String[] rows=trialRows669();String letters=rows[row];float x=(getWidth()-(row==2?10:letters.length())*kw)/2;
+      for(int i=0;i<letters.length();i++){float cell=(row==2&&(i==0||i==letters.length()-1)?1.5f:1)*kw;if(px>=x&&px<x+cell-2*u)return row==2&&i==0?-11:row==2&&i==letters.length()-1?-7:letters.charAt(i);x+=cell;}return 0;
+@@ -89,7 +91,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+       float strength=a*frameIntensity/100f,unit=Math.min(w/29f,h/44f);
+       if(!mode.equals("off"))led.bounce(c,w,h,unit,colour,strength,profile,kind);
+       materials.row(y/Math.max(1,getHeight()-h));materials.position(x,y,getWidth(),getHeight());refInkX=(x+w*.5f)/getWidth();refInkY=(y+h*.5f)/getHeight();
+-      Integer pigment=gallery?null:KeyColorOverrides.color(getContext(),profile,dark,frameCode,kind);
++      Integer pigment=SpecialCaps720.tint(profile,frameCode,dark,gallery?null:KeyColorOverrides.color(getContext(),profile,dark,frameCode,kind));
+       MaterialResponse654.deform(c,profile,w,h,localPress,Math.max(0,Math.min(1,(touchX-x)/w)),Math.max(0,Math.min(1,(touchY-y)/h)));
+       if(glass)glassCaps.draw(c,w,h,dark,localPress,corner*getWidth()/340f,Math.round(opacity*2.55f),pigment);else if(profile.equals("nova")&&pigment==null)caps.draw(c,w,h,(kind==4?0:kind),dark,localPress);else materials.draw(c,w,h,profile,dark,kind,localPress,pigment);
+       if(!mode.equals("off"))led.emitter(c,w,h,unit,colour,strength,profile,kind,localPress);
+@@ -98,7 +100,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+     }
+     private float refInkX,refInkY;
+     private int ink(int kind){
+-      Integer pigment=gallery?null:KeyColorOverrides.color(getContext(),profile,dark,frameCode,kind);int value=pigment!=null?KeyColorOverrides.ink(pigment):ReferenceCollection691.duoLegend(profile,kind)?ReferenceCollection691.duoInk(dark,refInkX,refInkY):glass?(dark?0xfff6f5fa:0xff191c25):profile.equals("nova")?SculptedCaps.ink((kind==4?0:kind),dark):ThemeCatalog.ink(profile,dark,kind);return gallery?value:KeyColorOverrides.legend(getContext(),profile,frameCode,kind,value);}
++      Integer pigment=SpecialCaps720.tint(profile,frameCode,dark,gallery?null:KeyColorOverrides.color(getContext(),profile,dark,frameCode,kind));int value=pigment!=null?KeyColorOverrides.ink(pigment):ReferenceCollection691.duoLegend(profile,kind)?ReferenceCollection691.duoInk(dark,refInkX,refInkY):glass?(dark?0xfff6f5fa:0xff191c25):profile.equals("nova")?SculptedCaps.ink((kind==4?0:kind),dark):ThemeCatalog.ink(profile,dark,kind);return gallery?value:KeyColorOverrides.legend(getContext(),profile,frameCode,kind,value);}
+     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){caps=new SculptedCaps(w/340f);if(backdrop!=null)backdrop.setBounds(0,0,w,h);if(themeBackdrop!=null)themeBackdrop.setBounds(0,0,w,h);}
+     @Override protected void onDraw(Canvas c){super.onDraw(c);if(caps==null)return;pressMotion.material(profile);press=android.animation.ValueAnimator.areAnimatorsEnabled()?pressMotion.value(android.os.SystemClock.uptimeMillis()):pressMotion.target();if(android.animation.ValueAnimator.areAnimatorsEnabled()&&pressMotion.isMoving(android.os.SystemClock.uptimeMillis()))postInvalidateOnAnimation();
+         beginFrame();continuous=false;c.save();c.clipRect(0,0,getWidth(),getHeight());
+@@ -108,6 +110,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+           backgroundSample.draw(c,getContext(),getWidth(),getHeight(),MakeKeyAnt.base(profile));
+           int opacity=UnifiedTransparency.previewOpacity(getContext(),profile,BackgroundMaterial.GLASS_ALPHA);
+           demo.setShader(null);demo.setColor(ThemeCatalog.background(profile,dark));demo.setAlpha(opacity*255/100);
++          if(BackgroundMaterial.crystal(getContext(),MakeKeyAnt.base(profile)))demo.setColor(BackgroundMaterial.lightGlass(getContext(),demo.getColor()));
+           c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setAlpha(255);
+         }
+         if(BackgroundMaterial.liquid(getContext(),MakeKeyAnt.base(profile)) && BackgroundMaterial.lens(MakeKeyAnt.base(profile)))
+@@ -120,14 +123,21 @@ private final GlassCaps glassCaps=new GlassCaps();
+         boolean anniversary=XboxAnniversary.supports(MakeKeyAnt.base(profile));
+         if(anniversary){demoMatrix.setScale(getWidth(),getHeight());demoWallpaper.setLocalMatrix(demoMatrix);demo.setShader(demoWallpaper);c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setShader(null);}
+         if(backdrop!=null)backdrop.draw(c);if(themeBackdrop!=null){int layer=anniversary?c.saveLayerAlpha(0,0,getWidth(),getHeight(),UnifiedTransparency.previewOpacity(getContext(),profile,XboxAnniversary.opacity(getContext(),profile))*255/100):-1;themeBackdrop.draw(c);if(layer>=0)c.restoreToCount(layer);}continuous|=kinetic.draw(c,getWidth(),getHeight(),profile,dark,AnimatedThemes.enabled(getContext()),frameTime);
+-        float u=getWidth()/340f;float kw=31*u,kh=getHeight()/4.15f;
++        float u=getWidth()/340f;float kw=31*u,kh=(getHeight()-panelHeight())/4.15f;
++        if(panelHeight()>0){
++            if(deck==null)deck=new SynthPanel720(getContext(),null);
++            c.save();c.translate(15*u,0);deck.render(c,310*u,panelHeight(),dark);c.restore();
++            c.translate(0,panelHeight());text.setTextSize(11*u);
++        }
+         if(keycapPrint!=null&&KeycapPrint.isFull(profile))keycapPrint.region(0,0,getWidth(),getHeight());else if(keycapPrint!=null)keycapPrint.region((getWidth()-10*kw)/2,3*u,(getWidth()-9*kw)/2+2*kw-2*u,2*kh+2*u);
+         String[] rows=trialRows669();
+-        text.setTextAlign(Paint.Align.CENTER);text.setTypeface(ThemeCatalog.font(profile));text.setTextSize(14*u*CapGeometry.labelScale(profile));
++        text.setTextAlign(Paint.Align.CENTER);text.setTypeface(ThemeCatalog.font(profile));text.setTextSize((panelHeight()>0?10:14)*u*CapGeometry.labelScale(profile));
+         for(int r=0;r<3;r++){
+             String row=rows[r];float x=(getWidth()-(r==2?10:row.length())*kw)/2;
+             for(int i=0;i<row.length();i++){int kind=r==2&&i==0?1:r==2&&i==row.length()-1?2:0;
+-                float cell=(r==2&&(kind==1||kind==2)?1.5f:1)*kw;frameCode=kind==1?-11:kind==2?-7:row.charAt(i);c.save();c.translate(x,r*kh+3*u);revealCap(c,cell-2*u,kh,x);float pressure=drawCap(c,cell-2*u,kh-1*u,kind,x,r*kh+3*u);
++                float cell=(r==2&&(kind==1||kind==2)?1.5f:1)*kw;frameCode=kind==1?-11:kind==2?-7:row.charAt(i);c.save();c.translate(x,r*kh+3*u);
++                if(profile.equals("orbit720")&&kind==0)c.translate(0,Orbit720.arc(x+cell/2,getWidth(),kh));
++                revealCap(c,cell-2*u,kh,x);float pressure=drawCap(c,cell-2*u,kh-1*u,kind,x,r*kh+3*u);
+                 if(keycapPrint!=null)keycapPrint.draw(c,frameCode,x,r*kh+3*u,cell-2*u,kh-1*u,pressure);
+                 legend(c,previewKey!=null&&!trialShift669&&!trialSymbols669?row.substring(i,i+1).toLowerCase(java.util.Locale.ROOT):row.substring(i,i+1),cell-2*u,kh,kind,pressure);c.restore();x+=cell;}
+         }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java b/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
+index 0c2c56e27a2ee2cf2510e6c52bd442c9675f9e2c..940308a80bab0909465e3c256e33c5367a41a87e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
+@@ -52,6 +52,11 @@ public final class DimensionProfiles697 {
+   return Math.round(c.getResources().getDisplayMetrics().density*(row*(numbers?5:4)*percent/100f+8));
+  }
+  public static int outerWidth(Context c,String profile,int available){return Math.max(1,Math.round(available*Math.max(60,Math.min(100,value(c,profile,"outer_width",100)))/100f));}
++ // Widen the joined inner keyboard by at most five points of the window.
++ public static int innerMargin(String profile,int width,int margin,int min,boolean split,boolean fold){
++  if(!fold||split||profile==null||!profile.startsWith("wide_portrait")||margin<=min)return margin;
++  return Math.max(min,margin-Math.min(Math.round(width*.025f),Math.round((margin-min)*.2f)));
++ }
+  public static int padding(Context c,String profile,int width,int natural){
+   SharedPreferences p=KeyAntPrefs.get(c);String field=key(profile,"width"),parent=key(base(profile),"width");
+   String common=DimensionLayers699.root(profile);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeySounds.java b/app/src/main/java/helium314/keyboard/keyforma/KeySounds.java
+index 7e3577bd30221abd8554a602f489bed0e4951dbc..fdd7436b5bf5685f666ba5c5c3905fe2d981e9ec 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeySounds.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeySounds.java
+@@ -15,7 +15,14 @@ public final class KeySounds {
+  static boolean pack(String mode){return java.util.Arrays.asList(SoundCatalog.PACKS).contains(mode); }
+  static String sampleKey(String mode,int key){return pack(mode)?mode+"_"+(key==32?"space":key==10?"enter":key==-7||key==8?"backspace":"key"):mode;}
+  private boolean playProfile(String mode,int key){return playProfile(mode,key,volume(context));}
+- public boolean playProfile(String mode,int key,float volume){if(released)return true;if(mode.equals("system"))return false;Integer id=ids.get(sampleKey(mode,key));if(id!=null&&ready.contains(id)){pool.play(id,volume,volume,0,0,1f);}return true;}
++ public boolean playProfile(String mode,int key,float volume){if(released)return true;if(mode.equals("system"))return false;Integer id=ids.get(sampleKey(mode,key));if(id!=null&&ready.contains(id)){float rate=1f;
++  if("synth".equals(mode)){
++   float pitch=(SynthPanel720.setting(context,0)-50)*.009f;
++   float spread=SynthPanel720.setting(context,1)*.003f;
++   volume*=SynthPanel720.setting(context,2)*.01f;
++   rate=1+pitch+(Character.isLetter(key)?((Character.toLowerCase(key)%11)-5)*spread*.2f:0);
++  }
++  pool.play(id,volume,volume,0,0,Math.max(.5f,rate));}return true;}
+  public boolean play(int key){return playProfile(KeyAntPrefs.text(context,"sound","system"),key);}
+  public static int systemEffect(int key){return key==32?AudioManager.FX_KEYPRESS_SPACEBAR:key==10?AudioManager.FX_KEYPRESS_RETURN:key==-7||key==8?AudioManager.FX_KEYPRESS_DELETE:AudioManager.FX_KEYPRESS_STANDARD;}
+  public void preview(String mode){preview(mode,97);}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index fc2d07be2b84843be1232b0f848789bbaa5985a1..6ab784e405ab17d22858fb5275a1888723e15af6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -89,6 +89,7 @@ public final class KeyboardBackdrop extends Drawable {
+   int blur=glass?BackgroundMaterial.blurDp(ctx):0;
+   if(crystal){
+    // No artificial lens or projected key colours. Keep a legible base if blur is off.
++   color=BackgroundMaterial.lightGlass(ctx,color);
+    int alpha=blurred?Color.alpha(color):Math.max(216,Color.alpha(color));
+    c.drawColor((color&0xffffff)|(alpha<<24));return;
+   }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
+index d10b4f662bde0d5028920f2b8e554da9bd574801..65b5d256e21a26ed4e85ecac9a84ee652560121d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
+@@ -162,8 +162,8 @@ public final class KeyboardLayoutPreview extends View {
+         if(BackgroundMaterial.crystal(getContext(),id)){
+             if(glassSample==null)glassSample=new BackgroundSample();
+             glassSample.draw(c,getContext(),getWidth(),getHeight(),id);
+-            c.drawColor((previewColors.get(ColorType.MAIN_BACKGROUND)&0xffffff)
+-                |(BackgroundMaterial.crystalOpacity(getContext())*255/100<<24));
++            c.drawColor(BackgroundMaterial.lightGlass(getContext(),(previewColors.get(ColorType.MAIN_BACKGROUND)&0xffffff)
++                |(BackgroundMaterial.crystalOpacity(getContext())*255/100<<24)));
+         }
+         demoPulse(android.os.SystemClock.uptimeMillis());
+         float d=getResources().getDisplayMetrics().density,scale=scale();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/MakerPalettes.kt b/app/src/main/java/helium314/keyboard/keyforma/MakerPalettes.kt
+index 49e01fe7d178e5dcf83453a5ca4a35bb872632ab..cbe71a3816eca995b751ae765105e7f96991e5de 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/MakerPalettes.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/MakerPalettes.kt
+@@ -16,5 +16,5 @@ internal val makerPalettes=listOf(
+ )
+ internal val makerColorParts=listOf("background" to "Sfondo","normal" to "Tasti normali","left" to "Shift e numeri","delete" to "Cancella","action" to "Invio","space" to "Spazio")
+ internal fun applyMakerPalette(d:JSONObject,id:String){val palette=makerPalettes.firstOrNull{it.id==id}?:return;d.put("palette",id);makerColorParts.forEachIndexed{i,(part,_)->if(palette.colors.isEmpty())d.remove(part)else d.put(part,palette.colors[i])}}
+-internal val makerShapes=listOf("apple_lens707" to "iPhone · Vetro","ios26" to "iOS 26","iosglass718" to "iOS Liquid Glass","oneui716" to "Samsung · One UI","ref91_nebula" to "NuPhy · incavo profondamente scolpito","ref91_primary" to "Smalto · cuscino e bordo metallico","ref91_duo" to "iOS · piatto a spigoli morbidi","liquid_satin_coral" to "Satin · piatto opaco","luma_ember" to "Braci · base ottica LED", "tonal_graphite" to "Strati · gradiente verticale", "ps30" to "Heritage · controller satinato","series_himym" to "Smalto · Manhattan","series_chuck" to "Alluminio · Intersect","series_office" to "PBT · Scranton","series_scrubs" to "Ceramica flat · Sacred Heart","preset" to "Forma del tema","show_ruby" to "Cristallo · switch visibile","show_rose" to "Acrilico satinato","show_alloy" to "Alluminio tecnico","show_ivory" to "PBT scolpito alto","show_white" to "Alluminio flat","show_comic" to "Serigrafia incorniciata","show_red" to "Lacca e stampa oro","flat" to "Piatto","carbon" to "Meccanico","milk" to "Tondo","xbox_clear" to "Plastica traslucida","xbox25_green" to "Xbox 25 · Crystal Green","xbox25_obsidian" to "Xbox 25 · Obsidian","liquid_clear" to "Vetro","liquid_smoke" to "Vetro fumé · iPhone","liquid_sapphire" to "Sapphire · fumé e riflessi azzurri","liquid_sapphire_day" to "Sapphire · perla e riflessi azzurri","liquid_switch" to "Meccanico glass","liquid_pearl" to "Tondo glass","liquid_prism" to "Cristallo","porcelain_glass" to "Porcellana")
++internal val makerShapes=listOf("synth720" to "Synth · Dischi","orbit720" to "Orbita · Adattiva","apple_lens707" to "iPhone · Vetro","ios26" to "iOS 26","iosglass718" to "iOS Liquid Glass","oneui716" to "Samsung · One UI","ref91_nebula" to "NuPhy · incavo profondamente scolpito","ref91_primary" to "Smalto · cuscino e bordo metallico","ref91_duo" to "iOS · piatto a spigoli morbidi","liquid_satin_coral" to "Satin · piatto opaco","luma_ember" to "Braci · base ottica LED", "tonal_graphite" to "Strati · gradiente verticale", "ps30" to "Heritage · controller satinato","series_himym" to "Smalto · Manhattan","series_chuck" to "Alluminio · Intersect","series_office" to "PBT · Scranton","series_scrubs" to "Ceramica flat · Sacred Heart","preset" to "Forma del tema","show_ruby" to "Cristallo · switch visibile","show_rose" to "Acrilico satinato","show_alloy" to "Alluminio tecnico","show_ivory" to "PBT scolpito alto","show_white" to "Alluminio flat","show_comic" to "Serigrafia incorniciata","show_red" to "Lacca e stampa oro","flat" to "Piatto","carbon" to "Meccanico","milk" to "Tondo","xbox_clear" to "Plastica traslucida","xbox25_green" to "Xbox 25 · Crystal Green","xbox25_obsidian" to "Xbox 25 · Obsidian","liquid_clear" to "Vetro","liquid_smoke" to "Vetro fumé · iPhone","liquid_sapphire" to "Sapphire · fumé e riflessi azzurri","liquid_sapphire_day" to "Sapphire · perla e riflessi azzurri","liquid_switch" to "Meccanico glass","liquid_pearl" to "Tondo glass","liquid_prism" to "Cristallo","porcelain_glass" to "Porcellana")
+ internal val makerFonts=listOf("preset" to "Carattere del tema","square" to "Orbitron · geometrico","narrow" to "Rajdhani · tecnico","round" to "Leggero","bold" to "Deciso","mono" to "Monospazio","serif" to "Serif")
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/Orbit720.java b/app/src/main/java/helium314/keyboard/keyforma/Orbit720.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..386a761c0b0a3dac96a82d42f766e4ffed7cf638
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/Orbit720.java
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import java.util.ArrayList;
++import helium314.keyboard.keyboard.Key;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.keyboard.internal.KeyboardParams;
++
++/** Layout changes only on construction. Proximity, accessibility and drawing see the same keys. */
++public final class Orbit720 {
++ public static float arc(float x,float width,float height){
++  return (float)(height*.072*Math.cos(2*Math.PI*x/Math.max(1,width)));
++ }
++ static boolean letter(Key k){int code=Character.toLowerCase(k.getCode());return code>='a'&&code<='z'&&!k.isSpacer();}
++ static int seam(Key a,Key b,String model){
++  if(model==null||a==null||b==null||a.getY()!=b.getY()||!letter(a)||!letter(b)
++    ||Math.abs(b.getX()-a.getX()-a.getWidth()-a.getHorizontalGap())>2)return 0;
++  float bias=TouchCalibration.offset(model,Character.toLowerCase(a.getCode()),true)
++     +TouchCalibration.offset(model,Character.toLowerCase(b.getCode()),true);
++  return Math.round(Math.min(a.getWidth(),b.getWidth())*bias*.85f);
++ }
++ public static ArrayList<Key> keys(Keyboard board,KeyboardParams params){
++  ArrayList<Key> source=new ArrayList<>(params.mSortedKeys),out=new ArrayList<>(source.size());
++  String model=TouchCalibration.orbitLayout(board,source);
++  if(!TouchCalibration.personalGeometry())model=null;
++  for(int i=0;i<source.size();i++){
++   Key key=source.get(i);
++   if(!letter(key)){out.add(key);continue;}
++   int left=seam(i==0?null:source.get(i-1),key,model);
++   int right=seam(key,i+1==source.size()?null:source.get(i+1),model);
++   float bias=model==null?0:TouchCalibration.offset(model,Character.toLowerCase(key.getCode()),false);
++   float y=arc(key.getX()+key.getWidth()*.5f,params.mOccupiedWidth,key.getHeight())+bias*key.getHeight();
++   int limit=Math.min(Math.round(key.getHeight()*.09f),Math.max(0,key.getVerticalGap()-1));
++   int dy=Math.max(-limit,Math.min(limit,Math.round(y)));
++   Key adjusted=new Key(key,key.getX()+left,key.getWidth()+right-left,dy);
++   // Continuous targets at the top/bottom of the curved rows and outside edges.
++   adjusted.getHitBox().set(key.getHitBox().left+left,key.getHitBox().top,
++     key.getHitBox().right+right,key.getHitBox().bottom);
++   out.add(adjusted);
++  }
++  return out;
++ }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+index 0a471ba41e8cf6c9010335171df3c3f501346e52..9000a6a149eb09040970ddb075f9fb08b624b0cf 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+@@ -6,6 +6,8 @@ import java.util.*;
+ public final class ReferenceCollection691 {
+  public record Board(String id,String name,String group,String shape,int dark,int light,int shift,int delete,int enter,int space,int numeric){}
+  private static final Board[] BOARDS={
++ new Board("synth720","Synth · Voliera","Speciali","disc",0xff272628,0xffeeeae4,0xffeeeae4,0xffeeeae4,0xffeeeae4,0,0xffeeeae4),
++ new Board("orbit720","Orbita · Adattiva","Speciali","arc",0xff272829,0xfff9fafc,0xffeff2f5,0xffeff2f5,0xffeff2f5,0,0xffeff2f5),
+  new Board("ref91_nebula","Air75 · Nebula","Scolpiti","scoop",0xff292a2c,0xffe8e9e8,0xff64c5ac,0xffe1ba42,0xffe87958,0,0xff64c5ac),
+  new Board("ref91_bh65","BH65 · Viola e giada","Scolpiti","scoop",0xff25262b,0xffe9e8ef,0xff8060bf,0xff303039,0xff8060bf,0,0xff8060bf),
+  new Board("ref91_nuphy","NuPhy · Ambra","Scolpiti","scoop",0xff292a2b,0xffe6e8e4,0xff53bea5,0xff666a6c,0xffeb6a60,0xffe3bb3e,0xff53bea5),
+@@ -29,6 +31,7 @@ public final class ReferenceCollection691 {
+  private static Board b(String id){return MAP.get(MakeKeyAnt.base(id));}
+  public static AtelierThemes.Spec[] additions(){return Arrays.stream(BOARDS).map(b->new AtelierThemes.Spec(b.id(),b.name(),b.group(),b.id(),b.dark(),b.light(),b.shift(),b.enter())).toArray(AtelierThemes.Spec[]::new);}
+  public static int face(String id,boolean dark,int kind){Board b=b(id);
++  if(SpecialCaps720.special(id))return dark?b.dark():b.light();
+   if("oneui716".equals(b.id()))return switch(kind){
+    case 3 -> dark?0xff243d61:b.enter();
+    case 1,2,5 -> dark?0xff212124:b.shift();
+@@ -45,7 +48,7 @@ public final class ReferenceCollection691 {
+  public static int ink(String id,boolean dark,int kind){
+   if("oneui716".equals(id))return kind==3?(dark?0xff9dc8ff:0xff1256af):(dark?0xfff6f6f8:0xff16171a);
+   if(BackgroundMaterial.ios(id))return dark||kind==3?Color.WHITE:0xff09090b;if(BackgroundMaterial.lens(id))return dark||kind==3?Color.WHITE:0xff141416;if(id.equals("ref91_primary")&&kind==1)return 0xff17191a;if(id.equals("ref91_gem")&&(kind==1||kind==3||kind==5)||id.equals("ref91_node")&&kind==1||id.equals("ref91_nuphy")&&(kind==1||kind==3))return 0xfff1f4f5;if(id.equals("ref91_bh65")&&kind!=2&&kind!=4&&kind!=0)return 0xffa0daca;if(id.equals("ref91_lagoon")&&(kind==1||kind==2||kind==3||kind==5))return 0xff194e72;if(dark&&kind==0){if(id.endsWith("bh65"))return 0xff8dcdc0;if(id.endsWith("field"))return 0xffc4db6b;if(id.endsWith("lagoon"))return 0xffd7e9fa;}return KeyColorOverrides.ink(face(id,dark,kind));}
+- public static int desk(String id,boolean dark){if("oneui716".equals(id))return dark?0xff09090b:0xffe6e8ed;if(BackgroundMaterial.CLEAR.equals(id))return dark?0xff101122:0xffe6e9f4;if(BackgroundMaterial.ios(id))return dark?0xff1d1d20:0xffdcdde1;if(BackgroundMaterial.lens(id))return dark?0xff25262b:0xffedf0f6;if(id.endsWith("gem"))return dark?0xff2d4776:0xffadc5e5;if(id.endsWith("lagoon"))return dark?0xff216092:0xffb9d9ef;if(id.endsWith("node"))return dark?0xff393c3d:0xffc6cccb;return dark?0xff141517:0xffdce0e4;}
++ public static int desk(String id,boolean dark){if("synth720".equals(id))return dark?0xff0a0909:0xff6d655f;if("orbit720".equals(id))return dark?0xff0c0d0e:0xffd5dae0;if("oneui716".equals(id))return dark?0xff09090b:0xffe6e8ed;if(BackgroundMaterial.CLEAR.equals(id))return dark?0xff101122:0xffe6e9f4;if(BackgroundMaterial.ios(id))return dark?0xff1d1d20:0xffdcdde1;if(BackgroundMaterial.lens(id))return dark?0xff25262b:0xffedf0f6;if(id.endsWith("gem"))return dark?0xff2d4776:0xffadc5e5;if(id.endsWith("lagoon"))return dark?0xff216092:0xffb9d9ef;if(id.endsWith("node"))return dark?0xff393c3d:0xffc6cccb;return dark?0xff141517:0xffdce0e4;}
+  public static boolean scoop(String id){Board v=b(id);return v!=null&&v.shape().equals("scoop");}
+  public static boolean enamel(String id){Board v=b(id);return v!=null&&v.shape().equals("enamel");}
+  public static boolean low(String id){Board v=b(id);return v!=null&&v.shape().equals("flat");}
+@@ -54,11 +57,12 @@ public final class ReferenceCollection691 {
+  // One vertical mould scale for every key in a row. Wide function keys must not
+  // acquire a taller shoulder/deeper foot merely because their cell is wider.
+  public static float unit(float w,float h){return Math.max(.01f,Math.min(w/24f,h/44f));}
+- public static float depth(String id,float w,float h){return ("oneui716".equals(id)?.85f:BackgroundMaterial.ios(id)?.55f:BackgroundMaterial.lens(id)?.75f:low(id)?1.3f:enamel(id)?.65f:2.6f)*unit(w,h);}
+- public static float radius(String id,float w,float h){return ("oneui716".equals(id)?4.2f:BackgroundMaterial.ios(id)?7.6f:BackgroundMaterial.lens(id)?8.4f:low(id)?5.2f:8.0f)*unit(w,h);}
++ public static float depth(String id,float w,float h){return (SpecialCaps720.synth(id)?3.4f:"oneui716".equals(id)?.85f:BackgroundMaterial.ios(id)?.55f:BackgroundMaterial.lens(id)?.75f:low(id)?1.3f:enamel(id)?.65f:2.6f)*unit(w,h);}
++ public static float radius(String id,float w,float h){return (SpecialCaps720.synth(id)?22f:"oneui716".equals(id)?4.2f:BackgroundMaterial.ios(id)?7.6f:BackgroundMaterial.lens(id)?8.4f:low(id)?5.2f:8.0f)*unit(w,h);}
+  public static float innerRadius(String id,float w,float h){return Math.max(unit(w,h),radius(id,w,h)-(scoop(id)?3.0f:enamel(id)?.75f:1.8f)*unit(w,h));}
+  public static void bounds(RectF r,String id,float w,float h,int kind,float press,boolean face){
+   float u=unit(w,h),d=depth(id,w,h),travel=Math.max(0,Math.min(1,press))*d*.70f;
++  if(SpecialCaps720.synth(id)){SpecialCaps720.bounds(r,w,h,kind,press,face);return;}
+   if("oneui716".equals(id)){
+    float pad=(face?1.38f:1.28f)*u;
+    r.set(pad,2.1f*u+travel,w-pad,h-2.1f*u-(face?d:0)+travel);
+@@ -74,6 +78,7 @@ public final class ReferenceCollection691 {
+    r.left+=side;r.right-=side;r.top+=(scoop(id)?(kind==0?4.3f:2.4f):enamel(id)?1.2f:.45f)*u;r.bottom-=(scoop(id)?2.0f:enamel(id)?1.2f:.45f)*u;}
+  }
+  public static int defaultRowHeight(String id,int widthDp){
++  if(SpecialCaps720.synth(id))return Math.min(50,Math.max(38,Math.round(widthDp*.1f)));
+   if(!supports(MakeKeyAnt.base(id)))return 44;
+   if("oneui716".equals(id))return Math.min(54,Math.max(42,Math.round(widthDp*.12f)));
+   if(BackgroundMaterial.ios(id))return Math.min(56,Math.max(46,Math.round(widthDp*.133f)));
+@@ -120,12 +125,15 @@ public final class ReferenceCollection691 {
+    Bitmap tile=Bitmap.createBitmap(pixels,n,n,Bitmap.Config.ARGB_8888);shader=new BitmapShader(tile,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);pillows.put(color,shader);return shader;
+   }
+   private BitmapShader weave;
++  private final SpecialCaps720 special=new SpecialCaps720();
+   public void detail(Canvas c,String id,float w,float h,int kind,float press,int color){
++   if(SpecialCaps720.special(id))return;
+    if(kind!=4||!enamel(id)||id.equals("ref91_silver"))return;
+    if(weave==null){int[] tile=new int[16];tile[0]=0x10000000;tile[10]=0x10ffffff;weave=new BitmapShader(Bitmap.createBitmap(tile,4,4,Bitmap.Config.ARGB_8888),Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);}
+    bounds(inner,id,w,h,kind,press,true);float u=unit(w,h);matrix.setScale(Math.max(.4f,u*.5f),Math.max(.4f,u*.5f));matrix.postTranslate(inner.left,inner.top);weave.setLocalMatrix(matrix);p.setColor(Color.WHITE);p.setShader(weave);c.drawRoundRect(inner,innerRadius(id,w,h),innerRadius(id,w,h),p);p.setShader(null);
+   }
+   public void draw(Canvas c,String id,float w,float h,int kind,int color,float press){
++   if(SpecialCaps720.special(id)){special.paint(c,id,w,h,kind,color,press);return;}
+    if(w<=0||h<=0)return;
+    float u=unit(w,h),radius=radius(id,w,h),d=depth(id,w,h);boolean enamel=enamel(id),flat=low(id);
+    bounds(r,id,w,h,kind,press,false);p.setStyle(Paint.Style.FILL);p.setShader(null);p.setAlpha(255);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SoundCatalog.java b/app/src/main/java/helium314/keyboard/keyforma/SoundCatalog.java
+index e7ba1c663110fad789f0acb5a8737b5ffa1fd460..783a8b79efcee4a636caf52649ca5952bcf80496 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SoundCatalog.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/SoundCatalog.java
+@@ -1,9 +1,9 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ package helium314.keyboard.keyforma;
+ public final class SoundCatalog {
+- public static final String[] PACKS={"iphone","microclick","soft_thock","mouse_tap","pocket","phone","phone_soft","silent","thock","clicky","ceramic","titanium","relay","walnut","console","arc","eva_switch","armor"};
++ public static final String[] PACKS={"iphone","microclick","soft_thock","mouse_tap","pocket","phone","phone_soft","silent","thock","clicky","ceramic","titanium","relay","walnut","console","arc","eva_switch","armor","synth"};
+  public static final String[] GROUPS={"Essenziali","Meccanici","Nerd","Classici"};
+- public static String[] ids(String group){return switch(group){case "Meccanici"->new String[]{"soft_thock","mouse_tap","ceramic","titanium","relay","walnut","thock","clicky"};case "Nerd"->new String[]{"console","arc","eva_switch","armor"};case "Classici"->new String[]{"soft","click","linear","tactile","typewriter","bubble","wood","glass"};default->new String[]{"system","iphone","microclick","pocket","phone","phone_soft","silent"};};}
+- public static String label(String id){return switch(id){case "iphone"->"iPhone · clic originale";case "microclick"->"Micro · clic preciso";case "soft_thock"->"Thock · leggero";case "mouse_tap"->"Mouse · scatto asciutto";case "pocket"->"Pocket · clic asciutto";case "system"->"Sistema";case "phone"->"Smartphone";case "phone_soft"->"Tocco delicato";case "silent"->"Ovattato";case "ceramic"->"Ceramica · clic secco";case "titanium"->"Titanio · tic metallico";case "relay"->"Relè · scatto breve";case "walnut"->"Noce · tocco pieno";case "console"->"Console · pixel";case "arc"->"Reattore · rintocco";case "eva_switch"->"Unità 01 · interruttore";case "armor"->"Armatura · colpo basso";case "thock"->"Meccanico profondo";case "clicky"->"Meccanico netto";case "soft"->"Soft";case "click"->"Clic leggero";case "linear"->"Lineare";case "tactile"->"Tattile";case "typewriter"->"Macchina da scrivere";case "bubble"->"Bolla";case "wood"->"Legno";case "glass"->"Cristallo";default->id;};}
++ public static String[] ids(String group){return switch(group){case "Meccanici"->new String[]{"soft_thock","mouse_tap","ceramic","titanium","relay","walnut","thock","clicky"};case "Nerd"->new String[]{"console","arc","eva_switch","armor","synth"};case "Classici"->new String[]{"soft","click","linear","tactile","typewriter","bubble","wood","glass"};default->new String[]{"system","iphone","microclick","pocket","phone","phone_soft","silent"};};}
++ public static String label(String id){return switch(id){case "synth"->"Synth · Voliera";case "iphone"->"iPhone · clic originale";case "microclick"->"Micro · clic preciso";case "soft_thock"->"Thock · leggero";case "mouse_tap"->"Mouse · scatto asciutto";case "pocket"->"Pocket · clic asciutto";case "system"->"Sistema";case "phone"->"Smartphone";case "phone_soft"->"Tocco delicato";case "silent"->"Ovattato";case "ceramic"->"Ceramica · clic secco";case "titanium"->"Titanio · tic metallico";case "relay"->"Relè · scatto breve";case "walnut"->"Noce · tocco pieno";case "console"->"Console · pixel";case "arc"->"Reattore · rintocco";case "eva_switch"->"Unità 01 · interruttore";case "armor"->"Armatura · colpo basso";case "thock"->"Meccanico profondo";case "clicky"->"Meccanico netto";case "soft"->"Soft";case "click"->"Clic leggero";case "linear"->"Lineare";case "tactile"->"Tattile";case "typewriter"->"Macchina da scrivere";case "bubble"->"Bolla";case "wood"->"Legno";case "glass"->"Cristallo";default->id;};}
+  public static String group(String id){for(String group:GROUPS)for(String key:ids(group))if(key.equals(id))return group;return GROUPS[0];}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SpecialCaps720.java b/app/src/main/java/helium314/keyboard/keyforma/SpecialCaps720.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1a71d7f42695c35b62166aaad29462a9be27640
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/SpecialCaps720.java
+@@ -0,0 +1,65 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import android.graphics.*;
++import android.util.LruCache;
++
++/** Keep the mould, key travel and legend centre in the same coordinate system. */
++public final class SpecialCaps720 {
++ public static boolean synth(String id){return "synth720".equals(id);}
++ public static boolean special(String id){return synth(id)||"orbit720".equals(id);}
++ public static boolean middle(String id,int code){
++  return synth(id)&&code>=0&&"asdfghjkl".indexOf(Character.toLowerCase(code))>=0;
++ }
++ public static Integer tint(String id,int code,boolean dark,Integer custom){
++  return custom==null&&middle(id,code)?Integer.valueOf(dark?0xff08080a:0xff171619):custom;
++ }
++ static void bounds(RectF out,float w,float h,int kind,float press,boolean face){
++  float d=Math.min(w,h),radius=d*.39f,cy=h*.50f+press*d*.049f;
++  float edge=kind==0? w*.5f-radius : d*.11f;
++  out.set(edge,cy-radius,w-edge,cy+radius);
++  if(!face)out.inset(-d*.038f,-d*.038f);
++ }
++ private final RectF r=new RectF();
++ private final Paint p=new Paint(3);
++ private final Matrix transform=new Matrix();
++ private final LruCache<Long,LinearGradient> finishes=new LruCache<>(64);
++ private void fill(Canvas c,float rad,int color,int layer){
++  long key=((long)layer<<32)|(color&0xffffffffL);
++  LinearGradient g=finishes.get(key);
++  if(g==null){
++   int[] tones=switch(layer){
++    case 0 -> new int[]{ToolSurface.mix(color,Color.WHITE,.2f),color,ToolSurface.mix(color,Color.BLACK,.24f)};
++    case 1 -> new int[]{ToolSurface.mix(color,Color.WHITE,.78f),ToolSurface.mix(color,Color.WHITE,.27f),ToolSurface.mix(color,Color.BLACK,.60f)};
++    default -> new int[]{ToolSurface.mix(color,Color.BLACK,.09f),color,ToolSurface.mix(color,Color.WHITE,.06f)};
++   };
++   g=new LinearGradient(0,1,1,0,tones,null,Shader.TileMode.CLAMP);finishes.put(key,g);
++  }
++  transform.setScale(r.width(),r.height());transform.postTranslate(r.left,r.top);g.setLocalMatrix(transform);
++  p.setShader(g);p.setColor(Color.WHITE);c.drawRoundRect(r,rad,rad,p);p.setShader(null);
++ }
++ void paint(Canvas c,String id,float w,float h,int kind,int color,float down){
++  float d=Math.min(w,h);
++  if(d<=0)return;
++  down=Math.max(0,Math.min(1,down));
++  if(!synth(id)){
++   ReferenceCollection691.bounds(r,id,w,h,kind,down,true);
++   float b=ReferenceCollection691.innerRadius(id,w,h);
++   r.offset(0,d*.045f);p.setColor(0x68000000);c.drawRoundRect(r,b,b,p);
++   r.offset(0,-d*.045f);fill(c,b,ToolSurface.mix(color,Color.WHITE,.24f*down),0);
++   if(down>0){p.setColor(0x76ffffff);p.setAlpha(Math.round(down*95));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.028f*d);
++    c.drawCircle(w/2,h/2,(.18f+.27f*(1-down))*d,p);p.setStyle(Paint.Style.FILL);}
++   return;
++  }
++  // Seam under the pad. The keys have a narrow gap in the live builder.
++  int tile=Color.green(color)<90&&color!=0xff171619?0xff313033:0xffd0cac4;
++  r.set(0,0,w,h);fill(c,d*.043f,tile,0);
++  bounds(r,w,h,kind,down,false);
++  float relief=1-down*.84f;
++  for(int n=5;n>=1;n--){
++   float shift=n*d*.031f*relief;
++   r.offset(shift,-shift);p.setColor(((int)(12+relief*(28-4*n)))<<24);c.drawRoundRect(r,d,d,p);r.offset(-shift,shift);
++  }
++  fill(c,d,tile,1);bounds(r,w,h,kind,down,true);
++  fill(c,d,ToolSurface.mix(color,Color.BLACK,down*.14f),2);
++ }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index 636f3a469c0de605997bf749e1132e83dff4903f..df9eae8dc6195a395b0a8a2e8671b755951c4dc5 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -269,10 +269,10 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+ @Composable private fun LongPressControl(){val c=LocalContext.current;val p=c.prefs();var value by remember{mutableIntStateOf(p.getInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT,300).coerceIn(100,1000))}
+  StudioCard{Column(Modifier.settingAnchor("Pressione prolungata").padding(12.dp)){Text("Pressione prolungata · $value ms",style=MaterialTheme.typography.titleSmall);Text("Quanto tenere premuto: 100 ms è molto rapido; 300 ms è il valore predefinito. Numeri, accenti e simboli compaiono al termine dell’attesa.",style=MaterialTheme.typography.bodySmall);PrecisionSlider(value.toFloat(),{value=(kotlin.math.round(it/25f)*25).toInt()},valueRange=100f..1000f,steps=35,onValueChangeFinished={p.edit().putInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT,value).apply();Settings.getInstance().loadSettings(c)});TextButton(onClick={value=300;p.edit().putInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT,300).apply();Settings.getInstance().loadSettings(c)}){Text("Ripristina · 300 ms")}}}
+ }
+-@Composable internal fun Range(label:String,key:String,default:Int,min:Int,max:Int,enabled:Boolean=true,live:Boolean=false,preview:(@Composable ()->Unit)?=null){
++@Composable internal fun Range(label:String,key:String,default:Int,min:Int,max:Int,enabled:Boolean=true,live:Boolean=false,beforeChange:(()->Unit)?=null,preview:(@Composable ()->Unit)?=null){
+  val c=LocalContext.current;val p=c.prefs();var v by remember(key){mutableFloatStateOf(p.getInt("ka_"+key,default).coerceIn(min,max).toFloat())};var dragging by remember{mutableStateOf(false)}
+  var saved by remember(key){mutableIntStateOf(SettingCheckpoint.value(c,key,v.roundToInt()).coerceIn(min,max))};var menu by remember{mutableStateOf(false)}
+- fun change(value:Float){SettingCheckpoint.capture(c,key,v.roundToInt());dragging=true;v=value.coerceIn(min.toFloat(),max.toFloat());if(live||preview!=null)p.edit().putInt("ka_"+key,v.roundToInt()).apply()}
++ fun change(value:Float){if(!dragging)beforeChange?.invoke();SettingCheckpoint.capture(c,key,v.roundToInt());dragging=true;v=value.coerceIn(min.toFloat(),max.toFloat());if(live||preview!=null)p.edit().putInt("ka_"+key,v.roundToInt()).apply()}
+  fun finish(){p.edit().putInt("ka_"+key,v.roundToInt()).apply();dragging=false}
+  DisposableEffect(p,key){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,changed->if(changed=="ka_"+key&&!dragging)v=p.getInt("ka_"+key,default).coerceIn(min,max).toFloat()};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}}
+  val unit=when{label.endsWith(" · %")->"%";label.endsWith(" · ms")->" ms";label.endsWith(" · dp")->" dp";label.endsWith(" · secondi")->" s";else->""}
+@@ -382,6 +382,10 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+  }
+  }
+ 
++ if(collection=="Speciali"){
++  Toggle("Pannello Synth","synth_panel720",true,"In Synth, trascina le manopole per tono, variazione, livello e salto. Scegli Synth nei suoni per sentire le prime tre.")
++  Note("Il punto attiva i salti al tocco. Prova e stop comandano il display, i numeri cambiano il volo. Orbita affina la forma con il tocco adattivo attivo dopo più parole confermate.")
++ }
+  if(collection=="Stile Apple") Toggle("Mostra i 5 temi Apple precedenti","show_legacy_apple715",false,"Perla calda, Cristallo, Ghiaccio, Liquid · Fumé e Vetro piatto. Restano disponibili nella ricerca e nei preferiti."){favoriteRevision++}
+  Text(collection+" · "+collectionIds.size+" temi",Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
+  if(collectionIds.isEmpty())Note("Tieni premuta l’anteprima di un tema per aggiungerlo ai Preferiti. Tienila premuta di nuovo per rimuoverlo.")
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SynthPanel720.java b/app/src/main/java/helium314/keyboard/keyforma/SynthPanel720.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..02580ae562d5e1d72466ed0fc9399c6422d67365
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/SynthPanel720.java
+@@ -0,0 +1,136 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.graphics.*;
++import android.os.SystemClock;
++import android.util.AttributeSet;
++import android.view.*;
++
++/** The sequencer animates birds only. No characters or playback history are retained. */
++public final class SynthPanel720 extends View {
++ static final int[] DEFAULTS={50,55,80,65};
++ private static final String[] LABELS={"TONO","VARIAZIONE","LIVELLO","SALTO"};
++ private static final int[] COLOURS={0xff203963,0xffaf7735,0xff777675,0xffcb4025};
++ private final int[] values=DEFAULTS.clone();
++ private final Paint p=new Paint(3);
++ private final RectF rect=new RectF();
++ private final SpecialCaps720 cap=new SpecialCaps720();
++ private final Path wire=new Path();
++ private final long[] beats=new long[5];
++ private boolean dark,react=true;
++ private int pattern,step,dial=-1,start,button=-1;
++ private float down;
++ private long labelUntil;
++ private int last=-1;
++ private String label="";
++ public SynthPanel720(Context c,AttributeSet a){
++  super(c,a);setClickable(true);
++  setContentDescription("Synth. Trascina le manopole in verticale. Punto per il movimento al tocco, prova, stop e quattro tipi di volo.");
++  for(int i=0;i<4;i++)values[i]=setting(c,i);
++  react=KeyAntPrefs.bool(c,"synth_motion",true);
++  pattern=KeyAntPrefs.number(c,"synth_pattern",0);
++  p.setTypeface(Typeface.MONOSPACE);
++ }
++ static int setting(Context c,int i){return Math.max(0,Math.min(100,KeyAntPrefs.number(c,"synth_ctrl_"+i,DEFAULTS[i])));}
++ public void palette(boolean night){dark=night;invalidate();}
++ public void beat(){
++  if(!react||!isShown()||!ValueAnimator.areAnimatorsEnabled())return;
++  long now=SystemClock.uptimeMillis();
++  int bird=switch(pattern){case 1->4-step;case 2->(step*3)%5;default->step;};
++  for(int i=0;i<5;i++)if(i==bird||pattern==3)beats[i]=now;
++  step=(step+1)%5;postInvalidateOnAnimation();
++ }
++ @Override protected void onDraw(Canvas c){render(c,getWidth(),getHeight(),dark);}
++ private void text(Canvas c,String s,float x,float y,float size,int ink){
++  p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(ink);p.setTextSize(size);c.drawText(s,x,y,p);
++ }
++ private void button(Canvas c,float x,float y,float size,int color,float pressure){
++  c.save();c.translate(x+.65f,y+.65f);cap.paint(c,"synth720",size-1.3f,size-1.3f,0,color,pressure);c.restore();
++ }
++ void render(Canvas c,float width,float height,boolean night){
++  long now=SystemClock.uptimeMillis();
++  c.save();c.scale(width/400,height/100);c.clipRect(0,0,400,100);
++  int paper=night?0xff272628:0xffeeeae4,ink=night?0xfff1ede9:0xff322f2c;
++  p.setStyle(Paint.Style.FILL);p.setColor(night?0xff060606:0xff433d39);c.drawRect(0,0,400,100,p);
++  p.setColor(0xff0d0e10);c.drawRoundRect(1,1,159,59,3,3,p);
++  boolean active=false;
++  if(last>=0&&(dial>=0||now<labelUntil)){
++   text(c,label,80,31,13,0xfff2eeec);
++   for(int i=0;i<20;i++){p.setColor(i*5<values[last]?0xfff7bc70:0xff39393a);c.drawRect(12+i*7,41,17+i*7,49,p);}
++  }else{
++   text(c,react?"• KEYS":"○ KEYS",20,10,7,0xffdedada);
++   p.setStrokeWidth(.65f);p.setColor(0xff797775);p.setStyle(Paint.Style.STROKE);
++   for(int i=0;i<5;i++){
++    float y=21+i*7;wire.rewind();wire.moveTo(3,y);wire.quadTo(80,y+6,157,y);c.drawPath(wire,p);
++   }
++   for(int i=0;i<5;i++){
++    float age=beats[i]==0?1:Math.min(1,(now-beats[i])/350f);
++    float flight=4*age*(1-age);active|=age<1;
++    c.save();c.translate(21+i*28,39+((i*3)%5-2)*5-flight*(5+values[3]*.11f));
++    c.rotate((i%2==0?-8:11)+flight*24);
++    p.setColor(0xff111113);p.setStyle(Paint.Style.FILL);c.drawOval(-6,-4,5,4,p);
++    p.setStyle(Paint.Style.STROKE);p.setColor(0xfff6f1e7);p.setStrokeWidth(1);
++    c.drawOval(-6,-4,5,4,p);c.drawCircle(2,-1,0.6f,p);
++    c.drawLine(5,-1,8,0,p);c.drawLine(-5,0,-9,3,p);
++    c.drawLine(-2,4,-3,6,p);c.drawLine(1,4,0,6,p);
++    wire.rewind();wire.moveTo(-1,0);wire.lineTo(-7,-3-flight*6);wire.lineTo(-4,1);c.drawPath(wire,p);
++    c.restore();
++   }
++   p.setStyle(Paint.Style.FILL);
++  }
++  for(int i=0;i<4;i++){
++   float x=190+60*i;button(c,x-30,0,60,paper,dial==i?.6f:0);
++   p.setColor(ink);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.65f);c.drawCircle(x,30,23,p);
++   p.setStyle(Paint.Style.FILL);p.setColor(0x63000000);c.drawCircle(x+2,28,12,p);
++   p.setColor(0x88ffffff);c.drawCircle(x-1,31,11,p);p.setColor(COLOURS[i]);c.drawCircle(x,30,11,p);
++   c.save();c.rotate(-140+values[i]*2.8f,x,30);p.setColor(0xffffefdc);p.setStrokeWidth(1.7f);c.drawLine(x,21,x,25,p);c.restore();
++  }
++  for(int i=0;i<7;i++){
++   float x=20+40*i;button(c,x-20,60,40,paper,button==i?1:0);
++   p.setColor(ink);
++   if(i==0){p.setColor(react?0xffd73521:0xff868380);c.drawCircle(x,80,4,p);}
++   else if(i==1){wire.rewind();wire.moveTo(x-3,76);wire.lineTo(x+4,80);wire.lineTo(x-3,84);wire.close();c.drawPath(wire,p);}
++   else if(i==2)c.drawRect(x-3.5f,76.5f,x+3.5f,83.5f,p);
++   else{text(c,Integer.toString(i-2),x,85,15,ink);if(pattern==i-3)c.drawCircle(x,90,1.35f,p);}
++  }
++  p.setColor(night?0xff353437:0xffc9c4be);c.drawRect(281,61,399,99,p);
++  p.setColor(0xff181612);
++  for(int i=0;i<21;i++)for(int j=0;j<6;j++)c.drawCircle(287+i*5.25f,67+j*5.25f,1.5f,p);
++  c.restore();if(active&&isAttachedToWindow())postInvalidateOnAnimation();
++ }
++ private void updateLabel(){
++  last=dial;label=LABELS[dial]+" "+values[dial];labelUntil=SystemClock.uptimeMillis()+960;
++ }
++ @Override public boolean onTouchEvent(MotionEvent event){
++  float x=event.getX()*400/getWidth(),y=event.getY()*100/getHeight();
++  int hit=y>=60&&y<100&&x>=0&&x<280?(int)x/40:-1;
++  switch(event.getActionMasked()){
++   case MotionEvent.ACTION_DOWN -> {
++    dial=y<60&&x>=160&&x<400?((int)x-160)/60:-1;button=hit;
++    if(dial>=0){down=event.getY();start=values[dial];updateLabel();}
++    else if(button<0)return false;
++    if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
++   }
++   case MotionEvent.ACTION_MOVE -> {
++    if(dial>=0){values[dial]=Math.max(0,Math.min(100,start+Math.round((down-event.getY())*120/getHeight())));updateLabel();}
++   }
++   case MotionEvent.ACTION_UP -> {
++    if(dial>=0){
++     KeyAntPrefs.get(getContext()).edit().putInt("ka_synth_ctrl_"+dial,values[dial]).apply();
++     announceForAccessibility(label);postInvalidateDelayed(1000);
++    }else if(button==hit&&hit>=0){
++     if(hit==0){react=!react;KeyAntPrefs.get(getContext()).edit().putBoolean("ka_synth_motion",react).apply();}
++     if(hit==2||!react)java.util.Arrays.fill(beats,0);
++     if(hit>=3){pattern=hit-3;KeyAntPrefs.get(getContext()).edit().putInt("ka_synth_pattern",pattern).apply();}
++     if(hit==1&&ValueAnimator.areAnimatorsEnabled())java.util.Arrays.fill(beats,SystemClock.uptimeMillis());
++     else if(hit>=3)beat();
++    }
++    button=dial=-1;performClick();
++   }
++   case MotionEvent.ACTION_CANCEL -> {if(dial>=0)values[dial]=start;button=dial=last=-1;}
++  }
++  invalidate();return true;
++ }
++ @Override public boolean performClick(){super.performClick();return true;}
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java b/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
+index 6e5ec5f4d8363aea357f8e59f57b2de7226e4a7f..f7446c106adbe5c9bca6b445d2fa3e53b113ce96 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
+@@ -15,7 +15,7 @@ public final class ThemeCatalog {
+  private static final java.util.Set<String> MECHANICAL=java.util.Set.of("carbon","frost","terminal","typewriter","milk","graphite","vintage","retro_rgb","vice","heritage","mechanic_copper","mechanic_ice","mechanic_round");
+  private static final Typeface PRINT=Typeface.create("sans-serif-medium",Typeface.NORMAL),SOFT=Typeface.create("sans-serif",Typeface.NORMAL),SA=Typeface.create("sans-serif-condensed",Typeface.NORMAL);
+  private static final Typeface SANS=Typeface.create("sans-serif",Typeface.NORMAL);
+- public static final String[] COLLECTIONS={"Scolpiti","Smalto · Satinato","Tasti incassati","Vetro inciso",BenchCaps656.GROUP,"Disegno","Materie d’autore","Satin","Basi luminose","Sfumature","Showroom","Plastica traslucida","Stile Apple","Samsung","Vetri colorati","Materiali","Meccaniche","Anime e nerd","Serie TV","Tasti illustrati","Animati","PIDDU"};
++ public static final String[] COLLECTIONS={"Scolpiti","Smalto · Satinato","Tasti incassati","Vetro inciso",BenchCaps656.GROUP,"Disegno","Materie d’autore","Satin","Basi luminose","Sfumature","Showroom","Plastica traslucida","Stile Apple","Samsung","Speciali","Vetri colorati","Materiali","Meccaniche","Anime e nerd","Serie TV","Tasti illustrati","Animati","PIDDU"};
+  private static final java.util.Set<String> COLORED_GLASS = java.util.Set.of(
+    "liquid_switch","liquid_pearl","liquid_prism","liquid_android","emerald87_apple","chat_oled",
+    "liquid_vela_rose","liquid_vela_sage","liquid_sapphire","liquid_sapphire_day",
+@@ -75,7 +75,8 @@ if(SmokeGlassCaps.supports(id)&&!MakeKeyAnt.is(id))return LiquidMaterial.color(i
+   };
+  }
+  public static int ink(String id,boolean dark,int kind){if(ReferenceCollection691.supports(id))return ReferenceCollection691.ink(id,dark,kind);if(id.equals("refglass_brackets"))return kind==1||kind==3?0xffff854c:0xfff3bb65;String source=BenchCaps656.source(id);if(source!=null)return ThemeCatalog.ink(source,ThemeCatalog.effectiveDark(source,dark),kind);if(MaterialStudio651.supports(id))return MaterialStudio651.ink(id,kind);if(SatinCaps.supports(id))return kind==2&&!id.equals("liquid_satin_coral")?0xff202020:0xfff4f4f4;if(id.equals("piddu_shade")&&dark)return Color.WHITE;if(StudioMaterials644.supports(id))return StudioMaterials644.ink(id,dark,kind);if(XboxAnniversary.supports(id))return XboxAnniversary.ink(id,kind);if(SmokeGlassCaps.supports(id))return effectiveDark(id,dark)?0xfffafbf9:0xff202722;if(id.equals("porcelain_glass"))return 0xff222329;if(MakeKeyAnt.is(id))return MakeKeyAnt.ink(id,dark,kind);if(id.equals("art_atelier_gears")||id.equals("art_atelier_circuit")||id.equals("art_atelier_dunes"))return 0xfff8f5ee;if(AtelierThemes.get(id)!=null)return KeyColorOverrides.ink(face(id,dark,kind));if(LuminousCaps.supports(id))return dark?0xfffafcff:0xff172332;if(id.equals("liquid_android"))return Color.WHITE;if(LiquidMaterial.family(id)){int face=face(id,dark,kind);return androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE,face)>androidx.core.graphics.ColorUtils.calculateContrast(0xff121724,face)?Color.WHITE:0xff121724;}if(id.startsWith("rose_")||nerd(id)||collection(id).equals("Meccaniche")){int color=face(id,dark,kind);int ink=androidx.core.graphics.ColorUtils.calculateContrast(0xff18221e,color)>androidx.core.graphics.ColorUtils.calculateContrast(0xfff4f5ee,color)?0xff18221e:0xfff4f5ee;if(androidx.core.graphics.ColorUtils.calculateContrast(ink,color)>=4.5)return ink;return androidx.core.graphics.ColorUtils.calculateContrast(Color.BLACK,color)>androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE,color)?Color.BLACK:Color.WHITE;}if(dark&&face(id,true,kind)==face(id,true,0))return 0xfff3f4f2;if(id.equals("ceramic")&&kind==4)return 0xff41340a;if(kind==0||kind==4)return dark?0xfff3f4f2:0xff272c30;if(id.equals("neon"))return kind==5?0xff292b2b:Color.WHITE;if(id.equals("classic")||id.equals("graphite"))return kind==1||dark?Color.WHITE:0xff272c30;if(id.equals("ceramic")&&kind!=4)return Color.WHITE;return 0xff1d2926;}
+- public static Typeface font(String id){if(MakeKeyAnt.is(id))return MakeKeyAnt.font(id);if(ReferenceCollection691.supports(MakeKeyAnt.base(id)))return SANS;if(id.equals("refglass_brackets"))return Typeface.MONOSPACE;if(ReferenceCaps.supports(id))return SANS;if(BenchCaps656.supports(id))return BenchCaps656.font(id);if(MaterialStudio651.supports(id))return MaterialStudio651.font(id);if(SatinCaps.supports(id))return SatinCaps.FONT;if(SeriesThemes642.supports(id))return SeriesThemes642.font(id);if(Showroom641.supports(id))return Showroom641.font(id);if(id.equals("porcelain_glass"))return SOFT;if(MakeKeyAnt.is(id))return MakeKeyAnt.font(id);id=AtelierThemes.material(id);if(id.equals("vintage")||id.equals("terminal")||id.equals("typewriter"))return Typeface.MONOSPACE;if(id.equals("captain_sa"))return SA;if(TranslucentShells.family(id)||id.equals("neon"))return SANS;if(CapGeometry.low(id)||id.equals("glass")||round(id))return SOFT;return PRINT;}
++ private static final Typeface DIAL=Typeface.create("sans-serif-light",Typeface.NORMAL);
++ public static Typeface font(String id){if("synth720".equals(id))return DIAL;if(MakeKeyAnt.is(id))return MakeKeyAnt.font(id);if(ReferenceCollection691.supports(MakeKeyAnt.base(id)))return SANS;if(id.equals("refglass_brackets"))return Typeface.MONOSPACE;if(ReferenceCaps.supports(id))return SANS;if(BenchCaps656.supports(id))return BenchCaps656.font(id);if(MaterialStudio651.supports(id))return MaterialStudio651.font(id);if(SatinCaps.supports(id))return SatinCaps.FONT;if(SeriesThemes642.supports(id))return SeriesThemes642.font(id);if(Showroom641.supports(id))return Showroom641.font(id);if(id.equals("porcelain_glass"))return SOFT;if(MakeKeyAnt.is(id))return MakeKeyAnt.font(id);id=AtelierThemes.material(id);if(id.equals("vintage")||id.equals("terminal")||id.equals("typewriter"))return Typeface.MONOSPACE;if(id.equals("captain_sa"))return SA;if(TranslucentShells.family(id)||id.equals("neon"))return SANS;if(CapGeometry.low(id)||id.equals("glass")||round(id))return SOFT;return PRINT;}
+  public static final class Caps {
+   private float refX,refY,refBoardW=340,refBoardH=184;
+   public void position(float x,float y,float w,float h){refX=x;refY=y;refBoardW=Math.max(1,w);refBoardH=Math.max(1,h);}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TouchCalibration.java b/app/src/main/java/helium314/keyboard/keyforma/TouchCalibration.java
+index 79c5109829e94323d4468625471b9ba3bd61c2fa..229a6de16561be65aae1982267ec5cb3a093a998 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TouchCalibration.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/TouchCalibration.java
+@@ -63,6 +63,17 @@ public final class TouchCalibration {
+   for(int value:new int[]{code,key.getX(),key.getY(),key.getWidth(),key.getHeight()}){hash^=value;hash*=0x100000001b3L;}
+   return hash;
+  }
++ static String orbitLayout(Keyboard board,java.util.List<Key> keys){
++  long stable=0xcbf29ce484222325L;
++  for(Key key:keys){
++   int code=Character.toLowerCase(key.getCode());
++   if(code>='a'&&code<='z')stable=hashKey(stable,code,key);
++  }
++  String id="orbit-"+Long.toHexString(stable);
++  geometry.put(board,id);
++  return id;
++ }
++ static boolean personalGeometry(){return AdaptiveTouch.permitted(owner.get());}
+  static String layout(Keyboard keyboard){
+   return geometry.computeIfAbsent(keyboard,k->{
+    long legacy=0xcbf29ce484222325L, stable=legacy;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+index cf164bf3d6c9ee202b1e5f78094cad87638d18aa..1eb28850faec0c58735650bb14cbec78ae5d2d86 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+@@ -44,7 +44,18 @@ import androidx.compose.ui.viewinterop.AndroidView
+    if(crystal){
+     Toggle("Vetro più limpido","crystal_clear719",BackgroundMaterial.clearDefault(profilePrefs),
+       "Lascia passare più colore tra i tasti. Disattiva per tornare al vetro precedente. I due profili ricordano le regolazioni separatamente.")
+-    Range("Opacità del fondo iOS · %",BackgroundMaterial.crystalKey("opacity",clear),if(clear)33 else 36,10,85,live=true)
++    Toggle("Vetro chiaro satinato","crystal_milk720",true,
++      "iOS Liquid Glass chiaro · fondo perla al 62% (66% con vetro meno limpido). Regolando l’opacità scegli tu il valore. Spegni per tornare alla tinta originale.")
++    val milk=remember(revision){KeyAntPrefs.bool(c,"crystal_milk720",true)} && StudioMaterials644.active()==BackgroundMaterial.CLEAR
++    val opacityKey=BackgroundMaterial.crystalKey("opacity",clear)
++    val inherited=profilePrefs.getInt("ka_"+opacityKey,if(clear)62 else 66).coerceIn(10,85)
++    val milkKey=BackgroundMaterial.crystalKey("milk_opacity",clear)
++    if(milk){
++     key(clear,inherited){Range("Opacità del fondo chiaro · %",milkKey,inherited,10,85,live=true)}
++    }
++    Range(if(milk)"Opacità del fondo scuro · %" else "Opacità del fondo iOS · %",opacityKey,if(clear)33 else 36,10,85,live=true,beforeChange={
++      if(milk&&!profilePrefs.contains("ka_"+milkKey))profilePrefs.edit().putInt("ka_"+milkKey,inherited).apply()
++    })
+     Range("Opacità dei tasti iOS · %",BackgroundMaterial.crystalKey("caps",clear),if(clear)38 else 42,15,100,live=true)
+     Note("Il tema iOS Liquid Glass usa tasti più coprenti in modalità chiara. Sugli altri temi il cursore attenua il materiale originale. Le lettere restano nitide.")
+    }else Range("Opacità del vetro · %","background_lens_opacity707",BackgroundMaterial.GLASS_ALPHA,10,85,live=true)
+diff --git a/app/src/main/res/layout/main_keyboard_frame.xml b/app/src/main/res/layout/main_keyboard_frame.xml
+index eef7a5f21cc0bf524484b2d7aacff066dc8a16e7..77c7200d5de4bb2b587fc3d20ffa7a3f21605689 100644
+--- a/app/src/main/res/layout/main_keyboard_frame.xml
++++ b/app/src/main/res/layout/main_keyboard_frame.xml
+@@ -20,6 +20,13 @@
+         android:id="@+id/strip_container"
+         layout="@layout/strip_container" />
+ 
++    <helium314.keyboard.keyforma.SynthPanel720
++        android:id="@+id/synth_panel720"
++        android:layout_width="match_parent"
++        android:layout_height="88dp"
++        android:layout_gravity="center_horizontal"
++        android:visibility="gone" />
++
+     <!-- To ensure that key preview popup is correctly placed when the current system locale is
+          one of RTL locales, layoutDirection="ltr" is needed in the SDK version 17+. -->
+     <helium314.keyboard.latin.KeyboardWrapperView
+diff --git a/app/src/main/res/raw/keyant_synth_backspace_press.wav b/app/src/main/res/raw/keyant_synth_backspace_press.wav
+new file mode 100644
+index 0000000000000000000000000000000000000000..e9acc74df7078c51e630b9e2c22e97cf9cd0c513
+GIT binary patch
+literal 6380
+zcmXX}2UHbT*S&XUUVrqeC}KnGU2IY8V#J!n9)rDWjJ=oGV!@UeTg(>?mZ)fq*rFoV
+zU;#u06%+-ecV3%v@4u7vue07T@6F8J=j^@Dxx<La{{3?U2^rPvtA5kwE(-A^giu7n
+z1VYx`AVeUZWJ>g+=mgwD$Q^o~UN9c^j;TAx_r3q=R!iD;>V3NfiAsn{YqPCo%+O<f
+zoA%h)s#)8)!G|qvYMpZLF3+%SG;S@+`_wDXSarsxE57J#T4JvXsC-%&S}^|kt*rP5
+zTmD*kXZQ8c<KLa~`7`z8l52A=m*3VN+wXpze)H3KTX|`Odq-1gz(Jn}b=+J28v0H6
+zonBQD3p>a3-Zp4!FKfT8z1w^i(`Qqs4qXSe`L)qsjYkFF4R~ep)Qu1}NOsmj`Bo{`
+zra0cZ#@P?Zoox?lUYG99+m(0s&DE6Fk4N6Ud2@RFgzJZ{zqqvf%F}E7MttI&l+`c4
+z&5HjRTlUa-)^%I>-g?3Jcz~nMm`0z4wQjejqeqvRZZ~@_?D;CfKVom!j-4lUXwt4j
+zv)xUG*YgdE^q=9m%KfEvwDGuMs_vC2h#hH+kfarA4*3V$gNn%|y1ZWRPGyXK@!-k&
+zM=S58-aU8cL&DTMFYZl#7@RaLIrU}O>(uwd^2O3iRo}TJ`jzpXTePpU_UVv_&~43F
+z%V+Jnc1Y|fhRdB&I|j60*EX@`#imCZj|!Plw<vJ7-%PJCk4m>p%S!V-Q$6ER{WYn-
+zFoqmc8@jI6l$N(Iev!BK!_iEy^bKj-lf$2meY`&@Jn4Co{qekKOH;eQ_#tCsW?A;2
+zPuGgyR{Ugdto0X@j59sL{SMX6tGA)ivap@aGh3Qkd$pO<`dzD>7Au<-H+j|QZ2fk@
+z!-I|nI{gxTj(HV&^l>k<?y?k^!i|b<vq<Sut=jdE?P}$sQeKdpo01)oCA`t6>t8lV
+ztMfc5RZji$`O~yZFKcI{z43jgeyGelRJ5)9a*b6!#{1|Vm?J%h`qi%8IQV`2-x}Qx
+z?H%?iEHSKp*t5{VjaxLV4!Iq?s7{;OtpX$bkNHYI3%o?nJ?=%;UX~D(LqAGdPUkYc
+z@`EF#x=}?;2`N07ci`il_d~Kie|zcmv5d6z!|C_a7iIkMy4%}{StQ$>^TVgrMNi9S
+zR`+oB)FudD8ai4pdzShh3rq`|A3QbWQvHPuPBxg(;E(zzLPpm6P<LFNN3{pkx*IUs
+zzsh&NPbcqNo?Sh*yTw~hn<g15rJlkR9<2^@h1w0(x#hVfmZHh|#kto%KFMzOJ}0Xz
+z^XtscnaeW6vWC4YeosH{&fS$S7u_s-T2<SzS<!g3^grWq>k!ZVJ~R9i0}s`fgWlHp
+zqV9~kE$W`D;|vN3YE?U|RzM*0f9DtPyVfV%JH>N|$M0_Gmba#>hWR?ZxSG7xS}IGN
+zi8jCLWfiv4J;lQcd*)BbyOA^IW3LaZvwgF@vKMFf|FHdIMDFxY_JX|PCgpKeQ|#U3
+z0QQOQ)47>?TN``CdA;&E>PG`Cfwu#j)QYOrrIssjcc3wFdcax#_kJ#4=2PT-&1;sY
+z=04Z$rlrKB87g&8#C<f9+tfpHcjrgjp6aN|pmMR)T->GbKz_?ly1dZb!#T5a4(GJZ
+zZJT%C)1-p!MW)h}^3*EL*4q`MKIe*{=^h)$Sz_Hzc}(<r;$7{N?z_gX#ILD;SO13o
+z1%5mHy!@8=Ci;|lt6n9Zw>-XcH@j_y+u9kY={HM12|trvY?V4i9^`Cm53cdA3aRK_
+zwy~t7XiMSvf<^i1pLTva^hwPBC%?F0N>Q7VzGXjG1Xm~7b~r~XAuOFN6bp3ij04S0
+zt<T;1c&zqZ?=`}^+Izas1)mh3$3DOLeCd<#J=*(>SC(g$N3na7Ta2~4<%MaK@u5Cc
+zw?vGmMcjwAR|m_Joh$7JYwlGEmE+1YO4pZ6C|*+Zyl`3J?83OhK1EH6N0mG)-B>=q
+za!d6co0oI0{8$a)Q)rBMM7PN>!1Uf6W!>d=!hM&=5YJrC5nexgUGw_OYll~FuXN8S
+z&sdKfcfGr(o6eeRjx)_Lx*JaDno7q6J^hBqX*Q*kyx4iwuD4CDeqA}QqFK3bS^Lsm
+zB~42VCCy9rm-H%aT{gD-M#bPNsphRM$??#Yq&(5?^NVz=I6zmVpJz-ld0LuVL)<Fd
+z4!PI!SmSZcBh}-f#}SVasCcIPQ@2`fL#+!eYs||`-xxa?6kVJ&Ld>JH$VWC@yQT!o
+zTbvI25}Uc^dex4~%@uLwmhxZ9W|u82yIj`3Jik1pqM)*Q^`06(`$fkDm#>nnZe!g^
+z4qYK?(oFqzL%C6J*38c>o2`LvTijl`N$%e6qI<gAZnw5>*R3tAKUiLvE#}sy2xCt}
+zOTAH-Chiov&<s9@$?7J>TaI-OaLBfMHRr0YRuxx9R=%p(U-5lKY=vC0rm}UFsoGrA
+z!ZypE;ArYPCf8MuY4!L)ViIPHe@iZ1u%VeT$W(6n-Q2@+)#7XY!n)MD);iDH*D6}i
+zS$bRUn%kJSo6?L%V{=1yeK)Xf5Yy=)GLq}qWp%1jN6vDdckHw8v7N0ctR7UIR<)@r
+zx@tz%p(<O|((2%vf|^v@OM9gw#5GYqr8w0=>=4f*p~5(Et+YqCOTXCA+vqUvHF=wt
+zneUrjW`9eN#catnpD~X&E2b?b3bp?>aD8k25Zwf6yci|4qi!UJUDmd$6P2EFb5~Pm
+zH^(&lIh(ib=bBzMZZ)jhw<fCQOidHpJ=+@l2uF8kS68GwS=pk-X&H?3dNf?<BSuIq
+zbUJ;Ke!0QNc)%!`#+i<o9+|RDxuzGUi>6hk4yHH8dBzIEH-=k!i++G^k+etrO*l!9
+zlY@K*TdOTnzg3pXJ6so?MUHNc6ZWR|C$=57If(7He{7BHN9?T~Zybl6^Iaq5eoBPe
+zTN}VW=TT%J?Itu3Rq>&;Ue`>2N8is7Z}2rvL=HENsm2$^d&c9&1;!S}bi)FJQ$Jt-
+zO4kzD=fzBc)7rEZ>B)z(Xl<$blX6?OyFPOraO#~q9L*d#_IUdVdz}4+-PbYCk?ol2
+zG`Oy~mdbsVAXQegv_uxmw~%PsUQmQ9;xx&i`&k#H->EOx_cClSTr#8?at%2+{%Kfe
+z=wT?<Z`1qh_v=L66zQr+#h$_v8cUvYjfJsM+IIDk;-O5IAG*4`?m45KzRq`!1jlv9
+zQ-{OR*%{+hohw~d`K&xf@l=!5{n~ien3wQ4GM6?KQiShBi}aJ^r`xP6()HAD(cjh=
+z>Lr7x!D?_}i;UGz)%)q=b&<MfQh(`B(MOyu+@KPTBs+LA^I_w(Gb&M|m1OyIIo-9$
+z)!0?&OmtpwUUEKmI-OlyJ6+YTnR2PTMyaL#txnZ^SRz}<Lr4;tPu+zRLObz_*j73w
+ziMp}66S@yNZ+%DoApLNBI_kaj*}7kKBXv$`j}$B&69dFeLJ1vAPvQM<G{3;iY^Ij1
+zc31yW!j(tz3^_o~aGi0*xVE_VxX!yWU3KI+a+2IhIj^))Z>WQ{kJ<|6$K&__l1b)J
+z2VE&R&~>lGPSQ^4wNy(NrCXxgtNS1FIH=p8`x;7@OTSA)rE+nj=q~ONtipO)K_-xg
+zye&V<ENqSDR9C1v^{~=IDVNX7tK_kAq&!d_B`=kKmviKn$|faW8L2)}`)K#Hfh?Jg
+z;_vtrl24}6_jII?AcSJ&bg`i{MLH}!lnNv!8FdDoEPasvmUc+PC9`y0oG7Zo9wAux
+zoi?GrlMr&4`}2KZ{%5U`c18U{Rg`ne9Hq13t;lkPY?F;jnDUjfTY0H8R@bW8>Od`C
+z3uC{a@||2FD@ZAsKp)YT!cO6n5H7A46Gd4JlcJ;<(lTj{v|O4c4U?Kns(26AI*A{J
+z%|at69!1}h>7;_M;1b`>>a%!lgl1EJRlidG)NJL7a!C0>*{sAUCzSh2h0;Wwu3k`y
+zHd?!^1+djDj}7J5cmwhSsURch1!@*12!9AwLR)dBcu-6b--*>C7pdeD3&dyQ8F95Z
+zKs1Vp!eSvrctEF9ksc)-ND`0cF1DYwXRow%T3fA1{X<=%4py71{;CxbsJ2w2)TQbf
+zHBW7#EzoXj-fR}T&+7BFJd1ZFKLNczJxKFu8)1=fQ78}s#RxH4TrO@C_lUd2&Eg_)
+ztQam@#0=pVWauY6qKj!gdY{ZB7IKac<2H7b4P;L3yf#~Ftto1XdQRQ1ZUWC6)!k~W
+zdS5M7>wuYES_<l(#4a$(NAi<g#-#ZL%y*&d=>w`4dI?K}--TyFxnLH9#b#nFvAI}J
+zw2D>e$CJWRAwrOZM7ol;p&!W}(t{N9pLu_7XQ$aWEQn=l$5CBBt%0W3s?|dElUkxG
+zs+ZPE8>y|;E@=5$LpGVkvJ%#TujUWA7a2=_BL$=xoke5mJL)C$6s8N?gjnHk;jxe=
+zycCj!yTS$GNANvFs4tY!c)FZ+p*C`!Oe1wLXSVTPTwzz)a@K<xS-N&k+osLcMrn~+
+zZ^R&Nj5bf(j$dDD0_y<IPq1uOk5A;k@{ha`nL>_}4<v|=q+97#noF%hE8%ltGBj8x
+zY(lIN7J%(O@ENBsk>Ntx4gdJvCEt@i|Nj36^&+^)|6zMkeLH4idD<iGqV}uyqqaxe
+zuN~FSYIn4^nxciUL2M~I#ojV+K8SDRH@TCyBeQ}2npo*)bT<8w-k@1jrrtuR&_U=9
+z9=hXisNf^WG?QMVd*QXtR7X?DLGld=B_;e%IKDS`<8RqnwvLTq;j9*;tW5i$z0oqX
+zOzo3q(@d-Zi-6i&*hQAbEWA6P$N$G)auexJ=96DZGSNsAI+QK~{zaMu1<I(4a)d&w
+zz(*>OkJ43iH1yWdbaIj`LFJw#lb_~G`2b#vm%_!z*cukiB3VZk%IdHH7Rc(dCioT!
+zR#vgY>?Zrj%)A5t27P{=7jS>lmwZc(kO%Oc5A8_5q~FqQ^cNZj4(`&2@ZlYLg`TEA
+z(RFkx9Y7mXO5czRWD^-fniIxT_;J3BNAbp-@GPwUKeml6VpG^?Hk=J%!`N5AoyXR*
+z1915hc+DMCaTH&}V|g-ouTLU@et`T<-Vsjfg4JO_Swg?3JLx{~un&JXfRRa<EFEYd
+zb&(A67l|P=NG}qIIr9kKS;4>L?YK9uVXxU8c8(okF>Ess*Rl=BWgjy7lRaSXn3MVP
+z_UN<4=#syAHrJ7+Bnr&$As0ysDIt1Vm$s#S=x{ooPJzNRkjd9@V}Gy`LQS-sq>;<y
+zNAevRMp_aR$>WLq7%KUi_v8(^nOC#->={d7@hp!0fr!Id0(%OrE0~Vg<>A0yz<2TU
+z{24Ff9;7uHLgtd~(D4p=gP9{yKiUY|cBVaO1nmiTcc9H^9co3@x#S7?6FjXT<KdRN
+zM8l-Ih1xgp>3lHM4CWRtgWV6{-~~%%&)F;B=Cc|ma$g?Cdw`>P=+6^80Z+<My*(L9
+zW}$bEkW1tr>~y6>AqMINj)TBM5cQ`XaG8@7l5}#HoWoRHO(v6pqy-#T!!y9(Z+t82
+z8N>U5{rcR88#xEZHelMAjEQE(4%7&__2*;xe7>3g!sFqVLM~!fbVBXZu;N}4ORfSx
+zo#Y?`8<Eii8jdznhMF^Q<r?_eN7i6h8A`%QFwvpgUI6_Bm|V`M@h^B^-ibFu2DP{!
+zT;Pp*Yw-}?6v(|Wi=+8>z&^w;@CQ7TS93F|k9DF*G+9ixqJK}5E2!@&c}d=q_n1G~
+zBn!AH<RQ6%xps`~BC9ahzaTx~79a4Q&r^YZivI}i7xGEqH4^%F1_!NpOGF#qk#|E*
+zL-;s81D&yzALM8GZJvfF74AtI0eukO4(6ezo#Zg;zla(W$UPuFLKog8w@5tr{tb+8
+zCClOTQRvXNsN75(JO>Qk!g`1KcFgPrd@4{z!T|%JLSK9aq7%R1<H5_faOQT@eTLuQ
+zPw+lb!3E-rSrrZqM}y79WCQRIVD6kGXVK3W5pg(+Ma>6rWj$F0g+`G9cp{Ye5s_5!
+z4?s@<lfUu(sB1Ntoz16UevgB~V{!bNPv$d$yn=7yyZKRIUqgqcqjCo~kO0yIy7wa^
+zF*E0or9jw5cB9He<S2H%qu}BI{IH#DMAh@*wXZN6y1{RCi5uoj8GjG-M1C3EALV<2
+zzYh8@0ta*X9K<}Rv4pR}Jm0~8LT8-iSNVPZ9DQEKHEtobfZhR9BMNhCGWu>YblpI<
+z;9X+}Vmor#MAiZMTc|w|dPkzq+K>jQ+(2A-4}OQW?xUVKIPWmu2b3*vz*?~IZ>$CG
+z7EILr{0Od}$9?xO-!d^@ZJZK!5(M;i*r5lK5o8?jXORWSU^!WdELP#T3~bK_@+9oR
+z!@>DyxI2{8#*+fE^CF<9fyrB_{w&r%iV3!l#{h2!G~R);y{P#JbUDp0VyfT6gvo$c
+z%FyXL^lK2-YD2nWw-}7d#)AK;z?uUO{u^_U%{27GIPxXf>4&=8!|TCtiwV5fpkv=-
+zmwL?aV&zM~KM9;)z`;ReaS#qWf+=_c$Z^Q-COCQu#j}xf4QJd)yn)`Bw1V<INPpmu
+zfTzZhuYorS5sh3XK#?!e-I1g>^lnd@p+f^vxsE8j3Jku-ddYY{NdW#|K=}g>hy~)m
+z5sULb@Y`RwmVkSn@mJs~pO<5Aq39SNpf|!k)gIMH0RMB~i~!nK$YK<ZUx4i)=*NEO
+z?=IlH8EJ?oyzwN3>XktMz+Xf8$EYg-opc3A7lC&k5r?x&m}%Fc%U%8ta(so^nhUSg
+za24;+*8k8OfXmjTBP#2OJ{|z9!C?8{7>x4)_$>n0IzgX*vFpHZ?nF;GI;H~5f8=k$
+zeKJo1{vF`lfU~Y5i>rw1m_xUL{1E+}3XZa%coA}TaL)DU86Ws31j@I-^yq~8KLb*4
+z;PpfFg%^53k#6Yj_E4uOu<N2jy->M`DQEu=JqK%Mz<J52{~<C+L=Fl6#T}gA$8V2u
+zEe-c%A=3i*tp+oWqGSF=uSM#C`=;0{+oJQrkwG_j>oY`moOMA??NN0L5(eyGDDH!&
+z4B%Zs&y=H*Jh<pB>Pkc3KLyf1=zxd+#Ut?X1jx_9&1>lW5sH_>D-LwJNQ_|62kX^^
+zj~f4n-x|txfCioZi;g&N2jrHx7K#q9i%flq2P&7qyA1RSUd%sX)pz_2@LvEY1<rbg
+zES}<+47SsNoPq4#gY$eSUV*1%@GhZe+~J=9xTqf14n=j%fz%2fX!BpR#<vzgZUSyX
+Y{vX>DUNNB48Fzuf3anQEAAR8e2d>pUcmMzZ
+
+literal 0
+HcmV?d00001
+
+diff --git a/app/src/main/res/raw/keyant_synth_enter_press.wav b/app/src/main/res/raw/keyant_synth_enter_press.wav
+new file mode 100644
+index 0000000000000000000000000000000000000000..597cb527808350b415ad8ecccbcfb079f62ea1b7
+GIT binary patch
+literal 9308
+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
+Ru!#oC`oR2m)yMm2@_%fw<Q4z`
+
+literal 0
+HcmV?d00001
+
+diff --git a/app/src/main/res/raw/keyant_synth_key_press.wav b/app/src/main/res/raw/keyant_synth_key_press.wav
+new file mode 100644
+index 0000000000000000000000000000000000000000..c52d4b6b704874120af427be5f2a436ae5f0d6ab
+GIT binary patch
+literal 7820
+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
+V3fsZZzZDc9&zHb^hAJNO{|6t4@c;k-
+
+literal 0
+HcmV?d00001
+
+diff --git a/app/src/main/res/raw/keyant_synth_space_press.wav b/app/src/main/res/raw/keyant_synth_space_press.wav
+new file mode 100644
+index 0000000000000000000000000000000000000000..99f8a74593db861519d824787cbcfedbe0539c7e
+GIT binary patch
+literal 8204
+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
+Q1p7n#H^xf;A6X{<KOG>Ru>b%7
+
+literal 0
+HcmV?d00001
+
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt720Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt720Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..44cd4cad2a1060ba2fce9e8ed2f8063ac32d1086
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt720Test.java
+@@ -0,0 +1,122 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.ClipData;
++import android.graphics.*;
++import android.graphics.drawable.*;
++import android.view.*;
++import android.view.inputmethod.*;
++import android.widget.*;
++import android.os.*;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.keyboard.internal.*;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAnt720Test {
++    private final KeyAntV612Test f=new KeyAntV612Test();
++
++ @Before public void setup(){f.setup();LiquidMaterial.init(f.c);}
++ @After public void close(){f.close();}
++
++ @Test public void onlyJoinedInnerPortraitMoves(){
++  for(int w=600;w<=2200;w+=4){
++   int m=Math.round(w*.145f);
++   assertEquals(m-Math.round(.025f*w),DimensionProfiles697.innerMargin("wide_portrait",w,m,4,false,true));
++   assertEquals(m,DimensionProfiles697.innerMargin("wide_portrait",w,m,4,true,true));
++   assertEquals(m,DimensionProfiles697.innerMargin("wide_portrait",w,m,4,false,false));
++   for(String p:new String[]{"compact_portrait","wide_landscape","compact_landscape"})
++    assertEquals(m,DimensionProfiles697.innerMargin(p,w,m,4,false,true));
++  }
++  KeyAntPrefs.get(f.c).edit().putInt(DimensionProfiles697.key("wide_portrait","width"),80).apply();
++  assertEquals(100,DimensionProfiles697.padding(f.c,"wide_portrait",1000,120));
++ }
++ @Test public void milkDoesNotReplaceManualOpacityOrNight(){
++  var p=KeyAntPrefs.get(f.c);
++  assertEquals(0x54101122,BackgroundMaterial.lightGlass(f.c,0x54101122));
++  assertEquals(0x9ebac2dc,BackgroundMaterial.lightGlass(f.c,0x54e6e9f4));
++  p.edit().putInt("ka_crystal_opacity719",22).apply();
++  assertEquals(0x38bac2dc,BackgroundMaterial.lightGlass(f.c,0x38e6e9f4));
++  p.edit().putInt("ka_crystal_milk_opacity719",70).apply();
++  assertEquals(0xb2bac2dc,BackgroundMaterial.lightGlass(f.c,0x38e6e9f4));
++  assertEquals(22,BackgroundMaterial.crystalOpacity(f.c));
++  p.edit().putBoolean("ka_crystal_milk720",false).apply();
++  assertEquals(0x54e6e9f4,BackgroundMaterial.lightGlass(f.c,0x54e6e9f4));
++ }
++ @Test public void controlsIndependentFromSoundSelection(){
++  var prefs=KeyAntPrefs.get(f.c);prefs.edit().putString("ka_sound","iphone").apply();
++  SynthPanel720 panel=new SynthPanel720(f.c,null);KeyAntV42Test.layout(panel,400,100);
++  for(int i=0;i<4;i++){
++   for(int a:new int[]{0,2,1}){
++    var event=MotionEvent.obtain(0,10,a,190+i*60,a==0?30:15,0);
++    assertTrue(panel.onTouchEvent(event));event.recycle();
++   }
++   assertEquals(SynthPanel720.DEFAULTS[i]+18,SynthPanel720.setting(f.c,i));
++  }
++  for(int i=0;i<7;i++)for(int a:new int[]{0,1}){
++   var event=MotionEvent.obtain(0,10,a,20+i*40,80,0);assertTrue(panel.onTouchEvent(event));event.recycle();
++  }
++  assertEquals(3,prefs.getInt("ka_synth_pattern",-1));assertFalse(prefs.getBoolean("ka_synth_motion",true));
++  assertEquals("iphone",KeyAntPrefs.text(f.c,"sound",""));assertEquals("Nerd",SoundCatalog.group("synth"));
++ }
++ @Test public void nativeKeysAndTargets()throws Exception{
++  var prefs=KeyAntPrefs.get(f.c);
++  prefs.edit().putBoolean("ka_theme_motion",false).putString("ka_background_preset707","theme").putBoolean("ka_rgb_enabled",false).apply();
++  for(String id:new String[]{"synth720","orbit720",BackgroundMaterial.CLEAR})for(boolean dark:new boolean[]{false,true}){
++            f.editor.imeOptions=dark?EditorInfo.IME_ACTION_SEARCH:EditorInfo.IME_ACTION_NONE;
++            prefs.edit().putBoolean(Settings.PREF_THEME_DAY_NIGHT,false)
++                .putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(id,dark)).apply();
++            Settings.getInstance().loadSettings(f.c,java.util.Locale.US,new InputAttributes(f.editor,false,f.c.getPackageName()));
++            KeyboardLayoutSet.onKeyboardThemeChanged();
++            View input=f.service.onCreateInputView();f.service.setInputView(input);
++            MainKeyboardView host=input.findViewById(R.id.keyboard_view);
++            int w=400,h=KeyboardGeometry.bodyHeight(1,KeyboardGeometry.rowHeight(prefs,w),false);
++            Keyboard keys=new KeyboardLayoutSet.Builder(f.service,f.editor).setKeyboardGeometry(w,h)
++                .setSubtype(RichInputMethodManager.getInstance().getCurrentSubtype()).build().getKeyboard(KeyboardId.ELEMENT_ALPHABET);
++            host.setKeyboard(keys);host.finishLayoutMotion();KeyAntV42Test.layout(host,w,h);
++
++
++   assertEquals(id,StudioMaterials644.active());
++   KeyDetector detector=new KeyDetector(0,0);detector.setKeyboard(keys,0,0);
++   for(char ch='a';ch<='z';ch++){
++    Key key=keys.getKey(ch);assertNotNull(key);
++    assertSame(key,detector.detectHitKey(key.getX()+key.getWidth()/2,key.getY()+key.getHeight()/2));
++   }
++   if("orbit720".equals(id)){
++    Key a=keys.getKey('a'),s=keys.getKey('s');
++    // Seam calculation runs on the straight input row before the arch is applied.
++    s=new Key(s,s.getX(),s.getWidth(),a.getY()-s.getY());
++    assertNotEquals(a.getY(),keys.getKey('g').getY());
++    assertEquals(0,Orbit720.seam(a,s,"test"+dark));
++    for(int i=0;i<130;i++)TouchCalibration.observe("test"+dark,'a',.18f,0);
++    assertTrue(Orbit720.seam(a,s,"test"+dark)>0);
++    assertEquals(0,Orbit720.seam(a,keys.getKey('l'),"test"+dark));
++   }
++   boolean synth="synth720".equals(id);
++   int top=synth?100:0;
++   Bitmap image=Bitmap.createBitmap(w,h+top,Bitmap.Config.ARGB_8888);
++   Canvas c=new Canvas(image);c.drawColor(ThemeCatalog.background(id,dark));
++   if(synth){SynthPanel720 panel=input.findViewById(R.id.synth_panel720);panel.render(c,w,100,dark);c.translate(0,100);}
++   if(id.equals(BackgroundMaterial.CLEAR)&&!dark){
++    for(boolean milk:new boolean[]{true,false}){
++     prefs.edit().putBoolean("ka_crystal_milk720",milk).apply();
++     for(int bg:new int[]{Color.WHITE,0xffe22989}){
++      c.drawColor(bg);c.drawColor(BackgroundMaterial.lightGlass(f.c,0x54e6e9f4));host.draw(c);
++      KeyAntV42Test.save(image,"glass720-"+milk+"-"+(bg==Color.WHITE?"white":"pink")+".png");
++     }
++    }
++   }else{host.draw(c);KeyAntV42Test.save(image,id+"-live-"+dark+".png");}
++   image.recycle();
++  }
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java
+index 7a4b3dc23624dee0fafadbdd35ac60c03dc7cf9e..ca60bcdbbe7da63e6fd8bde00b5c53521b5ea6ea 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java
+@@ -20,7 +20,7 @@ public class KeyAntV615Test {
+  @Test public void clipboardMediaFillsCardAndTextRemainsReadable(){cell();holder.setContent(new ClipboardHistoryEntry(1,1,false,"keyant:image:"+"a".repeat(64)+".png"));KeyAntV42Test.layout(holder.itemView,150,148);View image=holder.itemView.findViewById(R.id.clipboard_entry_image),eye=holder.itemView.findViewById(R.id.clipboard_entry_eye);assertEquals(holder.itemView.getHeight(),image.getBottom());assertEquals(android.widget.ImageView.ScaleType.CENTER_CROP,((ImageView)image).getScaleType());assertTrue(eye.getWidth()>=44);holder.setContent(new ClipboardHistoryEntry(2,2,true,"Un appunto da conservare"));assertEquals(View.GONE,image.getVisibility());assertEquals("Un appunto da conservare",((TextView)holder.itemView.findViewById(R.id.clipboard_entry_content)).getText().toString());}
+  @Test public void liquidBaselinesAreSharedByLettersAndWideKeys(){for(float h:new float[]{32,44,70})for(float press:new float[]{0,1}){RectF first=new RectF();LiquidMaterial.bounds(first,30,h,press);for(float w:new float[]{40,60,220}){RectF other=new RectF(),legend=new RectF();LiquidMaterial.bounds(other,w,h,press);assertEquals(first.top,other.top,.001f);assertEquals(first.bottom,other.bottom,.001f);assertEquals(w/2,other.centerX(),.001f);CapGeometry.face(legend,"liquid_clear",w,h,0,press);assertEquals(other.centerY(),legend.centerY(),.001f);}}}
+  @Test public void liquidReflectionsAreHorizontallyBalanced(){Bitmap b=Bitmap.createBitmap(120,120,Bitmap.Config.ARGB_8888);new LiquidMaterial().draw(new Canvas(b),120,120,"liquid_clear",true,0,0,null);for(int y=10;y<110;y+=10)for(int x=4;x<55;x++){int a=b.getPixel(x,y),z=b.getPixel(119-x,y);assertTrue("x="+x+" y="+y+" left="+Color.alpha(a)+" right="+Color.alpha(z),Math.abs(Color.alpha(a)-Color.alpha(z))<=8);}}
+- @Test public void categoryMatchesMaterialAndCatalogRetainsEverything(){assertEquals(384,ThemeCatalog.IDS.length);assertEquals(384,new java.util.HashSet<>(java.util.Arrays.asList(ThemeCatalog.IDS)).size());assertEquals("Stile Apple",ThemeCatalog.collection("iosglass718"));assertTrue(java.util.Arrays.asList(ThemeCatalog.IDS).contains("apple_lens707"));assertEquals("Materiali",ThemeCatalog.collection("rose_flat"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_mechanical"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_round"));for(String id:new String[]{"liquid_clear","liquid_frost","liquid_dark"})assertEquals("Stile Apple",ThemeCatalog.collection(id));assertEquals("Plastica traslucida",ThemeCatalog.collection("xbox_clear"));assertEquals("Tasti illustrati",ThemeCatalog.collection("art_barbie_classic"));}
++ @Test public void categoryMatchesMaterialAndCatalogRetainsEverything(){assertEquals(386,ThemeCatalog.IDS.length);assertEquals(386,new java.util.HashSet<>(java.util.Arrays.asList(ThemeCatalog.IDS)).size());assertEquals("Stile Apple",ThemeCatalog.collection("iosglass718"));assertTrue(java.util.Arrays.asList(ThemeCatalog.IDS).contains("apple_lens707"));assertEquals("Materiali",ThemeCatalog.collection("rose_flat"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_mechanical"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_round"));for(String id:new String[]{"liquid_clear","liquid_frost","liquid_dark"})assertEquals("Stile Apple",ThemeCatalog.collection(id));assertEquals("Plastica traslucida",ThemeCatalog.collection("xbox_clear"));assertEquals("Tasti illustrati",ThemeCatalog.collection("art_barbie_classic"));}
+  @Test public void settingsHaveConsistentParentsAndSearchPaths(){assertEquals("writing",StudioNavigation.parent("sounds"));assertEquals("writing",StudioNavigation.parent("typing"));assertEquals("appearance",StudioNavigation.parent("trackball"));assertEquals("appearance",StudioNavigation.parent("themes"));assertEquals("home",StudioNavigation.parent("writing"));assertTrue(new SettingResult("sounds","Vibrazione dei tasti").getPath().startsWith("Scrittura e voce"));assertTrue(new SettingResult("assistant","Ricerca").getPath().startsWith("Gesti e strumenti"));}
+  @Test public void renderOrganizedSettingsAtPhoneWidth()throws Exception{for(String page:new String[]{"home","writing","tools","sounds","themes"}){if(page.equals("themes")){KeyAntPrefs.get(c).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("liquid_clear",true)).apply();Settings.getInstance().loadSettings(c);}try(var a=Robolectric.buildActivity(StudioActivity.class,new Intent(c,StudioActivity.class).putExtra("page",page)).setup().visible()){View root=a.get().getWindow().getDecorView();KeyAntV42Test.layout(root,400,900);Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));KeyAntV42Test.layout(root,400,900);KeyAntV42Test.save(KeyAntV63Test.render(root,400,900),"KeyAnt-0615-"+page+".png");}}}
+  @Test public void renderGlassAndClipboardDetails()throws Exception{Bitmap sheet=Bitmap.createBitmap(1040,780,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(sheet);canvas.drawColor(0xff171a22);int n=0;for(String id:new String[]{"liquid_clear","liquid_frost","liquid_dark","xbox_clear"}){CapPreview preview=new CapPreview(c,true,id).gallery();KeyAntV42Test.layout(preview,500,220);preview.draw(new Canvas(Bitmap.createBitmap(500,220,Bitmap.Config.ARGB_8888)));MechanicalCaps.awaitMaterials();canvas.save();canvas.translate(n%2*520+10,n/2*240+10);preview.draw(canvas);canvas.restore();n++;}cell();for(int i=0;i<4;i++){holder.setContent(new ClipboardHistoryEntry(i,i,i==1,i==2?"Un secondo appunto, senza pin superflui.":"La nuova card degli appunti. Testo, respiro e comandi separati."));if(i==3){holder.setContent(new ClipboardHistoryEntry(i,i,false,"keyant:image:"+"a".repeat(64)+".png"));((ImageView)holder.itemView.findViewById(R.id.clipboard_entry_image)).setImageDrawable(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff61bed1,0xffbb87c4}));}KeyAntV42Test.layout(holder.itemView,180,180);canvas.save();canvas.translate(200*i+10,510);holder.itemView.draw(canvas);canvas.restore();}KeyAntV42Test.save(sheet,"KeyAnt-0615-details.png");}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual691Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual691Test.java
+index 9026c21b3e64a28303dc028c81a9e77b41fe8f40..2ce4547bd3fd9430fb55e1683415da4023aeedbd 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual691Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntVisual691Test.java
+@@ -15,7 +15,7 @@ public class KeyAntVisual691Test {
+    assertEquals(b.id(),ThemeCatalog.profile(ThemeCatalog.preference(b.id(),false)));
+    assertEquals(b.id(),ThemeCatalog.profile(ThemeCatalog.preference(b.id(),true)));
+    assertTrue(java.util.Arrays.asList(ThemeCatalog.COLLECTIONS).contains(ThemeCatalog.collection(b.id())));
+-  }assertEquals(16,ids.size());assertTrue(ids.containsAll(java.util.List.of("ios26","iosglass718","oneui716")));
++  }assertEquals(18,ids.size());assertTrue(ids.containsAll(java.util.List.of("ios26","iosglass718","oneui716")));
+  }
+  @Test public void materialBoundsFollowPressAndRemainInsideEveryKey(){
+   RectF a=new RectF(),b=new RectF();
+diff --git a/gradle/keyant-0720.gradle b/gradle/keyant-0720.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..2654c1b1e6e375aa49a098937803b64d4f60cd68
+--- /dev/null
++++ b/gradle/keyant-0720.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAnt720Test,KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
+diff --git a/tools/synth720.py b/tools/synth720.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5a0dbce9f347de14d42ec9d7b9b9bb2b2c408ffa
+--- /dev/null
++++ b/tools/synth720.py
+@@ -0,0 +1,16 @@
++"""Original UI transients for Synth. Run at project root, no external samples."""
++import math, struct, wave, random
++from pathlib import Path
++out=Path('app/src/main/res/raw')
++for name,hz,length in [('key',498,.162),('enter',587,.193),('space',315,.17),('backspace',383,.132)]:
++    rng=random.Random(hz)
++    pcm=[]
++    for i in range(round(24000*length)):
++        t=i/24000
++        phase=2*math.pi*hz*t+0.5*(1-math.exp(-t*400))
++        hit=math.sin(phase)+.36*math.sin(2.014*phase)*math.exp(-t*40)+.16*math.cos(3.1*phase)*math.exp(-90*t)
++        hit+=.46*rng.uniform(-1,1)*math.exp(-t*390)
++        pcm.append(round(18500*min(t*1600,1)*math.exp(-6*t/length)*hit))
++    with wave.open(str(out/f'keyant_synth_{name}_press.wav'),'wb') as f:
++        f.setparams((1,2,24000,0,'NONE','NONE'))
++        f.writeframes(struct.pack('<%dh'%len(pcm),*pcm))

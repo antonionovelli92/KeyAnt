@@ -1,0 +1,98 @@
+[
+  {
+    "text": "Ciao come stai ci vediamo tra mezz'ora davanti alla stazione",
+    "voice": "Elsa",
+    "rate": 0,
+    "tinyasr": "Ciao come stai? Ci vediamo tra mezz'ora davanti alla stazione.",
+    "parakeet": "Ciao, come stai? Ci vediamo tra mezz'ora davanti alla stazione.",
+    "words": 10,
+    "errors": [
+      0,
+      0
+    ]
+  },
+  {
+    "text": "Perché non mi mandi la foto quando hai un po' di tempo",
+    "voice": "Elsa",
+    "rate": 2,
+    "tinyasr": "Perché non mi mandi la foto quando hai un po' di tempo.",
+    "parakeet": "Perché non mi mandi la foto quando hai un po' di tempo?",
+    "words": 12,
+    "errors": [
+      0,
+      0
+    ]
+  },
+  {
+    "text": "Ehm allora no aspetta facciamo domani anzi venerdì alle otto",
+    "voice": "Elsa",
+    "rate": 0,
+    "tinyasr": "Ma allora no, aspetta. Facciamo domani anzi venerdì alle 8.",
+    "parakeet": "Eh ma allora no aspetta! Facciamo domani anzi venerdì alle 8.",
+    "words": 10,
+    "errors": [
+      1,
+      2
+    ]
+  },
+  {
+    "text": "Io volevo cioè volevo sapere se c'è ancora posto per due",
+    "voice": "Elsa",
+    "rate": 2,
+    "tinyasr": "Io volevo, cioè volevo sapere se c'è ancora posto per due.",
+    "parakeet": "Io volevo cioè. Volevo sapere se c'è ancora posto per due.",
+    "words": 11,
+    "errors": [
+      0,
+      0
+    ]
+  },
+  {
+    "text": "Ciao come stai ci vediamo tra mezz'ora davanti alla stazione",
+    "voice": "Cosimo",
+    "rate": 0,
+    "tinyasr": "Ciao come stai? Ci vediamo tra mezz'ora davanti alla stazione.",
+    "parakeet": "Ciao come stai? Ci vediamo tra mezz'ora davanti alla stazione.",
+    "words": 10,
+    "errors": [
+      0,
+      0
+    ]
+  },
+  {
+    "text": "Perché non mi mandi la foto quando hai un po' di tempo",
+    "voice": "Cosimo",
+    "rate": 2,
+    "tinyasr": "Perché non mi mandi la foto quando hai un po' di tempo.",
+    "parakeet": "Perché non mi mandi la foto quando hai un po' di tempo?",
+    "words": 12,
+    "errors": [
+      0,
+      0
+    ]
+  },
+  {
+    "text": "Ehm allora no aspetta facciamo domani anzi venerdì alle otto",
+    "voice": "Cosimo",
+    "rate": 0,
+    "tinyasr": "E ma allora no aspetta. Facciamo domani anzi venerdì alle 8.",
+    "parakeet": "Eh ma allora no aspetta. Facciamo domani anzi venerdì alle 8.",
+    "words": 10,
+    "errors": [
+      2,
+      2
+    ]
+  },
+  {
+    "text": "Io volevo cioè volevo sapere se c'è ancora posto per due",
+    "voice": "Cosimo",
+    "rate": 2,
+    "tinyasr": "Io volevo, cioè. Volevo sapere se c'è ancora posto per due.",
+    "parakeet": "Io volevo cioè... Volevo sapere se c'è ancora posto per due.",
+    "words": 11,
+    "errors": [
+      0,
+      0
+    ]
+  }
+]

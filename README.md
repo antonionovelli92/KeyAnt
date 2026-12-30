@@ -1,3 +1,18 @@
+# KeyAnt 0.7.20
+
+**[Scarica KeyAnt 0.7.20 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.20/KeyAnt-0.7.20.apk)**
+
+Aggiornamento per la 0.7.19 con la stessa firma. Mantiene i dati locali e la scelta del suono.
+
+- Sul Fold aperto in verticale la tastiera unita guadagna fino a cinque punti percentuali di larghezza. Restano invariati il profilo diviso e le larghezze manuali.
+- In **Sfondo e trasparenza** trovi **Vetro chiaro satinato** per iOS Liquid Glass. Ha una tinta perla più leggibile su bianco e un controllo di opacità indipendente. Puoi tornare alla resa precedente.
+- **Temi → Speciali** raccoglie Synth · Voliera e Orbita · Adattiva, entrambi chiari e scuri. Le due forme sono disponibili nel Maker.
+- **Suoni → Nerd → Synth · Voliera** aggiunge quattro timbri brevi per lettere, spazio, invio e cancellazione.
+
+[Prove, anteprime e continuità](docs/CONTINUITA-0.7.20.md) · [Test Android e JVM](docs/TEST-0.7.20.json) · [Firma e integrità](releases/KeyAnt-0.7.20.json) · [Patch dalla 0.7.19](patches/KeyAnt-0.7.20-da-0.7.19.patch)
+
+---
+
 # KeyAnt 0.7.19
 
 **[Scarica KeyAnt 0.7.19 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.19/KeyAnt-0.7.19.apk)**
