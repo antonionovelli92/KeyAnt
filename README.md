@@ -1,3 +1,17 @@
+# KeyAnt 0.7.27
+
+**[Scarica KeyAnt 0.7.27 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.27/KeyAnt-0.7.27.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+- In **Sfondo e trasparenza → iOS Liquid Glass** prova **Vetro leggero**. Si attiva automaticamente se non avevi personalizzato i precedenti profili ottici. Se hai regolazioni salvate, attivalo dal selettore.
+- Il profilo parte da fondo al 38%, tasti al 40% e sfocatura a 8 dp, uguali nelle due modalità. Puoi regolarli separatamente. Disattiva Vetro leggero per tornare alle regolazioni precedenti.
+- L’anteprima del fondo nelle impostazioni usa il materiale di iOS Liquid Glass anche con il tema chiaro.
+
+[Modifiche e verifiche](docs/CONTINUITA-0.7.27.md) · [Test](docs/TEST-0.7.27.json) · [Firma e integrità](releases/KeyAnt-0.7.27.json) · [Patch dalla 0.7.26](patches/KeyAnt-0.7.27-da-0.7.26.patch)
+
+---
+
 # KeyAnt 0.7.26
 
 **[Scarica KeyAnt 0.7.26 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.26/KeyAnt-0.7.26.apk)**
