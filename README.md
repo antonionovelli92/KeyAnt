@@ -1,3 +1,17 @@
+# KeyAnt 0.7.21
+
+**[Scarica KeyAnt 0.7.21 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.21/KeyAnt-0.7.21.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente. Include i temi, le regolazioni per il Fold e il vetro satinato della 0.7.20.
+
+- In Klarna la tastiera protegge la propria finestra, esclude l’apprendimento e nasconde le lettere a comparsa. Il comando Screenshot di KeyAnt viene sospeso in quel contesto.
+- Incolla e OTP restano disponibili con le pillole private nei campi compatibili. Il servizio Screenshot rimane attivo se già abilitato. KeyAnt non cambia le impostazioni di Android.
+- L’avviso segnalato potrebbe ancora comparire. La sua origine non è stata confermata.
+
+[Guida e verifiche](docs/CONTINUITA-0.7.21.md) · [Test](docs/TEST-0.7.21.json) · [Firma e integrità](releases/KeyAnt-0.7.21.json) · [Patch dalla 0.7.20](patches/KeyAnt-0.7.21-da-0.7.20.patch)
+
+---
+
 # KeyAnt 0.7.20
 
 **[Scarica KeyAnt 0.7.20 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.20/KeyAnt-0.7.20.apk)**

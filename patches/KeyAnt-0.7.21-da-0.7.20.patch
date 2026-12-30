@@ -1,0 +1,384 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 86f120cac1651e2984d2f4d177c742f1f294a66f..fce87b68ce95e5c5976f5bcaf810f40e2ece0c7d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 147
+-        versionName = "0.7.20"
++        versionCode = 148
++        versionName = "0.7.21"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KlarnaPrivacy721.java b/app/src/main/java/helium314/keyboard/keyforma/KlarnaPrivacy721.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..61cb9c327413e14672229ceb669f4f8f2aa1f8d6
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/KlarnaPrivacy721.java
+@@ -0,0 +1,31 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.view.Window;
++import android.view.WindowManager;
++import android.view.inputmethod.EditorInfo;
++
++/** Narrow editor policy. Never changes the app window or Android service permissions. */
++public final class KlarnaPrivacy721 {
++    private static final int SECURE = WindowManager.LayoutParams.FLAG_SECURE;
++    private Window owned;
++
++    public static boolean matches(EditorInfo editor) {
++        return editor != null && "com.myklarnamobile".equals(editor.packageName);
++    }
++
++    // Only undo a flag set here. Keep it until the next identified editor to
++    // cover the closing animation and transient gaps during input restarts.
++    public void bind(Window window, EditorInfo editor) {
++        if (window == null || editor == null) return;
++        if (matches(editor)) {
++            if ((window.getAttributes().flags & SECURE) == 0) {
++                window.addFlags(SECURE);
++                owned = window;
++            }
++        } else if (owned == window && editor.packageName != null && !editor.packageName.isEmpty()) {
++            window.clearFlags(SECURE);
++            owned = null;
++        }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ScreenshotAction.java b/app/src/main/java/helium314/keyboard/keyforma/ScreenshotAction.java
+index c5793b53a7542f160fb45c0d78608705fe015a1f..6d2223bf3174063a9b81fc8739bfa773448ea798 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ScreenshotAction.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ScreenshotAction.java
+@@ -22,11 +22,21 @@ public final class ScreenshotAction extends AccessibilityService {
+   Intent intent=new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+   try{c.startActivity(intent);}catch(ActivityNotFoundException e){Toast.makeText(c,"Apri Impostazioni Android → Accessibilità → KeyAnt · Screenshot",Toast.LENGTH_LONG).show();}
+  }
++ private static int protectedEpoch;
++ public static void cancelForProtectedInput(){protectedEpoch++;}
++ static boolean allowed(int epoch,android.view.inputmethod.EditorInfo editor){
++  return epoch==protectedEpoch&&!KlarnaPrivacy721.matches(editor);
++ }
++ static int currentEpoch(){return protectedEpoch;}
+  public static void run(LatinIME ime){
++  int ticket=currentEpoch();
++  if(!allowed(ticket,ime.getCurrentInputEditorInfo())){
++   Toast.makeText(ime,"Screenshot protetto in Klarna",Toast.LENGTH_SHORT).show();return;
++  }
+   if(Build.VERSION.SDK_INT<28){Toast.makeText(ime,"Lo screenshot rapido richiede Android 9 o successivo",Toast.LENGTH_LONG).show();return;}
+   if(connected==null){ime.startActivity(new Intent(ime,StudioActivity.class).putExtra("page","capture").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));return;}
+   ime.requestHideSelf(0);
+   // Let the IME hide animation finish before asking Android to capture the app.
+-  new Handler(Looper.getMainLooper()).postDelayed(()->{ScreenshotAction service=connected;if(service==null||!service.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT))Toast.makeText(ime,"Screenshot non disponibile in questa schermata",Toast.LENGTH_SHORT).show();},400);
++  new Handler(Looper.getMainLooper()).postDelayed(()->{if(!allowed(ticket,ime.getCurrentInputEditorInfo()))return;ScreenshotAction service=connected;if(service==null||!service.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT))Toast.makeText(ime,"Screenshot non disponibile in questa schermata",Toast.LENGTH_SHORT).show();},400);
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TouchHeatmap.java b/app/src/main/java/helium314/keyboard/keyforma/TouchHeatmap.java
+index 7a1cb9067c5c4b40232dcee7fd629d41af2e3546..0e87b9ca449925b0f5c63480d2c1d1163bb3ab1d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TouchHeatmap.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/TouchHeatmap.java
+@@ -43,7 +43,7 @@ public final class TouchHeatmap {
+   }catch(JSONException ignored){layouts.clear();}
+  }
+  public static boolean permitted(EditorInfo e){
+-  if(e==null||(e.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0)return false;
++  if(e==null||KlarnaPrivacy721.matches(e)||(e.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0)return false;
+   int type=e.inputType,variation=type&InputType.TYPE_MASK_VARIATION;
+   return (type&InputType.TYPE_MASK_CLASS)==InputType.TYPE_CLASS_TEXT
+     &&variation!=InputType.TYPE_TEXT_VARIATION_PASSWORD
+diff --git a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+index 265d309bd9e233d8d770ef7e3780405a25813096..e70a7cf88dc3b0ccd5cf0f1feaffd2c7335debc7 100644
+--- a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
++++ b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+@@ -38,7 +38,7 @@ class ClipboardHistoryManager(
+     private var recordingImporter: ScreenshotImporter? = null
+     private fun publicSession(): Boolean {
+         val e = latinIME.currentInputEditorInfo
+-        return !latinIME.mSettings.current.mIncognitoModeEnabled && (e == null ||
++        return !helium314.keyboard.keyforma.KlarnaPrivacy721.matches(e) && !latinIME.mSettings.current.mIncognitoModeEnabled && (e == null ||
+             (!InputTypeUtils.isPasswordInputType(e.inputType) && e.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0))
+     }
+     fun onCreate() {
+@@ -102,7 +102,7 @@ class ClipboardHistoryManager(
+         nextProbe711 = 0L
+         privateClipboardEpoch669++
+         fallbackStamp = maxOf(System.currentTimeMillis(), fallbackStamp + 1)
+-        if (manualIncognito711()) {
++        if (manualIncognito711() || helium314.keyboard.keyforma.KlarnaPrivacy721.matches(latinIME.currentInputEditorInfo)) {
+             try { clipboardManager.primaryClip?.let { incognitoStamp711 = clipStamp(it) } }
+             catch (_: SecurityException) { /* retry on focus */ }
+         }
+@@ -143,6 +143,12 @@ class ClipboardHistoryManager(
+         val clipData = try { clipboardManager.primaryClip } catch (_: SecurityException) { null } ?: return
+         if (clipData.itemCount == 0 || clipStamp(clipData) == incognitoStamp711) return
+         val editor = latinIME.currentInputEditorInfo
++        // Keep explicit paste and the private pill. Never archive a new protected copy,
++        // even if the user saves copied codes in other applications.
++        if (helium314.keyboard.keyforma.KlarnaPrivacy721.matches(editor)) {
++            incognitoStamp711 = clipStamp(clipData)
++            return
++        }
+         val sensitive = ClipboardManagerCompat.getClipSensitivity(clipData.description) == true
+         val copiedCode = helium314.keyboard.keyforma.CopiedCode.enabled(latinIME, clipData)
+         val saveSensitive = helium314.keyboard.keyforma.KeyAntPrefs.bool(latinIME,"save_sensitive_clips",true)
+diff --git a/app/src/main/java/helium314/keyboard/latin/InputAttributes.java b/app/src/main/java/helium314/keyboard/latin/InputAttributes.java
+index 34081524ed8b92d6acf0086436dc6a00671ff4f8..c3c17f4424466cda505e352e281b95084f5f8cef 100644
+--- a/app/src/main/java/helium314/keyboard/latin/InputAttributes.java
++++ b/app/src/main/java/helium314/keyboard/latin/InputAttributes.java
+@@ -37,6 +37,7 @@ public final class InputAttributes {
+     final public boolean mShouldInsertSpacesAutomatically;
+     final public boolean mShouldShowVoiceInputKey;
+     final public boolean mNoLearning;
++    final public boolean mProtectedKlarna;
+     /**
+      * Whether the floating gesture preview should be disabled. If true, this should override the
+      * corresponding keyboard settings preference, always suppressing the floating preview text.
+@@ -55,7 +56,8 @@ public final class InputAttributes {
+         mEditorInfo = editorInfo;
+         mImeOptions = editorInfo == null ? 0 : editorInfo.imeOptions;
+         mPrivateImeOptions = editorInfo == null ? null : editorInfo.privateImeOptions;
+-        mNoLearning = (mImeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
++        mProtectedKlarna = helium314.keyboard.keyforma.KlarnaPrivacy721.matches(editorInfo);
++        mNoLearning = mProtectedKlarna || (mImeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
+         mPackageNameForPrivateImeOptions = packageNameForPrivateImeOptions;
+         mTargetApplicationPackageName = null != editorInfo ? editorInfo.packageName : null;
+         mInputType = AppWorkarounds.INSTANCE.inputTypeForEditor(editorInfo);
+@@ -96,12 +98,12 @@ public final class InputAttributes {
+ 
+         // TODO: Have a helper method in InputTypeUtils
+         // Make sure that passwords are not displayed in {@link SuggestionStripView}.
+-        mShouldShowSuggestions = !mIsPasswordField && !flagNoSuggestions;
+-        mMayOverrideShowingSuggestions = !mIsPasswordField;
++        mShouldShowSuggestions = !mProtectedKlarna && !mIsPasswordField && !flagNoSuggestions;
++        mMayOverrideShowingSuggestions = !mProtectedKlarna && !mIsPasswordField;
+ 
+         mShouldInsertSpacesAutomatically = InputTypeUtils.isAutoSpaceFriendlyType(mInputType);
+ 
+-        final boolean noMicrophone = mIsPasswordField
++        final boolean noMicrophone = mProtectedKlarna || mIsPasswordField
+                 || InputTypeUtils.isEmailVariation(variation)
+                 || hasNoMicrophoneKeyOption()
+                 || !RichInputMethodManager.isInitialized() // avoid crash when only using spell checker
+diff --git a/app/src/main/java/helium314/keyboard/latin/LatinIME.java b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+index ec4db11176d45d976fee431dbd8f2a10f3ca4c30..26c2a1624bcc61302a65eb1c383228ee3ac2d79a 100644
+--- a/app/src/main/java/helium314/keyboard/latin/LatinIME.java
++++ b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+@@ -791,6 +791,7 @@ public class LatinIME extends InputMethodService implements
+ 
+     @Override
+     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
++        bindProtectedInput721(editorInfo);
+         mKeyboardActionListener.onCancelInput();
+         mCommandUndo665.clear();
+         mSelectionUndo670.clear();
+@@ -799,8 +800,20 @@ public class LatinIME extends InputMethodService implements
+         mHandler.onStartInput(editorInfo, restarting);
+     }
+ 
++    private final helium314.keyboard.keyforma.KlarnaPrivacy721 protectedInput721 =
++            new helium314.keyboard.keyforma.KlarnaPrivacy721();
++
++    private void bindProtectedInput721(EditorInfo info) {
++        if (helium314.keyboard.keyforma.KlarnaPrivacy721.matches(info)) {
++            helium314.keyboard.keyforma.ScreenshotAction.cancelForProtectedInput();
++            helium314.keyboard.keyforma.AdaptiveTouch.reset();
++        }
++        if (getWindow() != null) protectedInput721.bind(getWindow().getWindow(), info);
++    }
++
+     @Override
+     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
++        bindProtectedInput721(editorInfo);
+         mHandler.onStartInputView(editorInfo, restarting);
+         mStatsUtilsManager.onStartInputView();
+         mClipboardHistoryManager.refreshPrimaryClip();
+diff --git a/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java b/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java
+index bc78d909cecce88c888930463cd7e5c8ed60529d..bceb5b7cd0f498e66b7d2aa201f6889df87f6e2c 100644
+--- a/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java
++++ b/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java
+@@ -196,7 +196,7 @@ public class SettingsValues {
+         mSpaceForLangChange = prefs.getBoolean(Settings.PREF_SPACE_TO_CHANGE_LANG, Defaults.PREF_SPACE_TO_CHANGE_LANG);
+         mShowsEmojiKey = prefs.getBoolean(Settings.PREF_SHOW_EMOJI_KEY, Defaults.PREF_SHOW_EMOJI_KEY);
+         mVarToolbarDirection = mToolbarMode != ToolbarMode.HIDDEN && prefs.getBoolean(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION, Defaults.PREF_VARIABLE_TOOLBAR_DIRECTION);
+-        mUsePersonalizedDicts = prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS);
++        mUsePersonalizedDicts = !mInputAttributes.mProtectedKlarna && prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS);
+         mUseDoubleSpacePeriod = prefs.getBoolean(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD)
+                 && inputAttributes.mIsGeneralTextInput;
+         mBlockPotentiallyOffensive = prefs.getBoolean(Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE, Defaults.PREF_BLOCK_POTENTIALLY_OFFENSIVE);
+@@ -206,7 +206,7 @@ public class SettingsValues {
+         final boolean privateCorrection = mIncognitoModeEnabled
+                 && prefs.getBoolean("ka_incognito_correction", false)
+                 && helium314.keyboard.compat.AppWorkarounds.INSTANCE.isProseInput(mInputAttributes.mInputType);
+-        final boolean correctionAllowed = !mInputAttributes.mIsPasswordField
++        final boolean correctionAllowed = !mInputAttributes.mProtectedKlarna && !mInputAttributes.mIsPasswordField
+                 && (!mIncognitoModeEnabled || privateCorrection);
+         mForceProseCorrection = correctionAllowed && prefs.getBoolean("ka_force_prose_correction", false)
+                 && helium314.keyboard.compat.AppWorkarounds.INSTANCE.isProseInput(mInputAttributes.mInputType);
+@@ -242,7 +242,7 @@ public class SettingsValues {
+         mKeypressVibrationDuration = prefs.getInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, Defaults.PREF_VIBRATION_DURATION_SETTINGS);
+         mKeypressSoundVolume = prefs.getFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, Defaults.PREF_KEYPRESS_SOUND_VOLUME);
+         mEnableEmojiAltPhysicalKey = prefs.getBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, Defaults.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY);
+-        mGestureInputEnabled = JniUtils.sHaveGestureLib && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT);
++        mGestureInputEnabled = !mInputAttributes.mProtectedKlarna && JniUtils.sHaveGestureLib && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT);
+         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, Defaults.PREF_GESTURE_PREVIEW_TRAIL);
+         mGestureFloatingPreviewTextEnabled = !mInputAttributes.mDisableGestureFloatingPreviewText
+                 && prefs.getBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT);
+@@ -291,7 +291,7 @@ public class SettingsValues {
+         boolean floatingLetters = mColors instanceof helium314.keyboard.keyforma.FormaColors colors
+                 && helium314.keyboard.keyforma.BackgroundMaterial.ios(helium314.keyboard.keyforma.MakeKeyAnt.base(colors.getProfile()));
+         // Follow an explicit switch. Never expose a private field through the new theme.
+-        mKeyPreviewPopupOn = (!floatingLetters || !mIncognitoModeEnabled)
++        mKeyPreviewPopupOn = !mInputAttributes.mProtectedKlarna && (!floatingLetters || !mIncognitoModeEnabled)
+                 && prefs.getBoolean(Settings.PREF_POPUP_ON, floatingLetters || Defaults.PREF_POPUP_ON);
+ 
+         mPopupKeyTypes = SubtypeUtilsKt.getPopupKeyTypes(selectedSubtype, prefs);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt721Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt721Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c2ef791ae001820ddea186a966b875ff5629dd0
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt721Test.java
+@@ -0,0 +1,108 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.ClipData;
++import android.graphics.*;
++import android.graphics.drawable.*;
++import android.view.*;
++import android.view.inputmethod.*;
++import android.widget.*;
++import android.os.*;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.keyboard.internal.*;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAnt721Test {
++    private final KeyAntV612Test f=new KeyAntV612Test();
++
++ @Before public void setup(){f.setup();LiquidMaterial.init(f.c);doNothing().when(f.ime).onTextInput(anyString());}
++ @After public void close(){f.close();}
++
++
++ private static final String APP="com.myklarnamobile";
++ private void load(String app,int type){
++  f.editor.packageName=app;
++  f.editor.inputType=type;
++  Settings.getInstance().loadSettings(f.c,java.util.Locale.US,new InputAttributes(f.editor,false,f.c.getPackageName()));
++ }
++ @Test public void exactEditorOnly(){
++  assertFalse(KlarnaPrivacy721.matches(null));
++  for(String name:new String[]{null,"","com.myklarnamobile.web","com.whatsapp","com.paypal.android.p2pmobile","test.bank"}){
++   f.editor.packageName=name;assertFalse(KlarnaPrivacy721.matches(f.editor));
++  }
++  f.editor.packageName=APP;
++  assertTrue(KlarnaPrivacy721.matches(f.editor));
++  assertFalse(TouchHeatmap.permitted(f.editor));
++ }
++ @Test public void protectionOverridesProseAndDoesNotMutatePreferences(){
++  var prefs=KeyAntPrefs.get(f.c);
++  prefs.edit().putBoolean("ka_incognito_correction",true).putBoolean(Settings.PREF_POPUP_ON,true)
++    .putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS,true).apply();
++  for(int type:new int[]{1,2,18,33,129,145,225}){
++   load(APP,type);var v=Settings.getValues();
++   assertTrue(v.mIncognitoModeEnabled);assertFalse(v.mUsePersonalizedDicts);
++   assertFalse(v.mKeyPreviewPopupOn);assertFalse(v.mGestureInputEnabled);
++   assertFalse(v.mAutoCorrectEnabled);assertFalse(v.isSuggestionsEnabledPerUserSettings());
++   assertFalse(v.mInputAttributes.mShouldShowVoiceInputKey);
++   assertEquals(type,f.editor.inputType);assertEquals(0,f.editor.imeOptions);
++  }
++  load("com.whatsapp",1);var v=Settings.getValues();
++  assertTrue(v.mKeyPreviewPopupOn);assertTrue(v.mUsePersonalizedDicts);
++  assertFalse(v.mIncognitoModeEnabled);assertTrue(TouchHeatmap.permitted(f.editor));
++ }
++ @Test public void onlyOwnFlagCanBeRestored(){
++  int secure=WindowManager.LayoutParams.FLAG_SECURE;
++  var guard=new KlarnaPrivacy721();
++  try(var controller=Robolectric.buildActivity(android.app.Activity.class).setup()){
++   Window win=controller.get().getWindow();win.clearFlags(secure);
++   f.editor.packageName=APP;guard.bind(win,f.editor);guard.bind(win,f.editor);guard.bind(win,null);
++   assertEquals(secure,win.getAttributes().flags&secure);
++   f.editor.packageName="test.chat";guard.bind(win,f.editor);assertEquals(0,win.getAttributes().flags&secure);
++   win.addFlags(secure);f.editor.packageName=APP;guard.bind(win,f.editor);
++   f.editor.packageName="test.chat";guard.bind(win,f.editor);assertEquals(secure,win.getAttributes().flags&secure);
++  }
++ }
++ @Test public void queuedScreenshotCannotFollowIntoProtectedEditor(){
++  boolean service=ScreenshotAction.ready();
++  int before=ScreenshotAction.currentEpoch();
++  assertTrue(ScreenshotAction.allowed(before,f.editor));
++  f.editor.packageName=APP;assertFalse(ScreenshotAction.allowed(before,f.editor));
++  ScreenshotAction.cancelForProtectedInput();
++  f.editor.packageName="test.chat";assertFalse(ScreenshotAction.allowed(before,f.editor));
++  assertTrue(ScreenshotAction.allowed(ScreenshotAction.currentEpoch(),f.editor));
++  assertEquals(service,ScreenshotAction.ready());
++ }
++ @Test public void privateCopyDoesNotBecomeHistoryWhenReturningToChat(){
++  load(APP,1);int count=f.history.getHistorySize();
++  f.primary(ClipData.newPlainText("test","esempio locale"),System.currentTimeMillis());
++  View pill=f.offer();assertNotNull(pill);assertEquals(count,f.history.getHistorySize());
++  f.chip(pill).performClick();
++  verify(f.ime).onTextInput("esempio locale");
++  load("test.chat",1);f.history.refreshPrimaryClip();
++  assertEquals(count,f.history.getHistorySize());
++  f.primary(ClipData.newPlainText("test","di nuovo pubblico"),System.currentTimeMillis()+2);
++  assertTrue(f.history.getHistorySize()>count);
++ }
++ @Test public void verificationCodeStaysUsableWithoutHistory(){
++  load(APP,2);
++  KeyAntPrefs.get(f.c).edit().putBoolean("ka_otp",true).apply();
++  doReturn(true).when(f.ime).keyAntVerificationField706();
++  int count=f.history.getHistorySize();
++  OtpStore.offer("123456");View pill=f.offer();assertNotNull(pill);
++  assertEquals(count,f.history.getHistorySize());
++  f.chip(pill).performClick();
++  verify(f.ime).onTextInput("123456");
++  assertEquals(count,f.history.getHistorySize());
++ }
++}
+diff --git a/gradle/keyant-0721.gradle b/gradle/keyant-0721.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..619d1e5550fb3c5228074b4b7708cf6665879c48
+--- /dev/null
++++ b/gradle/keyant-0721.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAnt721Test,KeyAnt720Test,KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
