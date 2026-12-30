@@ -1,3 +1,18 @@
+# KeyAnt 0.7.25
+
+**[Scarica KeyAnt 0.7.25 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.25/KeyAnt-0.7.25.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+- **Previsioni** più stabili con archivi voluminosi e scritture in attesa.
+- **Synth · Voliera** ha pulsanti in rilievo con spie e risposta al tocco. Scegli la barra anche su un altro tema in Tema delle icone → Speciali o nel Maker, in Stile icone della tastiera.
+- **Luce sul vetro** aggiunge profondità a iOS Liquid Glass anche su fondi uniformi. Puoi disattivarla in Sfondo e trasparenza.
+- **Dettatura, codici e traduzione** gestiscono meglio punteggiatura, separatori e nomi preceduti da @ o #.
+
+[Modifiche e verifiche](docs/CONTINUITA-0.7.25.md) · [Test](docs/TEST-0.7.25.json) · [Firma e integrità](releases/KeyAnt-0.7.25.json) · [Patch dalla 0.7.24](patches/KeyAnt-0.7.25-da-0.7.24.patch)
+
+---
+
 # KeyAnt 0.7.24
 
 **[Scarica KeyAnt 0.7.24 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.24/KeyAnt-0.7.24.apk)**
