@@ -49,6 +49,10 @@ Il pannello riceve impulsi senza codici dei tasti. L’avvio di un nuovo campo, 
 
 Riferimenti di progetto per [controlli interattivi e display](https://x.com/RaotoleAditya/status/2137531050972926295) e [ingombro sul telefono](https://x.com/its_xlab/status/2137660226753180117). Grafica e suoni locali. Nessun filmato di riferimento incluso.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.22/KeyAnt-0.7.22.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.22, codice 149, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.21. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Verifiche e ripresa
 
 La suite selezionata comprende i 783 metodi della versione precedente e 11 prove aggiuntive, con verifiche aggiornate per l’opacità condivisa, l’interruttore del movimento e il rinnovo del vetro al cambio di larghezza. Sul codice definitivo una prova ha restituito una previsione vuota durante la matrice di 8.192 combinazioni. L’intera classe KeyAnt717Test è stata ripetuta isolatamente sullo stesso codice e ha superato la matrice. La soglia di risposta di 40 ms è rimasta invariata. Il motivo del primo risultato non è stato isolato. Il conteggio riporta i metodi unici e il rapporto conserva anche l’errore iniziale.
