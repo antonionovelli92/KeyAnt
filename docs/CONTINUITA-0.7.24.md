@@ -35,6 +35,10 @@ La [suite di regressione](TEST-0.7.24.json) comprende gli 811 metodi della versi
 - L’indice ha un tetto di 16.384 voci tra collegamenti e completamenti. Se il tetto è superato, se la selezione supera 256 corrispondenze o se il caricamento è in corso, resta il percorso SQLite con limite di attesa di 40 ms. In questi casi una risposta tardiva può ancora mancare. Nessuna eliminazione di dati per contenere la RAM.
 - Durante la cancellazione le previsioni personali sono sospese. Restano possibili liste vuote intenzionali in assenza di prove sufficienti e quando il campo o le impostazioni escludono l’apprendimento.
 
+## Consegna verificata
+
+Il 30 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.24/KeyAnt-0.7.24.apk) ha restituito HTTP 200 senza account o cookie, seguendo solo reindirizzamenti HTTPS. Il file completo ha dimensione e SHA-256 identici alla copia firmata. Verificati allineamento a 16 KB, versione 0.7.24, codice 151, pacchetto, firme v2 e v3 e corrispondenza del certificato con la 0.7.23. Permessi invariati. Installazione sul dispositivo da confermare.
+
 ## Ripresa e build
 
 Pacchetto it.keyant.keyboard, versione 0.7.24, codice 151. APK di 229323446 byte. SHA-256 `a4a3dc555475a73a335a25b5c1b64e2d56b3b99677b2a3912b1fb2f3e54ddbff`. Albero sorgenti `ada3136d55ade1060e99017e6104874171d2edf9`. Prima della consegna verificare il download anonimo completo dalla release pubblica HTTPS. Ogni nuova pubblicazione richiede autorizzazione.
