@@ -1,0 +1,1085 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 965387853e022f20f5122e85ee624b951756e5ef..05fcf63c9b9f414771242e8c3f0bdd768ebe4494 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 164
+-        versionName = "0.7.37"
++        versionCode = 165
++        versionName = "0.7.38"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index 6f3e56e4e4d0c852ab0171ed6c0e4749fda39e8d..20091d49994b3f14c6ea83a41fb5a1efef3fbeab 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -220,7 +220,7 @@ public class KeyboardView extends View {
+     public void notifyLightTouch(float x,float y,long time){
+         helium314.keyboard.keyforma.KeyboardBackdrop.onPress(this,x,y,time);
+         if(letterLighting.reactive()){letterLighting.touch(x-getPaddingLeft(),y-getPaddingTop(),time);invalidateAllKeys();}
+-if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key:mKeyboard.getSortedKeys())if(px>=key.getX()&&px<key.getX()+key.getWidth()&&py>=key.getY()&&py<key.getY()+key.getHeight()){if(spaceMeter){meterLevel=Math.min(1,meterAt(time)+.25f);lastMeterTap=time;invalidateAllKeys();}key.formaMotion.touch((px-key.getX())/key.getWidth(),(py-key.getY())/key.getHeight());break;}}if(helium314.keyboard.keyforma.AnimatedThemes.supports(helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile))&&helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext())){kinetic.tap(time);invalidateAllKeys();}if(mKeyEffects.touch(x-getPaddingLeft(),y-getPaddingTop(),time))invalidateAllKeys();}
++if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key:mKeyboard.getSortedKeys())if(px>=key.getX()&&px<key.getX()+key.getWidth()&&py>=key.getY()&&py<key.getY()+key.getHeight()){if(spaceMeter){meterLevel=Math.min(1,meterAt(time)+.25f);lastMeterTap=time;invalidateAllKeys();}key.formaMotion.touch((px-key.getX())/key.getWidth(),(py-key.getY())/key.getHeight());break;}}if(helium314.keyboard.keyforma.AnimatedThemes.supports(helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile))&&helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext())){kinetic.tap(x-getPaddingLeft(),y-getPaddingTop(),time);invalidateAllKeys();}if(mKeyEffects.touch(x-getPaddingLeft(),y-getPaddingTop(),time))invalidateAllKeys();}
+     public void finishLayoutMotion(){boolean active=splitMotion.active(android.os.SystemClock.uptimeMillis());splitMotion.finish();if(active)invalidateAllKeys();}
+     public void setKeyboard(@NonNull final Keyboard keyboard) {
+         letterLighting.configure(getContext(),mColors);
+@@ -239,8 +239,34 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+         }
+ 
+         mKeyboard = keyboard;
+-        kineticFootprint.reset();for(Key k:keyboard.getSortedKeys())if(!k.isSpacer())kineticFootprint.addRect(k.getX(),k.getY(),k.getX()+k.getWidth(),k.getY()+k.getHeight(),android.graphics.Path.Direction.CW);
+         kinetic.stop();kineticProfile=!(keyboard instanceof PopupKeysKeyboard)&&!(keyboard instanceof MoreSuggestions)&&mColors instanceof helium314.keyboard.keyforma.FormaColors f?f.getProfile():"";kineticDark=mColors instanceof helium314.keyboard.keyforma.FormaColors f&&f.getDark();
++        kineticFootprint.rewind();
++        if (helium314.keyboard.keyforma.AnimatedThemes.supports(
++                helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile))) {
++            final int width=keyboard.mOccupiedWidth, height=keyboard.mOccupiedHeight;
++            kineticFootprint.addRect(0,0,width,height,android.graphics.Path.Direction.CW);
++            // Do not clip the artwork to individual key faces. Subtract only real openings.
++            if (keyboard.mId.mIsSplitLayout ||
++                    helium314.keyboard.keyforma.KeyboardBackdrop.openingsEnabled(getContext())) {
++                if (this instanceof MainKeyboardView main) {
++                    for (android.graphics.Rect hole : helium314.keyboard.keyforma.KeyboardBackdrop.openings(main)) {
++                        hole.offset(-getPaddingLeft(),-getPaddingTop());
++                        if(hole.intersect(0,0,width,height))
++                            kineticFootprint.addRect(hole.left,hole.top,hole.right,hole.bottom,
++                                    android.graphics.Path.Direction.CCW);
++                    }
++                } else if (keyboard.mId.mIsSplitLayout) {
++                    int left=0,right=width;
++                    for(Key k:keyboard.getSortedKeys())if(!k.isSpacer()){
++                        int x=k.getX(),edge=x+k.getWidth();
++                        if(edge<=width/2)left=Math.max(left,edge);
++                        if(x>=width/2)right=Math.min(right,x);
++                    }
++                    if(left>0&&right<width&&right-left>keyboard.mMostCommonKeyWidth/2)
++                        kineticFootprint.addRect(left,0,right,height,android.graphics.Path.Direction.CCW);
++                }
++            }
++        }
+         String meterChoice=helium314.keyboard.keyforma.KeyAntPrefs.text(getContext(),"space_meter","theme");
+         spaceMeter=helium314.keyboard.keyforma.ThemeCatalog.spaceMeter(meterChoice,kineticProfile);
+ 
+@@ -379,7 +405,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             // Reactive artwork is one bounded layer behind the actual caps.
+             if(helium314.keyboard.keyforma.AnimatedThemes.supports(helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile))){
+                 canvas.save();canvas.translate(getPaddingLeft(),getPaddingTop());
+-                // Preserve transparent split gaps: artwork only occupies the union of key cells.
++                // Use the same uninterrupted deck for the scene and the wave crests.
+                 canvas.clipPath(kineticFootprint);
+                 animateCaps|=kinetic.draw(canvas,keyboard.mOccupiedWidth,keyboard.mOccupiedHeight,kineticProfile,kineticDark,helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext()),android.os.SystemClock.uptimeMillis());canvas.restore();
+             }
+@@ -387,6 +413,15 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             for (final Key key : keyboard.getSortedKeys()) {
+                 onDrawKey(key, canvas, paint);
+             }
++            if (animateCaps && helium314.keyboard.keyforma.AnimatedThemes.supports(
++                    helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile))) {
++                canvas.save();
++                canvas.translate(getPaddingLeft(),getPaddingTop());
++                canvas.clipPath(kineticFootprint);
++                kinetic.surface(canvas,keyboard.mOccupiedWidth,keyboard.mOccupiedHeight,
++                        kineticProfile,kineticDark,android.os.SystemClock.uptimeMillis());
++                canvas.restore();
++            }
+         } else {
+             for (final Key key : mInvalidatedKeys) {
+                 if (!keyboard.hasKey(key)) {
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+index 8e6a85bc43c087c0e5f0d892266c970524aaf894..ce129292d90d62194906fe41b64e660a5500fbbf 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+@@ -3,51 +3,150 @@ package helium314.keyboard.keyforma;
+ 
+ import android.content.Context;
+ import android.graphics.*;
+-import android.os.SystemClock;
++
+ /** Per-view kinetic artwork. No idle timer, no bitmaps, no shared typing state. */
+ public final class AnimatedThemes {
+  public static boolean supports(String id){return id!=null&&(id.startsWith("motion_")&&AtelierThemes.get(id)!=null || CinemaThemes.supports(id)&&id.endsWith("_kinetic"));}
+  public static String source(String id){return MakeKeyAnt.is(id)?MakeKeyAnt.preset(id):id;}
+  public static boolean enabled(Context c){return KeyAntPrefs.bool(c,"animated_themes",true)&&android.animation.ValueAnimator.areAnimatorsEnabled();}
+  private final KineticStudio646 studio=new KineticStudio646();
+- private final Kinetic639 additional=new Kinetic639();
+- private final Paint p=new Paint(3);private final Path[] wheels={gear(20),gear(14),gear(28)};
+- private final LinearGradient metal=new LinearGradient(-1,-1,1,1,new int[]{0xffd6dce3,0xff697989,0xff293948,0xffa1b2be,0xff3a4959},new float[]{0,.22f,.53f,.76f,1},Shader.TileMode.CLAMP);
+- private final LinearGradient brass=new LinearGradient(-1,-1,1,1,new int[]{0xfff3dfac,0xff9e7846,0xff4b3828,0xffc8ac75,0xff64503b},new float[]{0,.25f,.55f,.80f,1},Shader.TileMode.CLAMP);
+- private long updated=-1,lastTap=-1;private double angle,speed;
+- public void tap(long now){advance(now);double cadence=lastTap<0?0:Math.min(1,140d/Math.max(40,now-lastTap));speed=Math.min(230,speed+24+cadence*25);lastTap=now;}
+- boolean advance(long now){if(updated<0){updated=now;return false;}double dt=Math.max(0,now-updated)/1000d;updated=now;double decay=Math.exp(-2.8*dt);angle=(angle+speed*(1-decay)/2.8)%360;speed*=decay;if(speed<.35)speed=0;return speed>0;}
++ private KoiPond pond;
++ private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
++ private final float[] xs=new float[6],ys=new float[6];
++ private final long[] times=new long[6];
++ private int next;
++ private final Shader bloom=new RadialGradient(0,0,1,0x68ffd092,0x00ffca88,Shader.TileMode.CLAMP);
++ private final Shader waterLight=new RadialGradient(0,0,1,0x79a4fff9,0x00a4fff9,Shader.TileMode.CLAMP);
++ private float lastX,lastY;
++ private long updated=-1,lastTap=-1;
++ private double angle,speed;
++ public void tap(long now){tap(-1,-1,now);}
++ public void tap(float x,float y,long now){
++  advance(now);
++  double cadence=lastTap<0?0:Math.min(1,140d/Math.max(40,now-lastTap));
++  speed=Math.min(230,speed+24+cadence*25);
++  lastTap=now;lastX=x;lastY=y;
++  xs[next]=x;ys[next]=y;times[next]=now+1;next=(next+1)%times.length;
++ }
++ boolean advance(long now){
++  if(updated<0){updated=now;return false;}
++  double dt=Math.max(0,now-updated)/1000d;updated=now;
++  double decay=Math.exp(-2.8*dt);
++  angle=angle+speed*(1-decay)/2.8;
++  speed*=decay;if(speed<.35)speed=0;
++  return speed>0;
++ }
+  double velocity(){return speed;}double rotation(){return angle;}
+- public void stop(){speed=0;updated=-1;lastTap=-1;}
++ public void stop(){
++  speed=0;updated=-1;lastTap=-1;
++  java.util.Arrays.fill(times,0);
++  if(pond!=null)pond.rest();
++ }
+  public boolean draw(Canvas c,float w,float h,String id,boolean dark,boolean enabled,long now){
+-  id=source(id);if(!supports(id))return false;if(!enabled)stop();boolean active=enabled&&advance(now);
+-  int save=c.save();c.clipRect(0,0,w,h);float scale=Math.min(w/640f,h/320f);c.translate(w/2,h/2);c.scale(scale,scale);c.translate(-320,-160);
+-  studio.draw(c,id.equals("vice84_kinetic")?"motion_vinyl":id.equals("doom84_kinetic")?"motion_reactor":id,(float)angle,ThemeCatalog.accent(id),dark);
+-  p.setAlpha(255);p.setStyle(Paint.Style.FILL);c.restoreToCount(save);return active;
++  id=source(id);if(!supports(id)||w<=0||h<=0)return false;
++  if(!enabled)stop();
++  boolean active=enabled&&advance(now);
++  int save=c.save();c.clipRect(0,0,w,h);
++  float unit=Math.min(w/640f,h/320f);
++  boolean koi=KoiPond.ID.equals(id);
++  long age=lastTap<0?10000:Math.max(0,now-lastTap);
++  int accent=ThemeCatalog.accent(id);
++  if(koi){
++   if(pond==null)pond=new KoiPond();
++   c.scale(unit,unit);
++   pond.draw(c,w/unit,h/unit,dark,(lastX<0?w*.5f:lastX)/unit,(lastY<0?h*.5f:lastY)/unit,now,age);
++   active|=age<2600;
++  }else{
++   c.translate(w*.5f,h*.5f);c.scale(unit,unit);c.translate(-320,-160);
++   studio.draw(c,id,(float)angle,accent,dark,w/unit,h/unit,(float)speed/230f);
++  }
++  c.restoreToCount(save);
++  return active;
+  }
+- private static Path gear(int teeth){Path path=new Path();for(int i=0;i<teeth*4;i++){double a=i*Math.PI*2/(teeth*4);float r=i%4==0||i%4==3?.9f:1;float x=(float)Math.cos(a)*r,y=(float)Math.sin(a)*r;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}path.close();return path;}
+- private void wheel(Canvas c,float x,float y,float r,int shape,double rotation,int tone,boolean dark){
+-  c.save();c.translate(x,y);c.scale(r,r);c.rotate((float)rotation);p.setStyle(Paint.Style.FILL);p.setShader(null);p.setColor(0x90090e14);c.save();c.translate(.025f,.055f);c.drawPath(wheels[shape],p);c.restore();
+-  p.setColor(Color.WHITE);p.setShader(brass);c.drawPath(wheels[shape],p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f/r);p.setColor(0xffe4c68e);c.drawPath(wheels[shape],p);
+-  p.setStrokeWidth(.09f);p.setColor(0xff1a242e);c.drawCircle(0,0,.69f,p);p.setStrokeWidth(.015f);p.setColor(0xffead2a1);c.drawCircle(0,0,.79f,p);c.drawCircle(0,0,.63f,p);
+-  // Recesses have a dark floor and a lower inner highlight, never skewed ellipses.
+-  for(int i=0;i<6;i++){c.save();c.rotate(i*60);p.setStyle(Paint.Style.FILL);p.setColor(0xff17232e);c.drawOval(.24f,-.13f,.56f,.13f,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.012f);p.setColor(0xffcfb579);c.drawArc(.24f,-.13f,.56f,.13f,5,165,false,p);c.restore();}
+-  p.setStyle(Paint.Style.FILL);p.setShader(metal);p.setColor(Color.WHITE);c.drawCircle(0,0,.18f,p);p.setShader(null);p.setColor(0xff17232a);c.drawCircle(0,0,.07f,p);p.setStrokeWidth(.018f);p.setColor(0xffdde3df);c.drawLine(-.05f,0,.05f,0,p);c.restore();
++ // Above the glass: the wake follows a separate clock from key travel.
++ public void surface(Canvas c,float w,float h,String profile,boolean dark,long now){
++  if(lastTap<0||now-lastTap>=1040||w<=0||h<=0)return;
++  String id=source(profile);
++  if(!supports(id))return;
++  boolean koi=KoiPond.ID.equals(id);
++  float unit=Math.min(w/640f,h/320f);
++  c.save();c.clipRect(0,0,w,h);
++  for(int i=0;i<times.length;i++){
++   if(times[i]==0)continue;
++   float t=(now-times[i]+1)/(koi?1040f:760f);
++   if(t<0||t>=1)continue;
++   float x=xs[i]<0?w/2:xs[i],y=ys[i]<0?h/2:ys[i];
++   float fade=(1-t)*(1-t);
++   c.save();c.translate(x,y);c.scale(unit,unit);
++   if(t<.5f){
++    float size=26+72*t;
++    c.save();c.scale(size,size);
++    p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);
++    p.setShader(koi?bloom:waterLight);p.setAlpha((int)(176*(1-2*t)));
++    c.drawCircle(0,0,1,p);c.restore();p.setShader(null);
++   }
++   p.setStyle(Paint.Style.STROKE);
++   for(int j=0;j<(koi?3:2);j++){
++    float u=t-.095f*j;if(u<0)continue;
++    float radius=5+(koi?89:57)*(1-(1-u)*(1-u));
++    float ry=radius*(koi?1-.37f*u:1);
++    p.setStrokeWidth(1.45f-.62f*u);
++    p.setColor(koi?(dark?0xffcdfdfb:0xffffffff):ThemeCatalog.accent(id));
++    p.setAlpha((int)((koi?146:96)*fade));
++    c.drawOval(-radius,-ry,radius,ry,p);
++    if(koi){
++     p.setStrokeWidth(1.85f-u);p.setAlpha((int)(191*fade));
++     c.drawArc(-radius,-ry,radius,ry,188+j*31+u*50,49,false,p);
++     p.setStrokeWidth(.95f);p.setColor(0xff00292f);p.setAlpha((int)(65*fade));
++     c.drawArc(-radius-2,-ry-2,radius+2,ry+2,22,121,false,p);
++    }
++   }
++   if(koi&&y>.73f*h){
++    p.setColor(0xffc7fffc);p.setAlpha((int)(118*fade));p.setStrokeWidth(1.1f);
++    float r=13+100*t;
++    c.drawOval(-r,-r*.19f,r,r*.19f,p);
++   }
++   c.restore();
++  }
++  c.restore();
+  }
+- private void reel(Canvas c,float x,float y,float r,double rotation,int tone,boolean dark){
+-  c.save();c.translate(x,y);c.scale(r,r);c.rotate((float)rotation);p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(0xaa080d13);c.drawCircle(.025f,.045f,1,p);
+-  p.setColor(Color.WHITE);p.setShader(metal);c.drawCircle(0,0,1,p);p.setShader(null);
+-  p.setStyle(Paint.Style.STROKE);p.setColor(0xffc7d2db);p.setStrokeWidth(.015f);c.drawCircle(0,0,.97f,p);p.setColor(0xff23323f);p.setStrokeWidth(.02f);c.drawCircle(0,0,.91f,p);
+-  for(int i=0;i<3;i++){c.save();c.rotate(i*120);p.setStyle(Paint.Style.FILL);p.setColor(0xff1d1920);c.drawOval(.22f,-.25f,.82f,.25f,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.012f);p.setColor(0xffc4cfda);c.drawArc(.22f,-.25f,.82f,.25f,0,180,false,p);c.restore();}
+-  p.setStyle(Paint.Style.FILL);p.setColor(0xff293641);c.drawCircle(0,0,.21f,p);p.setShader(metal);p.setColor(Color.WHITE);c.drawCircle(0,0,.14f,p);p.setShader(null);p.setColor(0xff121c25);c.drawCircle(0,0,.055f,p);c.restore();
++ private static final class Finish {
++  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
++  final Shader glass=new LinearGradient(0,0,0,1,new int[]{0x1cffffff,0x04ffffff,0x00000000,0x0e001422},new float[]{0,.13f,.61f,1},Shader.TileMode.CLAMP);
+  }
+- // Thread-local reusable paint: previews and real keys share the same translucent surface.
+- private static final ThreadLocal<Paint> CAP=ThreadLocal.withInitial(()->new Paint(3));
++ private static final ThreadLocal<Finish> CAP=ThreadLocal.withInitial(Finish::new);
+  public static void cap(Canvas c,float w,float h,String id,boolean dark,int kind,float press,Integer pigment){
+-  Paint p=CAP.get();float u=Math.min(w/30,h/44),gap=1.4f*u,r=6*u,t=(1+press)*u,b=h-2*u;
+-  int col=pigment==null?ThemeCatalog.face(id,dark,kind):pigment;p.setStyle(Paint.Style.FILL);p.setColor(col);p.setColor(0x5a091019);c.drawRoundRect(gap,t+2.4f*u,w-gap,b,r,r,p);p.setColor(col);p.setAlpha(kind==0||kind==4?(int)(155+56*press):239);c.drawRoundRect(gap,t,w-gap,b-2.2f*u,r,r,p);
+-  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.7f*u);p.setColor(dark?0x55e0edff:0x99ffffff);c.drawLine(gap+r*.5f,t+u,w-gap-r*.5f,t+u,p);
+-  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.7f*u);p.setColor(dark?0x607b8ba6:0x90ffffff);c.drawRoundRect(gap,t,w-gap,b,r,r,p);
+-  if(press>0){p.setColor(ThemeCatalog.accent(id));p.setAlpha((int)(170*press));p.setStrokeWidth(1.4f*u);c.drawRoundRect(gap,t,w-gap,b,r,r,p);}p.setAlpha(255);p.setStyle(Paint.Style.FILL);
++  if(w<=0||h<=0)return;
++  Finish f=CAP.get();Paint p=f.p;
++  boolean koi=KoiPond.ID.equals(id);
++  float u=Math.min(w/30,h/44),gap=1.8f*u,r=Math.min(w*.38f,(koi?13:8.5f)*u),top=(1+press)*u,b=h-2*u;
++  int color=pigment==null?ThemeCatalog.face(id,dark,kind):pigment;
++  if(koi&&pigment==null&&(kind==0||kind==4))color=dark?(kind==4?0xff031c29:0xff246674):0xffe6fffb;
++  p.setStyle(Paint.Style.FILL);p.setShader(null);p.setColor(koi?0x1203131d:0x2403131d);
++  c.drawRoundRect(gap,top+2*u,w-gap,b+u,r,r,p);
++  p.setColor(color);
++  boolean normal=kind==0||kind==4;
++  int alpha=normal?(koi?(dark?102:123):(dark?136:183)):227;
++  p.setAlpha(OpaqueMode660.enabled()?255:Math.min(255,alpha+(int)(44*press)));
++  c.drawRoundRect(gap,top,w-gap,b,r,r,p);
++  c.save();c.scale(1,h);p.setColor(Color.WHITE);p.setShader(f.glass);
++  c.drawRoundRect(gap,top/h,w-gap,b/h,r,r/h,p);p.setShader(null);c.restore();
++  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.62f*u);
++  p.setColor(koi?(dark?0x3399eee0:0x78ffffff):dark?0x35deefff:0x7affffff);
++  c.drawRoundRect(gap,top,w-gap,b,r,r,p);
++  if(koi&&kind==4&&w>h*1.35f){
++   float x=w*.18f,y=h*.5f;
++   p.setStyle(Paint.Style.FILL);p.setColor(dark?0xc1ff7f39:0xd9d95516);
++   c.drawOval(x-3*u,y-1.6f*u,x+3.4f*u,y+1.6f*u,p);
++   c.save();c.rotate(45,x-3*u,y);c.drawRect(x-4.3f*u,y-1.3f*u,x-1.7f*u,y+1.3f*u,p);c.restore();
++   p.setStyle(Paint.Style.STROKE);
++  }
++  if(press>0){
++   p.setColor(koi?0xffffb763:ThemeCatalog.accent(id));
++   for(int j=3;j>=1;j--){
++    p.setAlpha((int)((j==1?248:36)*Math.min(1,press)));
++    p.setStrokeWidth(j*1.65f*u);c.drawRoundRect(gap,top,w-gap,b,r,r,p);
++   }
++  }
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AtelierThemes.java b/app/src/main/java/helium314/keyboard/keyforma/AtelierThemes.java
+index 9d445e25c90f21debe13e6897a84319d29c560f2..c0fd9c892b1ad2b29000d506bcb6c050afad7b05 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AtelierThemes.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AtelierThemes.java
+@@ -61,6 +61,7 @@ new Spec("atelier_frieren","Frieren · Argento e ametista","Anime e nerd","moon"
+ new Spec("atelier_seijoh","Seijoh · Bianco e menta","Anime e nerd","volley",0xff2e4848,0xffeef5ef,0xff7dc4bf,0xffc1d6cd),
+ new Spec("art_atelier_koi","Koi · Porcellana e vermiglio","Tasti illustrati","ceramic",0xff293e48,0xffe5eee9,0xffcf796c,0xff8abeb7),
+ new Spec("art_atelier_lantern","Kyoto · Lanterne di carta","Tasti illustrati","frost",0xff453440,0xfff1e4d8,0xffdba36f,0xffb58eac),
++new Spec("motion_koi","Koi · Giardino d’acqua","Animati","flat",0xff104752,0xffdbf9f5,0xff72dbcc,0xffffac65),
+ new Spec("motion_gyroscope","Giroscopio · Anelli di rame","Animati","flat",0xff293640,0xffe1e8ea,0xffb99a73,0xff9fc3c9),
+ new Spec("motion_vinyl","Vinile · Giradischi","Animati","flat",0xff34313c,0xffe7e3ed,0xffbe8fba,0xffc7b091),
+ new Spec("atelier_titanium","Titanium · Spazzolato","Materiali","carbon",0xff3c4651,0xffdfe3e5,0xff779bad,0xffbbc8ce),
+@@ -112,7 +113,12 @@ new Spec("art_atelier_dunes","Dune · Sabbia","Tasti illustrati","frost",0xff4f4
+  private static final Map<String,Spec> INDEX=new HashMap<>();static{for(Spec s:ALL)INDEX.put(s.id,s);}
+  public static Spec get(String id){return INDEX.get(id);}
+  public static String material(String id){Spec s=get(id);return s==null||s.group.equals("Plastica traslucida")?id:s.material;}
+- public static int face(String id,boolean dark,int kind){if(BenchCaps656.supports(id))return BenchCaps656.face(id,dark,kind);if(MaterialStudio651.supports(id))return MaterialStudio651.face(id,dark,kind);if(QuietGlass650.supports(id))return QuietGlass650.color(id,dark,kind);if(SatinCaps.supports(id))return SatinCaps.color(id,kind);if(StudioMaterials644.supports(id))return StudioMaterials644.face(id,dark,kind);if(Showroom641.supports(id))return Showroom641.face(id,dark,kind);Spec s=get(id);if(id.startsWith("emerald87_")&&kind==4)return s.action;if(id.equals("midnight_minimal"))return kind==3?s.action:kind==1||kind==2||kind==4?(dark?0xff292c34:0xffd9dce4):(dark?s.dark:s.light);return kind==1?s.accent:kind==2?ToolSurface.mix(s.accent,dark?s.dark:s.light,.35f):kind==3?s.action:kind==4?ToolSurface.mix(dark?s.dark:s.light,s.accent,.16f):dark?s.dark:s.light;}
++ public static int face(String id,boolean dark,int kind){
++  if(KoiPond.ID.equals(id)){
++   if(kind==2||kind==3)return 0xffffb471;
++   if(kind==1||kind==5)return dark?0xff134552:0xffbbe9e5;
++  }
++  if(BenchCaps656.supports(id))return BenchCaps656.face(id,dark,kind);if(MaterialStudio651.supports(id))return MaterialStudio651.face(id,dark,kind);if(QuietGlass650.supports(id))return QuietGlass650.color(id,dark,kind);if(SatinCaps.supports(id))return SatinCaps.color(id,kind);if(StudioMaterials644.supports(id))return StudioMaterials644.face(id,dark,kind);if(Showroom641.supports(id))return Showroom641.face(id,dark,kind);Spec s=get(id);if(id.startsWith("emerald87_")&&kind==4)return s.action;if(id.equals("midnight_minimal"))return kind==3?s.action:kind==1||kind==2||kind==4?(dark?0xff292c34:0xffd9dce4):(dark?s.dark:s.light);return kind==1?s.accent:kind==2?ToolSurface.mix(s.accent,dark?s.dark:s.light,.35f):kind==3?s.action:kind==4?ToolSurface.mix(dark?s.dark:s.light,s.accent,.16f):dark?s.dark:s.light;}
+  public static String[] ids(String[] original){String[] a=Arrays.copyOf(original,original.length+ALL.length);for(int i=0;i<ALL.length;i++)a[original.length+i]=ALL[i].id;return a;}
+  public static String[] names(String[] original){String[] a=Arrays.copyOf(original,original.length+ALL.length);for(int i=0;i<ALL.length;i++)a[original.length+i]=ALL[i].title;return a;}
+  public static Bitmap artwork(String id){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+index 535a5f58692fe833efc2c4d4e84f52cf9994c941..be58a48189340c946521a7033ce57ebaec59894d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+@@ -16,7 +16,7 @@ public final class CapPreview extends View {
+     private boolean gallery; public CapPreview gallery(){gallery=true;return this;}
+     private boolean galleryPressed;
+     /** Compose owns gallery gestures so pager scrolling, accessibility and long press agree. */
+-    public void galleryPressed(boolean down){if(galleryPressed==down)return;galleryPressed=down;long now=android.os.SystemClock.uptimeMillis();if(down){touchX=getWidth()*.5f;touchY=getHeight()*.5f;pulses.touch(touchX,touchY,now);if(AnimatedThemes.enabled(getContext()))kinetic.tap(now);}pressMotion.setPressed(down,now);invalidate();}
++    public void galleryPressed(boolean down){if(galleryPressed==down)return;galleryPressed=down;long now=android.os.SystemClock.uptimeMillis();if(down){touchX=getWidth()*.5f;touchY=getHeight()*.5f;pulses.touch(touchX,touchY,now);if(AnimatedThemes.enabled(getContext()))kinetic.tap(touchX,touchY,now);}pressMotion.setPressed(down,now);invalidate();}
+     private boolean dark;private String profile="nova";private final ThemeCatalog.Caps materials=new ThemeCatalog.Caps(this::postInvalidateOnAnimation);private final PressMotion pressMotion=new PressMotion();private float press;
+     private final Rect visibleRect=new Rect();
+     private final android.view.ViewTreeObserver.OnScrollChangedListener scrollListener=()->{if(this.continuous&&getGlobalVisibleRect(visibleRect))invalidate();};
+@@ -50,7 +50,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+     public CapPreview(Context c,boolean dark){this(c,dark,false);}
+     public CapPreview(Context c,boolean dark,boolean glass){super(c);led.configure(c);LiquidMaterial.init(c);shift=c.getDrawable(helium314.keyboard.latin.R.drawable.sym_keyboard_shift_lxx).mutate();delete=c.getDrawable(helium314.keyboard.latin.R.drawable.sym_keyboard_delete_lxx).mutate();enter=c.getDrawable(helium314.keyboard.latin.R.drawable.sym_keyboard_return_lxx).mutate();this.dark=dark;this.glass=glass;if(glass)backdrop=new GlassBackdrop(dark);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+     public CapPreview(Context c,boolean dark,String profile){this(c,ThemeCatalog.effectiveDark(profile,dark),profile.equals("glass"));this.profile=profile;if(XboxAnniversary.supports(MakeKeyAnt.base(profile))||TranslucentShells.family(profile)||profile.equals("art_barbie_crystal"))themeBackdrop=new ThemeBackdrop(profile,this.dark);keycapPrint=new KeycapPrint(c,profile);}
+-    @Override public boolean onTouchEvent(android.view.MotionEvent e){if(passive)return false;if(gallery&&previewKey==null&&(isClickable()||isLongClickable())){if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){touchX=e.getX();touchY=e.getY();if(AnimatedThemes.enabled(getContext()))kinetic.tap(e.getEventTime());pulses.touch(touchX,touchY,e.getEventTime());pressMotion.setPressed(true,android.os.SystemClock.uptimeMillis());invalidate();}else if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP||e.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){pressMotion.setPressed(false,android.os.SystemClock.uptimeMillis());invalidate();}return super.onTouchEvent(e);}if(e.getActionMasked()==0){touchX=e.getX();touchY=e.getY();if(AnimatedThemes.enabled(getContext()))kinetic.tap(e.getEventTime());if(!gallery)PreviewFeedback.play(getContext(),touchY>getHeight()*.72f?32:97);pulses.touch(touchX,touchY,e.getEventTime());pressMotion.setPressed(true,android.os.SystemClock.uptimeMillis());invalidate();return true;}if(e.getActionMasked()==1||e.getActionMasked()==3){pressMotion.setPressed(false,android.os.SystemClock.uptimeMillis());invalidate();if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP){if(previewKey!=null){int code=hitCode(e.getX(),e.getY());if(code!=0)previewKey.accept(code);}performClick();}return true;}return true;}
++    @Override public boolean onTouchEvent(android.view.MotionEvent e){if(passive)return false;if(gallery&&previewKey==null&&(isClickable()||isLongClickable())){if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){touchX=e.getX();touchY=e.getY();if(AnimatedThemes.enabled(getContext()))kinetic.tap(touchX,touchY,e.getEventTime());pulses.touch(touchX,touchY,e.getEventTime());pressMotion.setPressed(true,android.os.SystemClock.uptimeMillis());invalidate();}else if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP||e.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){pressMotion.setPressed(false,android.os.SystemClock.uptimeMillis());invalidate();}return super.onTouchEvent(e);}if(e.getActionMasked()==0){touchX=e.getX();touchY=e.getY();if(AnimatedThemes.enabled(getContext()))kinetic.tap(touchX,touchY,e.getEventTime());if(!gallery)PreviewFeedback.play(getContext(),touchY>getHeight()*.72f?32:97);pulses.touch(touchX,touchY,e.getEventTime());pressMotion.setPressed(true,android.os.SystemClock.uptimeMillis());invalidate();return true;}if(e.getActionMasked()==1||e.getActionMasked()==3){pressMotion.setPressed(false,android.os.SystemClock.uptimeMillis());invalidate();if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP){if(previewKey!=null){int code=hitCode(e.getX(),e.getY());if(code!=0)previewKey.accept(code);}performClick();}return true;}return true;}
+     private boolean trialShift669,trialSymbols669;
+     public void trialLayer669(boolean shift,boolean symbols){if(trialShift669!=shift||trialSymbols669!=symbols){trialShift669=shift;trialSymbols669=symbols;invalidate();}}
+     private SynthPanel720 deck;
+@@ -154,6 +154,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+         float[] widths={49*u,33*u,156*u,33*u,49*u};String[] labels={trialSymbols669?"ABC":"?123",",","",".","↵"};int[] codes={-10001,44,32,46,10};float x=6*u;
+         for(int i=0;i<5;i++){int kind=i==0?((XboxAnniversary.supports(MakeKeyAnt.base(profile))||ReferenceCollection691.supports(MakeKeyAnt.base(profile)))?5:(profile.equals("liquid_android")||profile.equals("graphite")||profile.equals("classic")||profile.equals("vintage"))?0:1):i==4?3:i==2?4:0;frameCode=codes[i];c.save();c.translate(x,3*kh);revealCap(c,widths[i]-2*u,kh,x);float pressure=drawCap(c,widths[i]-2*u,kh-1*u,kind,x,3*kh);if(keycapPrint!=null)keycapPrint.draw(c,frameCode,x,3*kh,widths[i]-2*u,kh-1*u,pressure);legend(c,labels[i],widths[i]-2*u,kh,kind,pressure);c.restore();x+=widths[i]+2*u;}
+ 
++        kinetic.surface(c,getWidth(),getHeight(),profile,dark,frameTime);
+         c.restore();if(continuous&&isShown()&&getGlobalVisibleRect(visibleRect))postInvalidateOnAnimation();
+     }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index 9b044b7c9305c592fd679aa6fad0a0b3c80e4bdc..f7c664f82c5ff94bb9ab7e596331a38404836705 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -36,7 +36,7 @@ public final class KeyboardBackdrop extends Drawable {
+  public static boolean surface(Context c){return UnifiedTransparency.surfaceEnabled(c)&&!FloatingKeyboard.enabled(c);}
+  public static void style(View frame){if(enabled(frame.getContext())){if(!(frame.getBackground() instanceof KeyboardBackdrop))frame.setBackground(new KeyboardBackdrop(frame));frame.setOutlineProvider(rounded(frame.getContext())?ROUNDED:ViewOutlineProvider.BACKGROUND);frame.setClipToOutline(rounded(frame.getContext()));frame.setElevation(0);frame.invalidate();}else if(frame.getBackground() instanceof KeyboardBackdrop){frame.setClipToOutline(false);frame.setOutlineProvider(ViewOutlineProvider.BACKGROUND);frame.setBackground(null);Settings.getValues().mColors.setBackground(frame,ColorType.MAIN_BACKGROUND);frame.invalidate();}}
+  /** Body-only transparent openings, keeping suggestions, controls and all key hitboxes intact. */
+- static Rect[] openings(MainKeyboardView keys){
++ public static Rect[] openings(MainKeyboardView keys){
+   Keyboard k=keys.getKeyboard();if(k==null)return new Rect[0];
+   int pad=Math.round(3*keys.getResources().getDisplayMetrics().density),px=keys.getPaddingLeft(),py=keys.getPaddingTop();
+   java.util.TreeSet<Integer> levels=new java.util.TreeSet<>();levels.add(0);levels.add(k.mOccupiedHeight);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KineticStudio646.java b/app/src/main/java/helium314/keyboard/keyforma/KineticStudio646.java
+index 00c749a1c127b68432990156c3f8c1ce30d7b0c3..5323c7dac0222b5c410c26038716e3bf21112feb 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KineticStudio646.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KineticStudio646.java
+@@ -19,17 +19,168 @@ final class KineticStudio646 {
+  }
+  private void disc(Canvas c,float x,float y,float r,int color){fill(0x80050910);c.drawOval(x-r,y-r+5,x+r,y+r+7,p);c.save();c.translate(x,y);c.scale(r,r);p.setColor(Color.WHITE);p.setShader(enamel(color));c.drawCircle(0,0,1,p);c.restore();p.setShader(null);}
+  private void bearing(Canvas c,float x,float y,float r){c.save();c.translate(x,y);fill(Color.WHITE);p.setShader(alloy);c.drawCircle(0,0,r,p);p.setShader(null);stroke(0xff182730,2);c.drawCircle(0,0,r*.73f,p);for(int n=0;n<8;n++){double a=n*Math.PI/4;disc(c,(float)Math.cos(a)*r*.52f,(float)Math.sin(a)*r*.52f,r*.12f,0xffc1d2d5);}fill(0xff14212b);c.drawCircle(0,0,r*.22f,p);c.restore();}
+- private void gear(Canvas c,float x,float y,float r,float angle,int teeth){c.save();c.translate(x,y);c.rotate(angle);q.rewind();for(int i=0;i<teeth*6;i++){double a=i*Math.PI*2/(teeth*6);float rr=r*(i%6<2||i%6>4?.91f:1);float xx=(float)Math.cos(a)*rr,yy=(float)Math.sin(a)*rr;if(i==0)q.moveTo(xx,yy);else q.lineTo(xx,yy);}q.close();fill(0x99020b14);c.save();c.translate(2,5);c.drawPath(q,p);c.restore();p.setColor(Color.WHITE);p.setShader(brass);c.drawPath(q,p);p.setShader(null);stroke(0xffe1c68e,.8f);c.drawPath(q,p);fill(0xff1b2a34);c.drawCircle(0,0,r*.72f,p);for(int i=0;i<6;i++){c.save();c.rotate(i*60);fill(0xffb29a6c);c.drawRoundRect(-r*.05f,-r*.78f,r*.05f,-r*.18f,2,2,p);stroke(0xffe8d7ae,.7f);c.drawLine(-r*.04f,-r*.72f,-r*.04f,-r*.2f,p);c.restore();}stroke(0xff685139,3);c.drawCircle(0,0,r*.83f,p);stroke(0xffe5c68c,.7f);c.drawCircle(0,0,r*.85f,p);bearing(c,0,0,r*.23f);c.restore();}
+- void draw(Canvas c,String id,float a,int accent,boolean dark){
+- // Recessed chassis and registration screws sit behind every moving assembly.
+- fill(dark?0xff15232e:0xffb4c1c7);c.drawRoundRect(14,10,626,310,18,18,p);stroke(dark?0xff3a515e:0xffe3ecee,1);c.drawRoundRect(19,15,621,305,15,15,p);
+- for(int x:new int[]{30,610})for(int y:new int[]{26,294}){bearing(c,x,y,5);stroke(0xff101d25,.8f);c.drawLine(x-2,y,x+2,y,p);}
+- if(id.contains("clockwork")||id.contains("escapement")){gear(c,166,155,105,a,28);gear(c,352,155,80,-a*105/80,22);gear(c,505,170,72,a*105/72,20);}
+- else if(id.contains("vinyl")||id.contains("reels")){boolean vinyl=id.contains("vinyl");for(int i=0;i<(vinyl?1:2);i++){float x=vinyl?278:170+i*300;c.save();c.translate(x,160);c.rotate(a);fill(0xff080f18);c.drawCircle(0,4,126,p);fill(vinyl?0xff202931:0xff7c8b93);if(!vinyl)p.setShader(alloy);c.drawCircle(0,0,122,p);p.setShader(null);if(vinyl){for(int rr=42;rr<118;rr+=3){stroke(rr%2==0?0xff3d4b56:0xff111b26,.7f);c.drawCircle(0,0,rr,p);}fill(accent);c.drawCircle(0,0,36,p);stroke(0xffeee6db,1);c.drawLine(-20,-9,20,-9,p);}else for(int n=0;n<6;n++){c.save();c.rotate(n*60);fill(0xff14232e);c.drawRoundRect(37,-14,102,14,13,13,p);stroke(0xffbecad0,1);c.drawRoundRect(37,-14,102,14,13,13,p);c.restore();}bearing(c,0,0,15);c.restore();}if(vinyl){stroke(0xffa7b6bd,7);q.rewind();q.moveTo(496,52);q.lineTo(446,191);q.lineTo(390,216);c.drawPath(q,p);stroke(0xffe4edeb,1.2f);c.drawPath(q,p);bearing(c,496,52,18);fill(accent);c.drawRoundRect(374,206,405,224,4,4,p);}else{stroke(0xff33302b,3);c.drawLine(170,38,470,38,p);c.drawLine(170,282,470,282,p);}}
+- else if(id.contains("pendulum")||id.contains("foucault")){boolean single=id.contains("foucault");stroke(0xffbdc9ce,7);c.drawRoundRect(140,35,500,275,12,12,p);for(int i=0;i<(single?1:5);i++){float x=single?320:212+i*54;float theta=(float)Math.sin(Math.toRadians(a)*(single?1:2)+i*.02f)*(single?38:i==0||i==4?23:1);float bx=x+(float)Math.sin(Math.toRadians(theta))*160,by=54+(float)Math.cos(Math.toRadians(theta))*160;stroke(0xffbfced2,1.1f);c.drawLine(x-10,54,bx,by,p);c.drawLine(x+10,54,bx,by,p);disc(c,bx,by,single?34:26,0xffb9a278);}}
+- else if(id.contains("helix")||id.contains("wave")){for(int i=0;i<35;i++){float x=48+i*16;double t=i*.28+Math.toRadians(a);float z=(float)Math.cos(t),y=160+(float)Math.sin(t)*92;stroke(ToolSurface.mix(accent,0xffe1eeee,(z+1)/3),2+z);c.drawLine(x,160-(float)Math.sin(t)*92,x,y,p);disc(c,x,y,4+(z+1)*2,accent);disc(c,x,320-y,5-z,0xff9db8c7);}}
+- else if(id.contains("iris")||id.contains("turbine")||id.contains("reactor")){c.save();c.translate(320,160);fill(0xff071420);c.drawCircle(0,4,137,p);p.setColor(Color.WHITE);p.setShader(alloy);c.drawCircle(0,0,133,p);p.setShader(null);fill(0xff132834);c.drawCircle(0,0,121,p);for(int n=0;n<12;n++){c.save();c.rotate(n*30+a*.4f);q.rewind();q.moveTo(26,-15);q.cubicTo(58,-88,91,-97,116,-45);q.cubicTo(90,-61,68,-20,48,22);q.close();fill(ToolSurface.mix(accent,0xff253642,n%3*.15f));c.drawPath(q,p);stroke(0xffb9cdd4,.8f);c.drawPath(q,p);c.restore();}bearing(c,0,0,id.contains("iris")?28:39);stroke(0xffb8cdd2,1);for(int n=0;n<72;n++){double t=n*Math.PI/36;c.drawLine((float)Math.cos(t)*125,(float)Math.sin(t)*125,(float)Math.cos(t)*(n%6==0?131:128),(float)Math.sin(t)*(n%6==0?131:128),p);}c.restore();}
+- else{for(int i=0;i<5;i++){float rx=85+i*38,ry=33+i*22;c.save();c.rotate(-16+i*6,320,160);stroke(ToolSurface.mix(accent,0xffafbdc4,i*.14f),id.contains("gyroscope")?5:1.3f);c.drawOval(320-rx,160-ry,320+rx,160+ry,p);double t=Math.toRadians(a*(1-i*.12)+i*73);disc(c,320+(float)Math.cos(t)*rx,160+(float)Math.sin(t)*ry,8+i*2,ToolSurface.mix(accent,0xffb9d1d8,i*.14f));c.restore();}disc(c,320,160,29,0xffc9aa73);}
+- p.setShader(null);p.setStyle(Paint.Style.FILL);
++ // The dimensions of a cog are constant. Only its transform changes per frame.
++ private final android.util.SparseArray<Path> gears=new android.util.SparseArray<>();
++ private void gear(Canvas c,float x,float y,float r,float angle,int teeth){
++  c.save();c.translate(x,y);c.rotate(angle);
++  int key=teeth*1024+Math.round(r);
++  Path q=gears.get(key);
++  if(q==null){
++   q=new Path();
++   for(int i=0;i<teeth*6;i++){
++    double a=i*Math.PI*2/(teeth*6);
++    float rr=r*(i%6<2||i%6>4?.91f:1);
++    float xx=(float)Math.cos(a)*rr,yy=(float)Math.sin(a)*rr;
++    if(i==0)q.moveTo(xx,yy);else q.lineTo(xx,yy);
++   }
++   q.close();gears.put(key,q);
++  }
++  fill(0x99020b14);c.save();c.rotate(-angle);c.translate(2,5);c.rotate(angle);c.drawPath(q,p);c.restore();p.setColor(Color.WHITE);p.setShader(brass);c.drawPath(q,p);p.setShader(null);stroke(0xffe1c68e,.8f);c.drawPath(q,p);fill(0xff1b2a34);c.drawCircle(0,0,r*.72f,p);for(int i=0;i<6;i++){c.save();c.rotate(i*60);fill(0xffb29a6c);c.drawRoundRect(-r*.05f,-r*.78f,r*.05f,-r*.18f,2,2,p);stroke(0xffe8d7ae,.7f);c.drawLine(-r*.04f,-r*.72f,-r*.04f,-r*.2f,p);c.restore();}stroke(0xff685139,3);c.drawCircle(0,0,r*.83f,p);stroke(0xffe5c68c,.7f);c.drawCircle(0,0,r*.85f,p);bearing(c,0,0,r*.23f);c.restore();}
++ private final Shader light=new RadialGradient(.5f,.32f,.73f,0x52ffffff,0x00142032,Shader.TileMode.CLAMP);
++ private final Shader halo=new RadialGradient(0,0,1,0x68479eae,0x00445b8b,Shader.TileMode.CLAMP);
++ private final Shader lens=new RadialGradient(-9,-12,49,new int[]{0xffa9f6ec,0xff264263,0xff061022,0xff467083},null,Shader.TileMode.CLAMP);
++ private void graduations(Canvas c,float x,float y,float r,int accent){
++  c.save();c.translate(x,y);
++  stroke(accent,1);p.setAlpha(133);
++  for(int n=0;n<60;n++){c.drawLine(r,0,r+(n%5==0?8:3),0,p);c.rotate(6);}
++  c.restore();
++ }
++ void draw(Canvas c,String id,float a,int accent,boolean dark,float width,float height,float energy){
++  float left=320-width/2,top=160-height/2;
++  int base=AtelierThemes.get(id).dark();
++  fill(ToolSurface.mix(base,dark?0xff030918:0xffe6edf3,dark?.61f:.67f));
++  c.drawRect(left,top,left+width,top+height,p);
++  c.save();c.translate(left,top);c.scale(width,height);
++  fill(Color.WHITE);p.setShader(light);p.setAlpha(dark?72:164);c.drawRect(0,0,1,1,p);c.restore();
++  float rad=(float)Math.toRadians(a);
++  // A soft key light follows the mechanism without spinning with its teeth.
++  c.save();c.translate(320+90*(float)Math.sin(rad*.5),142);c.scale(310,192);
++  fill(Color.WHITE);p.setShader(halo);p.setAlpha(dark?160:120);c.drawCircle(0,0,1,p);c.restore();
++  boolean neon=id.equals("vice84_kinetic"),core=id.equals("doom84_kinetic");
++  if(id.contains("orbit")||id.contains("orrery")||id.contains("gyroscope")){
++   boolean gyro=id.contains("gyro"),sun=id.contains("orrery");
++   for(int i=0;i<96;i++){
++    fill(dark?0x9cebfbff:0x86425365);
++    c.drawCircle(left+width*((i*41)%97)/97,top+height*((i*i*31+17)%101)/101,i%9==0?1.9f:.84f,p);
++   }
++   for(int i=0;i<5;i++){
++    float rx=gyro?70+i*21:65+i*49,ry=gyro?42+i*13:24+i*24;
++    c.save();c.translate(320,160);c.rotate(gyro?i*38+a*(i%2==0?1:-1):sun?-15:-23+i*11);
++    stroke(gyro?0xffdeaf76:accent,gyro?6:1.55f);c.drawOval(-rx,-ry,rx,ry,p);
++    stroke(dark?0xa9ffffff:0x83464953,.85f);c.drawArc(-rx,-ry-2,rx,ry-2,195,102,false,p);
++    double phase=rad*(2-i*.31)+i*2.39;
++    float x=(float)Math.cos(phase)*rx,y=(float)Math.sin(phase)*ry;
++    disc(c,x,y,gyro?7:7+i*2,i%2==1?0xff8ad9e4:accent);
++    if(!gyro&&i==4){stroke(0xffdfc1a4,2);c.drawOval(x-25,y-6,x+25,y+6,p);}
++    c.restore();
++   }
++   disc(c,320,160,sun?41:26,sun?0xffef9f32:accent);
++   if(sun)graduations(c,320,160,50+energy*6,0xffffbd5e);
++  }else if(id.contains("wave")||id.contains("helix")){
++   boolean wave=id.contains("wave");
++   for(int i=0;i<49;i++){
++    float x=8+i*13;
++    double phase=i*.207+rad*2;
++    float z=(float)Math.cos(phase),y=(float)Math.sin(phase)*(85+energy*28);
++    if(wave){
++     float center=160+y*.52f+11*(float)Math.cos(phase*2+rad);
++     float size=35+(1+z)*28;
++     stroke(ToolSurface.mix(accent,0xff93edea,.5f+z*.48f),7);
++     p.setStrokeCap(Paint.Cap.ROUND);
++     c.drawLine(x,center-size,x,center+size,p);
++     stroke(0x9bffffff,1);c.drawLine(x-2,center-size,x-2,center+size,p);
++     p.setStrokeCap(Paint.Cap.BUTT);fill(0xfffbeaca);c.drawCircle(x,center-size,3,p);
++    }else{
++     stroke(0x90a7bacc,2);c.drawLine(x,160-y,x,160+y,p);
++     if(z>0){disc(c,x,160-y,6-z*2,0xff96dfef);disc(c,x,160+y,6+z*2,accent);}
++     else{disc(c,x,160+y,6+z*2,accent);disc(c,x,160-y,6-z*2,0xff96dfef);}
++    }
++   }
++  }else if(id.contains("foucault")||id.contains("pendulum")){
++   boolean single=id.contains("foucault");
++   if(single){
++    graduations(c,320,160,140,accent);
++    stroke(0xb8c19867,1.8f);for(int i=1;i<=5;i++)c.drawOval(320-i*48,174-i*24,320+i*48,174+i*24,p);
++    float x=320+182*(float)Math.sin(rad*2),y=174+70*(float)Math.cos(rad*2);
++    stroke(0xffdfbb79,2.5f);c.drawLine(320,-6,x,y,p);disc(c,x,y,32,0xffc7a05f);
++   }else{
++    stroke(0xff96b1ba,7);c.drawRoundRect(96,32,544,277,19,19,p);
++    for(int i=0;i<5;i++){
++     float x=204+i*58,theta=(float)Math.sin(rad*3)*.65f;
++     theta=i==0?Math.min(0,theta):i==4?Math.max(0,theta):0;
++     float bx=x+165*(float)Math.sin(theta),by=34+165*(float)Math.cos(theta);
++     stroke(0xffdda97c,2);c.drawLine(x-16,34,bx,by,p);c.drawLine(x+16,34,bx,by,p);
++     disc(c,bx,by,29,i%2==0?accent:0xff889da7);
++    }
++   }
++  }else if(id.contains("escapement")||id.contains("clockwork")){
++   if(id.contains("escapement")){
++    gear(c,220,154,123,a,32);gear(c,416,154,75,-a*1.6f,20);
++    c.save();c.rotate((float)Math.sin(rad*8)*14,505,70);
++    stroke(0xffe8c585,8);c.drawLine(505,70,498,223,p);
++    c.drawLine(498,223,445,216,p);bearing(c,505,70,19);c.restore();
++   }else{
++    gear(c,154,155,111,a,28);gear(c,348,155,85,-a*28/22,22);gear(c,506,167,75,a*28/20,20);
++    gear(c,257,275,48,-a*28/12,12);
++    stroke(0x9bece0ac,1.3f);c.drawArc(38,39,270,271,-79,123,false,p);
++    c.drawArc(259,66,437,244,76,122,false,p);
++   }
++  }else if(id.contains("vinyl")||id.contains("reels")||neon){
++   boolean single=!id.contains("reels");
++   if(neon){
++    for(int i=0;i<18;i++){stroke(0xaaef62bd,2);c.drawLine(i*38,300,320+(i-9)*15,160,p);}
++    for(int i=0;i<7;i++)c.drawLine(0,164+i*i*4,640,164+i*i*4,p);
++   }
++   for(int i=0;i<(single?1:2);i++){
++    float x=single?257:163+i*314;
++    c.save();c.translate(x,160);c.rotate(a);
++    fill(0x8003121c);c.drawCircle(2,7,130,p);fill(0xff111624);if(!single)p.setShader(alloy);
++    c.drawCircle(0,0,127,p);
++    if(single){
++     for(int rr=48;rr<126;rr+=4){stroke(neon?0xff853886:0xff495364,1);c.drawCircle(0,0,rr,p);}
++     fill(neon?0xffff687d:accent);c.drawCircle(0,0,42,p);
++     stroke(0xfffaebcf,2);c.drawArc(-33,-33,33,33,195,125,false,p);
++     fill(0xffffffff);c.drawCircle(0,-24,5,p);
++    }else for(int n=0;n<6;n++){
++     c.rotate(60);fill(0xff101929);c.drawRoundRect(38,-19,109,19,18,18,p);
++     stroke(0xffcbe2db,1.6f);c.drawRoundRect(38,-19,109,19,18,18,p);
++    }
++    bearing(c,0,0,15);c.restore();
++    if(single){stroke(neon?0x9775f7ff:0x388da9d1,73);c.drawArc(x-85,75,x+85,245,219,28,false,p);}
++   }
++   if(single){
++    c.save();c.rotate(-energy*5,495,59);
++    stroke(0xffa7b6bd,8);q.rewind();q.moveTo(495,59);q.lineTo(420,191);q.lineTo(355,207);c.drawPath(q,p);
++    stroke(0xffe4edeb,2);c.drawPath(q,p);bearing(c,495,59,20);fill(accent);c.drawRoundRect(337,197,368,216,4,4,p);c.restore();
++    for(int i=0;i<10;i++){fill(i<3+energy*7?accent:0x5577a2be);c.drawRoundRect(525,254-i*13,580,261-i*13,2,2,p);}
++   }else{
++    stroke(0xff573622,4);c.drawLine(163,34,477,34,p);
++    q.rewind();q.moveTo(58,230);q.quadTo(135,318,320,288);q.quadTo(515,318,582,230);c.drawPath(q,p);
++   }
++  }else{
++   boolean iris=id.contains("iris"),reactor=core||id.contains("reactor");
++   c.save();c.translate(320,160);fill(0xff071420);c.drawCircle(0,4,138,p);
++   fill(Color.WHITE);p.setShader(alloy);c.drawCircle(0,0,132,p);fill(0xff122634);c.drawCircle(0,0,121,p);
++   for(int n=0;n<12;n++){
++    c.save();c.rotate(n*30+a*(iris?.28f:1));q.rewind();
++    if(iris){
++     float hole=37+19*(float)Math.sin(rad*3);q.moveTo(hole,-18);q.lineTo(62,-102);q.lineTo(106,-56);q.lineTo(hole,30);
++    }else{q.moveTo(26,-15);q.cubicTo(58,-88,91,-97,116,-45);q.cubicTo(90,-61,68,-20,48,22);}
++    q.close();fill(ToolSurface.mix(accent,0xff142035,n%3*.15f));c.drawPath(q,p);
++    stroke(0xffb9cdd4,1);c.drawPath(q,p);c.restore();
++   }
++   if(iris){fill(Color.WHITE);p.setShader(lens);c.drawCircle(0,0,30+17*(float)Math.sin(rad*3),p);}
++   else if(reactor){
++    disc(c,0,0,38+12*energy,core?0xff76ff97:0xff4ceedd);
++    stroke(core?0xff78f879:0xff9affef,4);
++    for(int i=0;i<3;i++)c.drawArc(-87,-87,87,87,i*120-2*a,80,false,p);
++   }else bearing(c,0,0,37);
++   graduations(c,0,0,135,accent);c.restore();
++   for(int side=-1;side<=1;side+=2)for(int i=0;i<8;i++){
++    float x=320+side*(179+12*i);float half=15+36*(1+(float)Math.sin(rad*3+i*.67f));
++    stroke(accent,3);p.setAlpha(106);c.drawLine(x,160-half,x,160+half,p);
++   }
++  }
++  fill(Color.WHITE);
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..5bf6d57b4312431e448a48cfed25816f64670d79
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+@@ -0,0 +1,191 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++
++/** Coordinates are local to the key deck. No input, history or timers outside this view. */
++final class KoiPond {
++    static final String ID = "motion_koi";
++    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
++    private final Path path = new Path();
++    private final Fish[] fish = {new Fish(.218f,.27f,.43f),new Fish(.794f,.46f,2.22f),new Fish(.43f,.758f,-.65f)};
++    private final Shader deep = new RadialGradient(.21f,.06f,1.08f,
++        new int[]{0xff08535a,0xff04323b,0xff001522},null,Shader.TileMode.CLAMP);
++    private final Shader day = new RadialGradient(.22f,.01f,1.05f,
++        new int[]{0xffc7f5e7,0xff81c7c7,0xff43899d},null,Shader.TileMode.CLAMP);
++    private final Shader leaf = new LinearGradient(-1,-1,.4f,.8f,0xff739943,0xff0a4936,Shader.TileMode.CLAMP);
++    private final Shader pearl = new LinearGradient(0,-14,0,14,
++        new int[]{0xff719ca6,0xfffff8dd,0xffffffff,0xff7cabb7},null,Shader.TileMode.CLAMP);
++    private final Shader gold = new LinearGradient(0,-13,0,13,
++        new int[]{0xffb24f16,0xffffbc42,0xffffe39b,0xffb06121},null,Shader.TileMode.CLAMP);
++    private float width,height;
++    private long previous=-1;
++    private int fraction;
++    private final Shader shadow=new RadialGradient(0,0,1,0x99001017,0x00001017,Shader.TileMode.CLAMP);
++    private final Shader sun=new RadialGradient(0,0,1,0x4089ffde,0x0089ffde,Shader.TileMode.CLAMP);
++    private final Shader glint=new RadialGradient(0,0,1,0x99dbfcfa,0x00bceae0,Shader.TileMode.CLAMP);
++    private void pool(Canvas c,float x,float y,float a,float b,Shader shade){
++        c.save();c.translate(x,y);c.scale(a,b);fill(Color.WHITE);p.setShader(shade);c.drawCircle(0,0,1,p);c.restore();
++    }
++    private static final class Fish {
++        final float x0,y0,initial;
++        float x,y,heading,phase,bend;
++        Fish(float x,float y,float a){x0=x;y0=y;initial=a;}
++        void reset(float w,float h){x=x0*w;y=y0*h;heading=initial;phase=initial+1.6f;bend=0;yaw=0;}
++        float yaw;
++        void swim(float dt,float tx,float ty,float drive,int index){
++            float dx=tx-x,dy=ty-y;
++            float delta=(float)Math.atan2(dy,dx)-heading;
++            float turn=(float)Math.atan2(Math.sin(delta),Math.cos(delta));
++            float distance=(float)Math.hypot(dx,dy);
++            float gain=Math.max(0,Math.min(1,(distance-3)/46));
++            float target=Math.max(-4.75f,Math.min(4.75f,turn*4.3f))*gain;
++            yaw+=(target-yaw)*(1-(float)Math.exp(-dt*12));
++            heading+=yaw*dt*drive;
++            float speed=Math.min(232-index*20,distance*2.7f)*drive;
++            float stride=speed*dt*(.24f+.76f*Math.max(0,(float)Math.cos(turn)));
++            x+=stride*Math.cos(heading);y+=stride*Math.sin(heading);
++            phase+=dt*(4.15f+speed*.049f)*drive;
++            bend+=(yaw*2.8f-bend)*(1-(float)Math.exp(-dt*7));
++        }
++    }
++    private void fill(int color){p.setShader(null);p.setColor(color);p.setStyle(Paint.Style.FILL);}
++    private void line(int color,float weight){fill(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(weight);}
++    private void pad(Canvas c,float x,float y,float size,float rotation){
++        c.save();c.translate(x,y);c.rotate(rotation);c.scale(size,size*.85f);
++        fill(0x54011923);c.drawArc(-1,-.9f,1,1.1f,13,335,true,p);
++        fill(Color.WHITE);p.setShader(leaf);p.setAlpha(208);c.drawArc(-1,-1,1,1,13,335,true,p);
++        line(0x337ce5b3,.012f);c.drawArc(-1,-1,1,1,13,335,false,p);
++        for(int i=0;i<11;i++){c.rotate(30);c.drawLine(0,0,.89f,0,p);}
++        fill(0x86e7fff3);c.drawCircle(-.47f,-.17f,.064f,p);c.drawCircle(-.32f,-.28f,.032f,p);
++        c.restore();
++    }
++    // Head at the origin, spine towards -X. Adjacent stations bend progressively
++    // so the tail trails a turn instead of rotating with the head.
++    private void carp(Canvas c,Fish f,int i){
++        c.save();c.translate(f.x,f.y);c.rotate((float)Math.toDegrees(f.heading));
++        float s=i==1?.88f:i==2?.82f:1;
++        c.scale(s,s);
++        float neck=(float)Math.sin(f.phase+.83f)*1.6f+f.bend*.13f;
++        float hip=(float)Math.sin(f.phase)*7.4f+f.bend*.65f;
++        float end=(float)Math.sin(f.phase-.72f)*14+f.bend*1.52f;
++        float tip=(float)Math.sin(f.phase-1.42f)*22+f.bend*2.35f;
++        float yaw=(float)Math.toDegrees(Math.atan2(hip-end,21));
++        // Diffuse shadow below the water.
++        c.save();c.translate(-1,13);c.scale(55,23);fill(Color.WHITE);
++        p.setShader(shadow);c.drawCircle(0,0,1,p);c.restore();
++        // Sweep two gauzy lobes around a narrow tail root.
++        for(int side=-1;side<=1;side+=2){
++            float outer=tip+side*13;
++            path.rewind();path.moveTo(-34,end);
++            path.cubicTo(-44,end+side*4,-52,outer+side*2,-67,outer);
++            path.quadTo(-62,tip+side*2,-49,(tip+end)*.5f);
++            path.lineTo(-34,end);path.close();
++            fill(i==1?0xdbffcb68:0xc2ecfcfb);c.drawPath(path,p);
++            line(0x82ffffff,.65f);
++            for(int j=1;j<=3;j++){
++                path.rewind();path.moveTo(-36,end);
++                path.quadTo(-47,end+side*j,-57-j*2,tip+side*j*4);
++                c.drawPath(path,p);
++            }
++            c.save();c.translate(-14,hip*.67f);c.rotate(yaw*.56f);c.scale(1,side);
++            fill(i==1?0xb9ffd874:0x9ee5f2ea);c.drawOval(-13,2,2,13,p);c.restore();
++            c.save();c.translate(8,neck);c.scale(1,side);
++            c.rotate((float)Math.sin(f.phase+.8f)*12,2,9);
++            path.rewind();path.moveTo(6,8);path.cubicTo(5,15,0,25,-17,24);
++            path.quadTo(-18,14,-4,7);path.close();
++            fill(i==1?0xcfffe198:0xb8dcf8ed);c.drawPath(path,p);
++            line(0x86ffffff,.76f);c.drawLine(3,10,-13,22,p);c.drawLine(4,11,-7,21,p);c.restore();
++        }
++        // A single tapered silhouette with markings anchored to the curving spine.
++        path.rewind();path.moveTo(34,0);
++        path.cubicTo(34,-9,21,-14,9,neck-14);
++        path.cubicTo(-12,neck-15,-16,hip-7,-28,(hip+end)*.5f-5);
++        path.quadTo(-34,end-3,-41,end-2);
++        path.lineTo(-41,end+2);
++        path.quadTo(-34,end+3,-28,(hip+end)*.5f+5);
++        path.cubicTo(-16,hip+7,-12,neck+15,9,neck+14);
++        path.cubicTo(21,14,34,9,34,0);path.close();
++        fill(i==1?0xffffbe40:0xfffff8e6);c.drawPath(path,p);
++        p.setShader(i==1?gold:pearl);p.setAlpha(198);c.drawPath(path,p);
++        if(i!=1){
++            fill(0xffff511d);path.rewind();path.moveTo(14,-7);
++            path.cubicTo(17,-13,26,-8,27,-4);path.quadTo(32,3,23,5);
++            path.cubicTo(21,11,11,9,13,3);path.quadTo(10,-1,14,-7);c.drawPath(path,p);
++            fill(i==2?0xff172c33:0xffe54010);c.drawOval(0,neck,12,neck+12,p);
++            fill(i==2?0xffed4513:0xfffe7421);c.drawCircle(-5,neck-4,7,p);
++            c.drawCircle(-11,(neck+hip)*.5f+2,5.5f,p);
++            fill(i==2?0xff213339:0xffff5314);c.drawCircle(-22,hip,4.6f,p);
++            c.drawCircle(-26,(hip+end)*.5f,3.8f,p);
++            if(i==2){fill(0xff081526);c.drawOval(3,neck-12,11,neck-5,p);}
++        }
++        line(0x62ffffff,.85f);
++        for(int j=0;j<5;j++){
++            float x=8-5*j,y=neck+j*j*.025f*(hip-neck);
++            c.drawArc(x-4,y-6,x+4,y+6,115,116,false,p);
++        }
++        path.rewind();path.moveTo(10,neck-1);path.quadTo(-6,neck-6,-23,hip);
++        path.quadTo(-8,neck+2,10,neck+1);fill(0xaffffedf);c.drawPath(path,p);
++        for(int side=-1;side<=1;side+=2){
++            line(0xace1e7cd,.78f);path.rewind();path.moveTo(29,side*4);
++            path.quadTo(40,side*8,43,side*15);c.drawPath(path,p);
++            fill(0xff0a2328);c.drawCircle(25,side*7.1f,1.9f,p);
++            fill(Color.WHITE);c.drawCircle(25.6f,side*7.1f-.65f,.7f,p);
++        }
++        c.restore();
++    }
++    void rest(){previous=-1;fraction=0;}
++    void draw(Canvas c,float w,float h,boolean dark,float tx,float ty,long now,long age){
++        if(w!=width||h!=height){width=w;height=h;previous=-1;for(Fish f:fish)f.reset(w,h);}
++        // Fixed 120 Hz integration. Limit recovery after suspension to eight steps.
++        if(previous<0)fraction=0;
++        long elapsed=previous<0?0:Math.min(67,Math.max(0,now-previous));
++        previous=now;
++        fraction+=(int)elapsed*120;
++        int steps=fraction/1000;fraction%=1000;
++        c.save();c.scale(w,h);fill(Color.WHITE);p.setShader(dark?deep:day);c.drawRect(0,0,1,1,p);c.restore();
++        pool(c,w*.74f,h*.48f,w*.31f,h*.65f,sun);
++        pool(c,w*.23f,h*.83f,w*.37f,h*.72f,shadow);
++        for(int i=0;i<38;i++){
++            float x=w*((i*73+9)%113)/113,y=h*((i*47+7)%97)/97;
++            fill(dark?0x27001219:0x17224f51);float r=4+i%6*2;
++            c.drawOval(x-r,y-r*.55f,x+r,y+r*.55f,p);
++            if(i%6==0)pool(c,x+15,y+9,4,4,glint);
++            fill(0x60b1f3de);c.drawCircle(x+15,y+9,.45f+i%4*.24f,p);
++        }
++        pad(c,5,21,60,37);pad(c,44,-6,32,71);pad(c,w-6,h*.68f,58,208);pad(c,w-4,h*.85f,29,235);
++        pad(c,48,h+16,53,-44);
++        // Integrate the whole shoal together, with a soft separation current.
++        for(int step=0;step<steps;step++){
++            float ms=age-((steps-1-step)*1000+fraction)/120f;
++            float drive=Math.max(0,Math.min(1,(2600-ms)/1250f));
++            if(drive==0)continue;
++            for(int i=0;i<fish.length;i++){
++                Fish f=fish[i];
++                float targetX=Math.max(36,Math.min(w-36,tx+(i-1)*65));
++                float targetY=Math.max(30,Math.min(h-30,ty+(i==1?57:i==0?-23:-48)));
++                f.swim(1/120f,targetX,targetY,drive,i);
++            }
++            for(int i=0;i<fish.length;i++){
++                Fish f=fish[i];
++                for(int j=i+1;j<fish.length;j++){
++                    Fish other=fish[j];
++                    float dx=f.x-other.x,dy=f.y-other.y;
++                    float distance=(float)Math.sqrt(dx*dx+dy*dy);
++                    if(distance>=84)continue;
++                    float push=(84-distance)*.056f*drive/Math.max(distance,.01f);
++                    f.x+=dx*push;f.y+=dy*push;
++                    other.x-=dx*push;other.y-=dy*push;
++                }
++                f.x=Math.max(22,Math.min(w-22,f.x));f.y=Math.max(19,Math.min(h-19,f.y));
++            }
++        }
++        for(int i=0;i<fish.length;i++)carp(c,fish[i],i);
++        line(dark?0x137cebe6:0x28e9fffe,.85f);
++        for(int i=0;i<5;i++){
++            float x=w*(i*.235f+.02f),y=h*(.12f+.17f*i);
++            path.rewind();path.moveTo(x-91,y);path.cubicTo(x-41,y-28,x-35,y+21,x+13,y);
++            path.quadTo(x+65,y-23,x+91,y-7);c.drawPath(path,p);
++        }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/MakerPreview.java b/app/src/main/java/helium314/keyboard/keyforma/MakerPreview.java
+index fdc2e835c6a59a9786dd29cc920e957aab770ec0..e1552bb7c929d97614c247dd2853d4ee757fe7f4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/MakerPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/MakerPreview.java
+@@ -48,6 +48,7 @@ public final class MakerPreview extends View {
+  String hint=previewHint(code);if(!hint.isEmpty()){CapGeometry.face(hintFace,id,rect.width(),rect.height(),kind,materialPress);float pad=Math.max(unit,Math.min(3*unit,hintFace.width()*.1f));p.setTextScaleX(1);p.setTextSize(Math.min(6.5f*unit,rect.height()*.17f));p.setTextAlign(Paint.Align.RIGHT);p.setAlpha(165);c.drawText(hint,hintFace.right-pad,hintFace.top+pad-p.ascent(),p);p.setAlpha(255);}}
+  c.restoreToCount(keyLayer);outline(c,rect,code,unit);x+=w;}
+   }
++  kinetic.surface(c,getWidth(),getHeight(),id,dark,android.os.SystemClock.uptimeMillis());
+  }
+  private static String previewHint(int code){String keys="qwertyuiopasdfghjklzxcvbnm";String[] hints={"1","2","3","4","5","6","7","8","9","0","@","#","€","_","&","-","+","(",")","*","\"","'",":",";","!","?"};int index=keys.indexOf(code);return index<0?"":hints[index];}
+  private float weight(int code,int row){float base=code==32?4.5f:(row==3&&(code<0||code==10)||row==2&&code<0)?1.5f:1;if(row==3){String visible=SuggestionLook.text(getContext(),draft,"front_punctuation","both");float freed=visible.equals("none")?2:visible.equals("both")?0:1;if(code==-10001||code==10)base+=freed*.25f;if(code==32)base+=freed*.5f;}return base*(float)key(code).optDouble("width",1);}
+@@ -59,7 +60,7 @@ public final class MakerPreview extends View {
+  }
+  private void release(){if(pressAnimator!=null)pressAnimator.cancel();if(!android.animation.ValueAnimator.areAnimatorsEnabled()){pressValue=0;invalidate();return;}pressAnimator=android.animation.ValueAnimator.ofFloat(pressValue,0);pressAnimator.setDuration(170);pressAnimator.addUpdateListener(a->{pressValue=(float)a.getAnimatedValue();invalidate();});pressAnimator.start();}
+  @Override public boolean onTouchEvent(android.view.MotionEvent e){if(stage>=0&&stage<2)return false;Hit h=at(e.getX(),e.getY());switch(e.getActionMasked()){
+- case MotionEvent.ACTION_DOWN->{nextDemo=e.getEventTime()+2500;releaseDemo=0;if(pressAnimator!=null)pressAnimator.cancel();if(AnimatedThemes.enabled(getContext()))kinetic.tap(e.getEventTime());lights.touch(e.getX(),e.getY(),e.getEventTime());pressedCode=h==null?Integer.MIN_VALUE:h.code;pressValue=1;invalidate();down=h==null?Integer.MIN_VALUE:h.code;startX=e.getX();startY=e.getY();dragging=false;return true;}
++ case MotionEvent.ACTION_DOWN->{nextDemo=e.getEventTime()+2500;releaseDemo=0;if(pressAnimator!=null)pressAnimator.cancel();if(AnimatedThemes.enabled(getContext()))kinetic.tap(e.getX(),e.getY(),e.getEventTime());lights.touch(e.getX(),e.getY(),e.getEventTime());pressedCode=h==null?Integer.MIN_VALUE:h.code;pressValue=1;invalidate();down=h==null?Integer.MIN_VALUE:h.code;startX=e.getX();startY=e.getY();dragging=false;return true;}
+  case MotionEvent.ACTION_MOVE->{if(Math.hypot(e.getX()-startX,e.getY()-startY)>ViewConfiguration.get(getContext()).getScaledTouchSlop()){dragging=true;release();if(stage==5&&move!=null)if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);}return true;}
+  case MotionEvent.ACTION_UP->{Hit from=null;for(Hit v:hits)if(v.code==down)from=v;if(stage==5&&dragging&&from!=null&&h!=null&&from.row==h.row&&down>=97&&down<=122&&h.code>=97&&h.code<=122&&move!=null)move.accept(down,h.code);if(!dragging&&h!=null&&pick!=null)pick.accept(h.code);release();if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);performClick();return true;}
+  case MotionEvent.ACTION_CANCEL->{release();if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}}return true;}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PastePill.java b/app/src/main/java/helium314/keyboard/keyforma/PastePill.java
+index 0f0a45be4c8738c2e536c128352c19b77ed3f91f..44dfc33625410e5f19ff6bd6165e1fe867929622 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PastePill.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PastePill.java
+@@ -71,7 +71,7 @@ public final class PastePill extends LinearLayout {
+ 
+   // Only the backing paint changes: thumbnail, glyphs and text remain fully opaque.
+   static int backgroundAlpha(Context c){if(BackgroundMaterial.solid(c))return 255;int base=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);boolean light=androidx.core.graphics.ColorUtils.calculateLuminance(base|0xff000000)>.4;return UnifiedTransparency.surfaceEnabled(c)?Math.round(255*((light?.70f:.84f)+(light?.30f:.16f)*UnifiedTransparency.surfaceOpacity(c)/100f)):255;}
+-  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final RectF r=new RectF();private final float d;private boolean dark;private final Context context;private Integer accentOverride,endAccent;private int accent,back;private Shader rim,fill;private float phase=1;
++  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final RectF r=new RectF();private final float d;private boolean dark;private final Context context;private Integer accentOverride,endAccent;private String scene="";private int accent,back;private Shader rim,fill;private float phase=1;
+   private final boolean clipboard;
+   private final String preview;
+   final PillLight737 light;
+@@ -79,10 +79,21 @@ public final class PastePill extends LinearLayout {
+   private PasteLens lens;
+   Halo(Context c,int ink){this(c,ink,false,null);}
+   Halo(Context c,int ink,boolean clipboard,String preview){light=new PillLight737(c);this.clipboard=clipboard;this.preview=preview;context=c;d=c.getResources().getDisplayMetrics().density;dark=Color.red(ink)>128;accent=ThemeAccent.color(c);back=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);}
+-  void accent(int value,int end){accentOverride=value;endAccent=end;accent=value;onBoundsChange(getBounds());invalidateSelf();}
++  void accent(int value,int end){scene="";accentOverride=value;endAccent=end;accent=value;onBoundsChange(getBounds());invalidateSelf();}
+   void theme(){accentOverride=null;endAccent=null;accent=ThemeAccent.color(context);onBoundsChange(getBounds());invalidateSelf();}
+-  @Override protected void onBoundsChange(Rect b){int end=endAccent==null?accent:endAccent;rim=new LinearGradient(b.left,b.top,b.right,b.bottom,new int[]{ToolSurface.mix(accent,Color.WHITE,.3f),accent,ToolSurface.mix(end,back,.25f)},null,Shader.TileMode.CLAMP);fill=new LinearGradient(b.left,b.top,end==accent?b.left:b.right,b.bottom,new int[]{ToolSurface.mix(back,accent,dark?.14f:.06f),ToolSurface.mix(back,end,dark?.06f:.025f)},null,Shader.TileMode.CLAMP);}
+-  public void draw(Canvas c){int next=accentOverride==null?ThemeAccent.color(context):accentOverride,background=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);boolean nextDark=Color.red(Settings.getValues().mColors.get(ColorType.KEY_TEXT))>128;if(next!=accent||background!=back||nextDark!=dark){dark=nextDark;accent=next;back=background;onBoundsChange(getBounds());}
++  @Override protected void onBoundsChange(Rect b){int end=endAccent==null?accent:endAccent;
++   if(AnimatedThemes.supports(scene)){
++    boolean koi=KoiPond.ID.equals(scene);
++    int base=koi?(dark?0xff042834:0xffe2faf7):back;
++    int glow=koi?0xff59dac7:ThemeCatalog.accent(scene);
++    int glint=koi?0xffffab62:AtelierThemes.get(scene).action();
++    rim=new LinearGradient(b.left,b.top,b.right,b.bottom,new int[]{glint,glow,ToolSurface.mix(glow,base,.62f),glint},null,Shader.TileMode.CLAMP);
++    fill=new LinearGradient(b.left,b.top,b.right,b.bottom,new int[]{ToolSurface.mix(base,glow,dark?.22f:.18f),base,ToolSurface.mix(base,glint,.13f)},null,Shader.TileMode.CLAMP);
++    return;
++   }
++   rim=new LinearGradient(b.left,b.top,b.right,b.bottom,new int[]{ToolSurface.mix(accent,Color.WHITE,.3f),accent,ToolSurface.mix(end,back,.25f)},null,Shader.TileMode.CLAMP);fill=new LinearGradient(b.left,b.top,end==accent?b.left:b.right,b.bottom,new int[]{ToolSurface.mix(back,accent,dark?.14f:.06f),ToolSurface.mix(back,end,dark?.06f:.025f)},null,Shader.TileMode.CLAMP);}
++  public void draw(Canvas c){int next=accentOverride==null?ThemeAccent.color(context):accentOverride,background=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);boolean nextDark=Color.red(Settings.getValues().mColors.get(ColorType.KEY_TEXT))>128;String profile=accentOverride==null?StudioMaterials644.active():"";
++   if(next!=accent||background!=back||nextDark!=dark||!scene.equals(profile)){scene=profile;dark=nextDark;accent=next;back=background;onBoundsChange(getBounds());}
+    long now=android.os.SystemClock.uptimeMillis();
+    boolean moving=visibleHost() && android.animation.ValueAnimator.areAnimatorsEnabled() && KeyAntPrefs.bool(context,"pill_motion",true);
+    boolean animate=light.update(now,moving,accent);
+@@ -115,14 +126,27 @@ public final class PastePill extends LinearLayout {
+      lens.draw(c,getCallback(),b,d,blur,refraction);
+     }
+     bubble.draw(c,b,dark,opacity,rim,beat,drop,refraction);
+-    light.draw(c,b,d);
++    finish(c,b,beat);
+     return;
+    }
+    p.setShader(rim);p.setStyle(Paint.Style.STROKE);
+    for(int i=4;i>=1;i--){float spread=i*d*.65f;r.set(b.left+2*d-spread,b.top+3*d-spread,b.right-2*d+spread,b.bottom-3*d+spread);p.setStrokeWidth((i+1)*d);p.setAlpha(7+i*2+(int)(18*Math.sin(phase*Math.PI)+13*beat));c.drawRoundRect(r,24*d,24*d,p);}
+    r.set(b.left+2*d,b.top+3*d,b.right-2*d,b.bottom-3*d);p.setStyle(Paint.Style.FILL);p.setShader(fill);p.setAlpha(backgroundAlpha(context));c.drawRoundRect(r,24*d,24*d,p);
+    p.setStyle(Paint.Style.STROKE);p.setShader(rim);p.setStrokeWidth(d);p.setAlpha(145+(int)(24*beat));c.drawRoundRect(r,24*d,24*d,p);p.setShader(null);
+-   light.draw(c,b,d);
++   finish(c,b,beat);
++  }
++  private void finish(Canvas c,Rect b,float beat){
++    if(AnimatedThemes.supports(scene)&&"auto".equals(light.sample==null?KeyAntPrefs.text(context,"pill_light","auto"):light.sample)){
++     float inset=(4.5f+beat)*d;
++     float radius=(b.height()-2*inset)*.5f;
++     if(radius>0&&b.width()>b.height()){
++      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.95f*d);p.setShader(rim);p.setAlpha((int)(111+55*beat));
++      c.drawArc(b.left+inset,b.top+inset,b.left+inset+2*radius,b.bottom-inset,127,100,false,p);
++      c.drawArc(b.right-inset-2*radius,b.top+inset,b.right-inset,b.bottom-inset,-53,100,false,p);
++      p.setShader(null);
++     }
++    }
++    light.draw(c,b,d);
+   }
+   public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+  }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index 1e89feb0dacb45c63645845bf3ec183c786d1d3d..2282a3bed977ede4cbfb576ec516d4bd75e1f099 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -418,7 +418,7 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+  if(liquidTarget&&collection=="Stile Apple"&&!LiquidMaterial.family(family))Note("Scegli un tema Liquid Glass per regolare sfondo e tasti.")
+  if(family=="glass"&&collection==ThemeCatalog.collection(family))StudioCard{Range("Angoli dei tasti Glass","corner",8,4,24){KeyMaterialSample(true)};Range("Opacità dei tasti Glass","glass_opacity",85,35,100){KeyMaterialSample(true)}}
+  if(collection=="Plastica traslucida")Note("Scocche traslucide, riflessi e tasti scolpiti. Xbox verde conserva esattamente il suo aspetto originale.")
+- if(collection=="Animati")Note("Tocca le anteprime: più tocchi, più velocità. Ingranaggi, bobine e orbite si fermano da soli. Tutti hanno una variante chiara e una scura.")
++ if(collection=="Animati")Note("Tocca punti diversi dell’anteprima. Le carpe seguono le dita e i meccanismi accelerano con il ritmo dei tocchi. Il movimento si ferma da solo.")
+  if(collection=="Stile Apple")Note("Tutte le finiture Apple e Liquid Glass, raccolte insieme. I materiali e le trasparenze esistenti restano conservati.")
+  if(collection=="Tasti illustrati")Note("Stampe sui tasti, con bordi e rilievi visibili. Ritratti su quattro tasti a sinistra e stampe continue fino alla spaziatrice. Scorri lateralmente per cambiare pagina.")
+ 
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java b/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
+index 88df2afa675cdc2ea024ac629696703d68d6f82b..3bae7fb461346945ba04554e3d71d3472afc5390 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
+@@ -36,7 +36,7 @@ public final class ThemeCatalog {
+  public static String appearanceLabel(String id){return effectiveDark(id,false)!=effectiveDark(id,true)?"Chiaro / scuro":effectiveDark(id,false)?"Scuro":"Chiaro";}
+  public static String preference(String id,boolean dark){dark=effectiveDark(id,dark);return id.equals("nova")?"forma_"+(dark?"dark":"light"):id.equals("glass")?"glass_"+(dark?"dark":"light"):"keyant_"+id+(dark?"_dark":"_light");}
+  public static String profile(String value){if(value==null)return "nova";if(value.startsWith("glass"))return "glass";if(value.startsWith("keyant_")&&value.lastIndexOf('_')>7){String id=value.substring(7,value.lastIndexOf('_'));if(MakeKeyAnt.is(id))return id;for(String known:IDS)if(known.equals(id))return id;}return "nova";}
+- public static int background(String id,boolean dark){if(ReferenceCollection691.supports(id))return ReferenceCollection691.desk(id,dark);if(CinemaThemes.supports(id))return ToolSurface.mix(AtelierThemes.get(id).dark(),dark?0xff090e13:0xffc8cbce,dark?.55f:.52f);if(id.startsWith("chat_"))return switch(id){case "chat_xbox"->0xff0a3056;case "chat_inverse"->0xff193d63;case "chat_ios"->0xff20252b;case "chat_glass"->0xd413283d;default->0xff060a0e;};if(id.equals("refglass_brackets"))return 0xc5201e1e;if(id.equals("refcap_graphite"))return 0xffd8d8dc;if(ReferenceCaps.supports(id))return effectiveDark(id,dark)?0xff292734:0xffe4e5e8;if(BenchCaps656.supports(id))return BenchCaps656.desk(id,dark);if(MaterialStudio651.supports(id))return MaterialStudio651.background(id,dark);if(SatinCaps.supports(id))return 0xff202020;if(Collection647.supports(id))return Collection647.background(id,dark);if(StudioMaterials644.supports(id))return StudioMaterials644.background(id,dark);if(XboxAnniversary.supports(id))return XboxAnniversary.background(id);if(SmokeGlassCaps.supports(id))return effectiveDark(id,dark)?0xff171c19:0xffcbd2ce;if(id.equals("midnight_minimal"))return dark?0xff101116:0xffe7e9ef;if(id.equals("porcelain_glass"))return 0xffd4d5dd;if(MakeKeyAnt.is(id))return MakeKeyAnt.color(id,dark,"background",background(MakeKeyAnt.preset(id),dark));if(AtelierThemes.get(id)!=null)return ToolSurface.mix(dark?0xff11151d:0xffeff1f5,AtelierThemes.get(id).accent(),dark?.08f:.12f);if(LuminousCaps.supports(id))return ToolSurface.mix(dark?0xff121820:0xffd5e0e8,LuminousCaps.accent(id),dark?.035f:.06f);if(id.equals("liquid_android"))return 0xff1c1c1c;if(id.startsWith("rose_"))return 0xff111116;if(LiquidMaterial.family(id))return dark||id.equals("liquid_dark")?0xff181d2c:0xffb2c5d8;if(PhotoCaps.supports(id))return PhotoCaps.background(id);id=PALETTES.containsKey(id)?id:baseProfile(id);if(PALETTES.containsKey(id))return ToolSurface.mix(dark?0xff10151c:0xfff0efea,accent(id),dark?.10f:.12f);if(nerd(id))return dark?switch(id){case "eva"->0xff1c142d;case "doom","ranger"->0xff101f1b;case "iron"->0xff281317;default->0xff19172d;}:switch(id){case "eva"->0xffe0d7ef;case "doom","ranger"->0xffdbe4d7;case "iron"->0xffeee1d0;default->0xffe0e0f0;};if(id.equals("clear"))return dark?0xff232d32:0xffdae8e9;return dark?0xff131516:0xffe3e5e6;}
++ public static int background(String id,boolean dark){if(KoiPond.ID.equals(id))return dark?0xff042631:0xffa4dada;if(ReferenceCollection691.supports(id))return ReferenceCollection691.desk(id,dark);if(CinemaThemes.supports(id))return ToolSurface.mix(AtelierThemes.get(id).dark(),dark?0xff090e13:0xffc8cbce,dark?.55f:.52f);if(id.startsWith("chat_"))return switch(id){case "chat_xbox"->0xff0a3056;case "chat_inverse"->0xff193d63;case "chat_ios"->0xff20252b;case "chat_glass"->0xd413283d;default->0xff060a0e;};if(id.equals("refglass_brackets"))return 0xc5201e1e;if(id.equals("refcap_graphite"))return 0xffd8d8dc;if(ReferenceCaps.supports(id))return effectiveDark(id,dark)?0xff292734:0xffe4e5e8;if(BenchCaps656.supports(id))return BenchCaps656.desk(id,dark);if(MaterialStudio651.supports(id))return MaterialStudio651.background(id,dark);if(SatinCaps.supports(id))return 0xff202020;if(Collection647.supports(id))return Collection647.background(id,dark);if(StudioMaterials644.supports(id))return StudioMaterials644.background(id,dark);if(XboxAnniversary.supports(id))return XboxAnniversary.background(id);if(SmokeGlassCaps.supports(id))return effectiveDark(id,dark)?0xff171c19:0xffcbd2ce;if(id.equals("midnight_minimal"))return dark?0xff101116:0xffe7e9ef;if(id.equals("porcelain_glass"))return 0xffd4d5dd;if(MakeKeyAnt.is(id))return MakeKeyAnt.color(id,dark,"background",background(MakeKeyAnt.preset(id),dark));if(AtelierThemes.get(id)!=null)return ToolSurface.mix(dark?0xff11151d:0xffeff1f5,AtelierThemes.get(id).accent(),dark?.08f:.12f);if(LuminousCaps.supports(id))return ToolSurface.mix(dark?0xff121820:0xffd5e0e8,LuminousCaps.accent(id),dark?.035f:.06f);if(id.equals("liquid_android"))return 0xff1c1c1c;if(id.startsWith("rose_"))return 0xff111116;if(LiquidMaterial.family(id))return dark||id.equals("liquid_dark")?0xff181d2c:0xffb2c5d8;if(PhotoCaps.supports(id))return PhotoCaps.background(id);id=PALETTES.containsKey(id)?id:baseProfile(id);if(PALETTES.containsKey(id))return ToolSurface.mix(dark?0xff10151c:0xfff0efea,accent(id),dark?.10f:.12f);if(nerd(id))return dark?switch(id){case "eva"->0xff1c142d;case "doom","ranger"->0xff101f1b;case "iron"->0xff281317;default->0xff19172d;}:switch(id){case "eva"->0xffe0d7ef;case "doom","ranger"->0xffdbe4d7;case "iron"->0xffeee1d0;default->0xffe0e0f0;};if(id.equals("clear"))return dark?0xff232d32:0xffdae8e9;return dark?0xff131516:0xffe3e5e6;}
+  public static int face(String id,boolean dark,int kind){if(ReferenceCollection691.supports(id))return ReferenceCollection691.face(id,dark,kind);
+   if(CinemaThemes.supports(id))return AtelierThemes.face(id,dark,kind);
+   if(id.equals("atelier_midnight_aura"))return kind==4?0xff9f1164:kind==1?0xff542a96:kind==3?0xff392958:0xff2e3d72;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolSurface.java b/app/src/main/java/helium314/keyboard/keyforma/ToolSurface.java
+index edd60c4d4b45638465bf89e0f4dd9aba7c003224..27de50c689293af1b513a26d0135870f23cb71c5 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolSurface.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolSurface.java
+@@ -20,10 +20,11 @@ public final class ToolSurface {
+   private SpecialCaps720 pad;
+   private boolean pressed;
+   String action="";
++  private boolean animated(){return look.enabled&&skin.equals("material")&&AnimatedThemes.supports(MakeKeyAnt.base(look.material));}
+   private boolean instrument(){return look.enabled&&look.synth&&skin.equals("material");}
+-  @Override public boolean isStateful(){return instrument();}
++  @Override public boolean isStateful(){return instrument()||animated();}
+   @Override protected boolean onStateChange(int[] states){
+-   if(!instrument())return false;
++   if(!instrument()&&!animated())return false;
+    boolean down=false;
+    for(int state:states)if(state==android.R.attr.state_pressed)down=true;
+    if(down==pressed)return false;
+@@ -69,7 +70,7 @@ public final class ToolSurface {
+    if(instrument()){drawPad(c);return;}
+    if(skin.equals("material")){
+     if(materialCaps==null)materialCaps=new ThemeCatalog.Caps();
+-    int saved=c.save();c.translate(shape.left,shape.top);materialCaps.draw(c,shape.width(),shape.height(),look.material,look.materialDark,0,0);c.restoreToCount(saved);return;
++    int saved=c.save();c.translate(shape.left,shape.top);materialCaps.draw(c,shape.width(),shape.height(),look.material,look.materialDark,0,pressed?1:0);c.restoreToCount(saved);return;
+    }
+    if(skin.equals("keycap")&&look.id.equals("luma")){int accent=look.accent;float r=5*d;p.setColor(0xff1d242c);c.drawRoundRect(shape,r,r,p);for(int k=4;k>=1;k--){p.setColor((accent&0xffffff)|((20+(4-k)*12)<<24));c.drawRoundRect(shape.left+4*d,shape.bottom-(k+1)*d,shape.right-4*d,shape.bottom+k*d,2*d,2*d,p);}p.setColor(accent);c.drawRoundRect(shape.left+5*d,shape.bottom-2*d,shape.right-5*d,shape.bottom,1*d,1*d,p);glow.set(shape);glow.inset(2*d,3*d);p.setShader(new LinearGradient(0,shape.top,0,shape.bottom,0xff535c66,0xff2b343f,Shader.TileMode.CLAMP));c.drawRoundRect(glow,r,r,p);p.setShader(null);return;}
+    if(skin.equals("keycap")){float r=5*d;p.setShader(null);p.setStyle(Paint.Style.FILL);glow.set(shape);glow.offset(0,2*d);p.setColor(0xff101722);c.drawRoundRect(glow,r,r,p);if(fill==null)fill=new LinearGradient(0,shape.top,0,shape.bottom,0xff6b7380,0xff2a3442,Shader.TileMode.CLAMP);p.setShader(fill);c.drawRoundRect(shape,r,r,p);p.setShader(null);glow.set(shape);glow.inset(3*d,3*d);p.setColor(0xff313e4b);c.drawRoundRect(glow,3*d,3*d,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.65f*d);p.setColor(0x99c6d2d8);c.drawRoundRect(shape,r,r,p);p.setStyle(Paint.Style.FILL);return;}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+index 07011f709d0bd596d334420485dbd30c0d0b8bcb..27a63f3f9d339152eefba846e7fd867690429335 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+@@ -21,10 +21,10 @@ public final class ToolbarLook {
+   var settings=helium314.keyboard.latin.settings.Settings.getValues();
+   String base=design!=null&&design.has("base")?(design.optString("style","preset").equals("preset")?design.optString("base","classic"):design.optString("style")):settings!=null&&settings.mColors instanceof GlassColors?"glass":StudioMaterials644.active();
+   // The unconfigured instrument follows its keyboard. A deliberate Classic choice stays stock.
+-  boolean autoSynth=SpecialCaps720.synth(base)&&requested.equals("current")&&!stock
++  boolean autoMaterial=(SpecialCaps720.synth(base)||AnimatedThemes.supports(base))&&requested.equals("current")&&!stock
+       &&!"toolbar_look".equals(key)&&!KeyAntPrefs.get(c).contains("ka_toolbar_look")
+       &&(design==null||!design.optString("toolbar_look").equals("current"));
+-  boolean matched=requested.equals("match_theme")||autoSynth;
++  boolean matched=requested.equals("match_theme")||autoMaterial;
+   String profile=matched && design!=null?MakeKeyAnt.preview(design):matched?base:requested.startsWith("cap_")?requested.substring(4):"";
+   boolean cap=!profile.isEmpty()&&(MakeKeyAnt.is(profile)||java.util.Arrays.asList(ThemeCatalog.IDS).contains(profile));
+   boolean requestedDark=settings!=null&&settings.mColors instanceof FormaColors f?f.getDark():settings!=null&&settings.mColors instanceof GlassColors g?g.getDark():(c.getResources().getConfiguration().uiMode&48)==32;
+@@ -33,7 +33,7 @@ public final class ToolbarLook {
+   id=stock?"current":cap?"cap_"+profile:requested.equals("current")?(Companion660.supports(base)?base:(SatinCaps.supports(base)||QuietGlass650.supports(base)||MaterialStudio651.supports(base))?"plain":base.equals("ps30")?"ps30":StudioMaterials644.optical(base)?"luma":XboxAnniversary.active(c)?"xbox_led":requested):requested;
+   material=cap?profile:Companion660.supports(id)?id:"";showSurface=!stock&&(coordinate?!(draftPolicy?design.optBoolean("toolbar_theme_icons_only",false):ToolbarCoordination693.iconsOnly(c,design)):KeyAntPrefs.bool(c,"toolbar_key_outline",true));
+   synth=cap&&SpecialCaps720.synth(MakeKeyAnt.base(profile));
+-  String defaultGlyph=!material.isEmpty()?Companion660.glyph(id):switch(id){case "filo718"->"filo718";case "plain"->"standard";case "himym647"->"rounded";case "lost647"->"terminal";case "chuck647"->"technical";case "karasuno647"->"stencil";case "ps30"->"silkscreen";case "luma"->"technical";case "perk"->"rounded";case "manhattan","scranton"->"engraved";case "hatch"->"terminal";case "intersect"->"technical";case "prism"->"duoline";case "ivory"->"rounded";case "terminal"->"terminal";case "copper"->"engraved";case "orbit"->"orbit";case "stencil"->"stencil";case "duoline"->"duoline";case "mechanical"->"mechanical";case "silkscreen"->"silkscreen";case "pixel"->"pixel";case "blueprint"->"technical";default->"standard";};String requestedGlyph=choice(c,"toolbar_glyph","preset",key,value);glyphStyle=stock?"standard":requestedGlyph.equals("preset")?defaultGlyph:requestedGlyph;
++  String defaultGlyph=KoiPond.ID.equals(MakeKeyAnt.base(material))?"rounded":!material.isEmpty()?Companion660.glyph(id):switch(id){case "filo718"->"filo718";case "plain"->"standard";case "himym647"->"rounded";case "lost647"->"terminal";case "chuck647"->"technical";case "karasuno647"->"stencil";case "ps30"->"silkscreen";case "luma"->"technical";case "perk"->"rounded";case "manhattan","scranton"->"engraved";case "hatch"->"terminal";case "intersect"->"technical";case "prism"->"duoline";case "ivory"->"rounded";case "terminal"->"terminal";case "copper"->"engraved";case "orbit"->"orbit";case "stencil"->"stencil";case "duoline"->"duoline";case "mechanical"->"mechanical";case "silkscreen"->"silkscreen";case "pixel"->"pixel";case "blueprint"->"technical";default->"standard";};String requestedGlyph=choice(c,"toolbar_glyph","preset",key,value);glyphStyle=stock?"standard":requestedGlyph.equals("preset")?defaultGlyph:requestedGlyph;
+   String selectedFinish=choice(c,"toolbar_finish","flat",key,value);
+   finish=selectedFinish.equals("flat")?((!material.isEmpty()&&Companion660.luminous(id))?"led":(id.equals("prism")||id.equals("intersect"))?"led":id.equals("xbox_led")?"led":id.equals("xbox_backlit")?"backlit":(id.equals("mechanical")||id.equals("copper"))?"emboss":"flat"):selectedFinish;
+   enabled=allowed&&!id.equals("current");
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java b/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd86ef01d4ac138fcddcf00cebf71ca17828a59e
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
+@@ -0,0 +1,182 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.*;
++import android.graphics.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-port-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class AnimatedThemes738Test {
++    Context c;
++    SharedPreferences p;
++    @Before public void init(){
++        c=RuntimeEnvironment.getApplication();
++        p=KeyAntPrefs.get(c);
++        p.edit().clear().putBoolean("ka_053_defaults",true).putString("ka_rgb","off").apply();
++        MakeKeyAnt.init(c);
++        LiquidMaterial.init(c);
++        Settings.init(c);
++        theme(KoiPond.ID,true);
++    }
++    void theme(String id,boolean dark){
++        p.edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(id,dark)).apply();
++        Settings.getInstance().loadSettings(c);
++    }
++    static Bitmap render(AnimatedThemes engine,String id,boolean dark,long now){
++        Bitmap b=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++        engine.draw(new Canvas(b),640,320,id,dark,true,now);
++        return b;
++    }
++    @Test public void actualGalleryAndModes() throws Exception {
++        int count=0;
++        for(String id:ThemeCatalog.IDS){
++            if(!"Animati".equals(ThemeCatalog.collection(id)))continue;
++            count++;
++            assertTrue(id,AnimatedThemes.supports(id));
++            AnimatedThemes a=new AnimatedThemes();
++            Bitmap night=render(a,id,true,0);
++            assertFalse(id,night.sameAs(render(a,id,false,0)));
++            a.tap(291,84,1);
++            render(a,id,true,150);
++            assertFalse(id,night.sameAs(render(a,id,true,975)));
++            for(boolean dark:new boolean[]{false,true}){
++                CapPreview view=new CapPreview(c,dark,id);
++                KeyAntV42Test.layout(view,800,400);
++                Bitmap b=Bitmap.createBitmap(800,400,Bitmap.Config.ARGB_8888);
++                view.draw(new Canvas(b));
++                KeyAntV42Test.save(b,"scene38-"+id+"-"+dark+".png");
++            }
++        }
++        assertEquals(17,count);
++    }
++    @Test public void steeringDependsOnTouchAfterRipplesFade(){
++        AnimatedThemes a=new AnimatedThemes(),b=new AnimatedThemes();
++        a.tap(70,80,10);b.tap(560,230,10);
++        Bitmap left=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888),right=left.copy(Bitmap.Config.ARGB_8888,true);
++        Canvas l=new Canvas(left),r=new Canvas(right);
++        for(int ms=10;ms<1600;ms+=16){
++            a.draw(l,640,320,KoiPond.ID,true,true,ms);
++            b.draw(r,640,320,KoiPond.ID,true,true,ms);
++        }
++        assertFalse(left.sameAs(right));
++        assertFalse(a.draw(l,640,320,KoiPond.ID,true,true,4000));
++        assertTrue(left.sameAs(render(a,KoiPond.ID,true,9000)));
++    }
++    @Test public void burstsRotationAndStop(){
++        Bitmap b=Bitmap.createBitmap(400,200,Bitmap.Config.ARGB_8888);
++        Canvas canvas=new Canvas(b);
++        AnimatedThemes a=new AnimatedThemes();
++        for(int i=0;i<12000;i++){
++            a.tap(i%400,i%200,3L*i);
++            if(i%20==0)assertTrue(a.draw(canvas,i%100==0?360:400,200,KoiPond.ID,true,true,3L*i));
++            assertTrue(a.velocity()<=230);
++        }
++        assertFalse(a.draw(canvas,400,200,KoiPond.ID,true,false,36001));
++        assertFalse(a.draw(canvas,400,200,KoiPond.ID,true,true,36002));
++        assertEquals(0,a.velocity(),0);
++    }
++    @Test public void coordinatedToolbarHonorsExplicitChoice(){
++        assertEquals(KoiPond.ID,new ToolbarLook(c).material);
++        p.edit().putString("ka_toolbar_look","current").apply();
++        assertFalse(new ToolbarLook(c).enabled);
++        p.edit().putString("ka_toolbar_look","match_theme").apply();
++        assertEquals(KoiPond.ID,new ToolbarLook(c).material);
++        p.edit().putString("ka_toolbar_look","copper").apply();
++        assertEquals("copper",new ToolbarLook(c).id);
++    }
++    @Test public void pillUsesSceneWithoutReplacingLightOrLens() throws Exception {
++        for(boolean dark:new boolean[]{false,true}){
++            theme(KoiPond.ID,dark);
++            p.edit().putString("ka_paste_surface","drop").putString("ka_pill_light","rgb").apply();
++            PastePill.Halo halo=new PastePill.Halo(c,dark?Color.WHITE:Color.BLACK,true,null);
++            halo.setBounds(0,0,180,42);
++            Bitmap b=Bitmap.createBitmap(180,42,Bitmap.Config.ARGB_8888);
++            halo.draw(new Canvas(b));
++            assertNotEquals(0,b.getPixel(90,21));
++            assertEquals("drop",PastePill.surface(c));
++            assertEquals("rgb",p.getString("ka_pill_light",""));
++            KeyAntV42Test.save(b,"pill38-"+dark+".png");
++        }
++    }
++    @Test public void sameFishAfterOneSecondAt60_90_120Hz(){
++        Bitmap last=null;
++        for(int hz:new int[]{60,90,120}){
++            AnimatedThemes a=new AnimatedThemes();
++            Bitmap b=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++            Canvas canvas=new Canvas(b);
++            a.tap(460,160,0);
++            for(int frame=0;frame<=hz;frame++){
++                long ms=Math.round(1000d*frame/hz);
++                assertTrue(a.draw(canvas,640,320,KoiPond.ID,true,true,ms));
++            }
++            if(last!=null)assertTrue(last.sameAs(b));
++            last=b;
++        }
++    }
++    @Test public void surfaceLeavesNoTrailAfterRelease() throws Exception {
++        AnimatedThemes a=new AnimatedThemes();
++        Bitmap b=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++        Bitmap blank=b.copy(Bitmap.Config.ARGB_8888,false);
++        Canvas c=new Canvas(b);
++        a.tap(320,160,10);
++        a.surface(c,640,320,KoiPond.ID,true,250);
++        assertFalse(blank.sameAs(b));
++        b.eraseColor(0);
++        a.surface(c,640,320,KoiPond.ID,true,1250);
++        assertTrue(blank.sameAs(b));
++        assertEquals(1,c.getSaveCount());
++    }
++    @Test public void nativeMotionSequence() throws Exception {
++        AnimatedThemes scene=new AnimatedThemes();
++        Bitmap b=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++        Canvas canvas=new Canvas(b);
++        Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
++        ink.setTextSize(29);ink.setTextAlign(Paint.Align.CENTER);ink.setColor(0xffeefffd);
++        String[] rows={"qwertyuiop","asdfghjkl","zxcvbnm"};
++        int[] sequence={2,14,16,8,7,23,11,0,24,16,6,13};
++        for(int frame=0;frame<180;frame++){
++            int interval=frame/12;
++            int pressed=interval<sequence.length?sequence[interval]:-1;
++            long time=Math.round(frame*1000d/60);
++            if(pressed>=0&&frame%12==0)scene.tap(32+(pressed%10)*64+(pressed/10==1?32:pressed/10==2?96:0),40+(pressed/10)*80,time);
++            scene.draw(canvas,640,320,KoiPond.ID,true,true,time);
++            for(int row=0;row<3;row++){
++                String word=rows[row];
++                for(int j=0;j<word.length();j++){
++                    canvas.save();canvas.translate((10-word.length())*32+j*64,row*80);
++                    AnimatedThemes.cap(canvas,64,80,KoiPond.ID,true,0,pressed==row*10+j?Math.max(0,1-(frame%12)/8f):0,null);
++                    canvas.drawText(word,j,j+1,32,49,ink);canvas.restore();
++                }
++            }
++            canvas.save();canvas.translate(145,240);AnimatedThemes.cap(canvas,350,80,KoiPond.ID,true,4,0,null);canvas.restore();
++            scene.surface(canvas,640,320,KoiPond.ID,true,time);
++            KeyAntV42Test.save(b,"pond38-"+frame+".png");
++        }
++    }
++    @Test public void actualKeyboardHasNoCellSeams() throws Exception {
++        var ime=Robolectric.setupService(helium314.keyboard.latin.LatinIME.class);
++        try{
++            theme(KoiPond.ID,true);
++            KeyboardLayoutPreview preview=new KeyboardLayoutPreview(ime).thumbnail(KoiPond.ID,true);
++            KeyAntV42Test.layout(preview,640,320);
++            Bitmap image=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++            preview.draw(new Canvas(image));
++            KeyAntV42Test.save(image,"deck38.png");
++            helium314.keyboard.keyboard.KeyboardView view=org.robolectric.util.ReflectionHelpers.getField(preview,"keyboard");
++            Path mask=org.robolectric.util.ReflectionHelpers.getField(view,"kineticFootprint");
++            int width=view.getKeyboard().mOccupiedWidth,height=view.getKeyboard().mOccupiedHeight;
++            Region deck=new Region(0,0,width,height),visible=new Region();
++            visible.setPath(mask,deck);
++            assertTrue(width>0&&height>0);
++            assertTrue(visible.isRect());
++            assertEquals(deck.getBounds(),visible.getBounds());
++        }finally{ime.onDestroy();}
++    }
++}

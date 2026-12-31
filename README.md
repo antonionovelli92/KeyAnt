@@ -1,3 +1,15 @@
+# KeyAnt 0.7.38
+
+**[Scarica KeyAnt 0.7.38 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.38/KeyAnt-0.7.38.apk)**
+
+In **Temi → Animati** scegli **Koi · Giardino d’acqua** e tocca l’anteprima in punti diversi. Tre carpe si orientano verso le dita. Le onde si allargano dal punto toccato e i tasti in vetro si illuminano di ambra. Sono disponibili le varianti chiara e scura. L’aggiornamento mantiene il tema selezionato.
+
+Le altre 16 scene hanno superfici e movimenti rivisti. Risonanza muove un banco di lamelle, Elica intreccia due file di perle e Iride apre il diaframma. La barra adotta le finiture del tema quando segue la tastiera o quando manca una scelta manuale. Le pillole riprendono i colori della scena. Con la luce Originale compare un doppio riflesso laterale. Restano disponibili le preferenze per superficie, Pulse e RGB.
+
+[Prove e continuità](docs/CONTINUITA-0.7.38.md) · [Test](docs/TEST-0.7.38.json) · [Firma e integrità](releases/KeyAnt-0.7.38.json) · [Patch dalla 0.7.37](patches/KeyAnt-0.7.38-da-0.7.37.patch)
+
+---
+
 # KeyAnt 0.7.37
 
 **[Scarica KeyAnt 0.7.37 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.37/KeyAnt-0.7.37.apk)**
