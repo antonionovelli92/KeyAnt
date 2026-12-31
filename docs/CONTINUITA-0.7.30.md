@@ -36,3 +36,9 @@ Render Android con Robolectric, Aurora a sinistra e Prisma a destra, chiaro sopr
 Applicare la [patch](../patches/KeyAnt-0.7.30-da-0.7.29.patch) alla 0.7.29 pulita o eseguire `python tools/restore_0730.py KeyAnt-0.6.97-sorgenti.zip ricostruzione` con [l’archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Ripristino verificato fino all’albero `9d6aac11d37a0cc4853c2a3f95fcaa23b666d8cf`. Usare le [istruzioni di build](CONTINUITA-0.7.19.md), lo script gradle/keyant-0730.gradle e il parametro -PkeyantTestClasses riportato nel rapporto. Firma esterna. Ripetere la verifica integrale del link diretto a ogni versione autorizzata.
 
 Pacchetto it.keyant.keyboard 0.7.30 (157), 229331638 byte. SHA-256 `1cbf1ff7e4cffd67a7f6ad8d0484e1bde76384d5f862911557bb4a23b20e4472`. [Metadati e firma](../releases/KeyAnt-0.7.30.json). Permessi invariati.
+
+## Consegna del 31 dicembre 2026
+
+Il link HTTPS in apertura è stato scaricato per intero senza login né cookie, seguendo solo redirect HTTPS. HTTP 200, 229331638 byte, SHA-256 identico alla build originale, firme v2 e v3 valide e certificato corrispondente alla 0.7.29, pacchetto e versione confermati, allineamento a 16 KB verificato.
+
+Sull’emulatore Android 16 con il tema iniziale ho digitato «wifi» nella ricerca delle Impostazioni con quattro tocchi, aperto la tastiera sulla Home e verificato il passaggio da lettere a numeri tra nome e telefono in Contatti. Il test nel selettore dei temi si è interrotto per disconnessioni ADB. Il registro disponibile segnala un blocco di Google Play Services. Le prove visive di Prisma sono render Android locali. Restano da verificare installazione e resa sul Fold con le app reali, in particolare su immagini e con risparmio energetico.
