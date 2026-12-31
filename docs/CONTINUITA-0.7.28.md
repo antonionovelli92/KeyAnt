@@ -41,3 +41,7 @@ Applicare la [patch](../patches/KeyAnt-0.7.28-da-0.7.27.patch) alla 0.7.27 pulit
 APK da 229331638 byte, SHA-256 `610060e1e13392a7fa13dfb613f7cf3a21a5fac5bd539daca82649e577b7d612`. [Metadati della firma e della patch](../releases/KeyAnt-0.7.28.json). Permessi invariati dalla 0.7.27.
 
 Aggiornamento dalla 0.7.27 riuscito su emulatore Android 16 x86_64. Con la tastiera virtuale attiva anche in presenza di quella fisica simulata, quattro tocchi sul tema iniziale hanno scritto «wifi» nella ricerca delle impostazioni. Sono comparsi risultati e suggerimenti. Restano da verificare la resa ottica su One UI e la gestione del risparmio energetico su un dispositivo fisico.
+
+## Consegna verificata
+
+Il 31 dicembre 2026 il [download diretto](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.28/KeyAnt-0.7.28.apk) da GitHub Releases ha restituito HTTP 200 senza login né cookie, seguendo solo reindirizzamenti HTTPS. Scaricato il file completo, verificati dimensione e SHA-256 identici all’originale, allineamento a 16 KB, pacchetto, versione e codice. Le firme v2 e v3 sono valide e il certificato coincide con quello della 0.7.27. L’installazione sul dispositivo fisico resta da confermare.
