@@ -1,0 +1,485 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 810051e4efde69d12a4ad24478ec9eb59eee2ab6..420f22501c1e587967eb18fc6a6c59a10687a0ee 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 155
+-        versionName = "0.7.28"
++        versionCode = 156
++        versionName = "0.7.29"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt b/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
+index 31a5117e2909f69ab702a9754a1f2b1d6fa860d7..1bd7747cb7e46b53c3cd94fd4c9aba64eacc7e55 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntIntent707.kt
+@@ -62,14 +62,15 @@ internal object AntIntent707 {
+                     change.putString("ka_before_glass711",old)
+                 if(enable)change.putBoolean("ka_force_opaque",false)
+                 change.putString("ka_background_preset707",choice).apply()
+-                val label=when(choice){BackgroundMaterial.CLEAR->"iOS Liquid Glass · Aurora";BackgroundMaterial.PRISM->"iOS Liquid Glass · Prisma";"glass"->"Liquid Glass";"solid"->"Solido · 100%";"dense85"->"Quasi solido · 85%";"saved"->"Personalizzato";else->"Standard · 64%"}
++                val label=if(StudioMaterials644.active()==BackgroundMaterial.CLEAR && choice in auroraPolicies.keys)"Liquid Glass · Aurora" else when(choice){BackgroundMaterial.CLEAR->"Liquid Glass · Aurora";BackgroundMaterial.PRISM->"Liquid Glass · Prisma";"glass"->"Liquid Glass";"solid"->"Solido · 100%";"dense85"->"Quasi solido · 85%";"saved"->"Personalizzato";else->"Standard · 64%"}
+                 return AntDialog.Turn(text,"Livello del fondo · $label.",target="Livello del fondo",page="transparency")
+             }
+             val value = preset.matchEntire(q)?.groupValues?.get(1)
+             profiles[value]?.let {
+                 KeyAntPrefs.get(c).edit().putString("ka_background_preset707",it).apply()
+                 val note=if (OpaqueMode660.enabled(c)) " Disattiva trasparenze è ancora attivo." else ""
+-                return AntDialog.Turn(text,"Livello del fondo · $value.$note",target="Livello del fondo",page="transparency")
++                val label=if(StudioMaterials644.active()==BackgroundMaterial.CLEAR && it in auroraPolicies.keys)"Liquid Glass · Aurora" else value
++                return AntDialog.Turn(text,"Livello del fondo · $label.$note",target="Livello del fondo",page="transparency")
+             }
+         }
+         val raw=open.matchEntire(q)?.groupValues?.get(1)
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index 37a26b387eec924cc5022068a982b6f18e445537..f26ac0b58935148ca2f874b4a8ab955c64c5ee3e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -9,6 +9,8 @@ public final class BackgroundMaterial {
+  public static final int GLASS_ALPHA=60, GLASS_BLUR=32;
+  public static final String CLEAR="iosglass718";
+  public static final String PRISM="prism728";
++ // Shared day/night controls. Existing overrides have precedence, including 0.7.28 values.
++ static final int PRISM_DENSITY=62,PRISM_FACE=76,PRISM_DIFFUSION=22;
+  static final String PRISM_BASE="prism_base728",PRISM_CAP="prism_cap728",PRISM_BLUR="prism_blur728";
+  static boolean glassPreset(String name){return CLEAR.equals(name)||PRISM.equals(name);}
+  static boolean prism(android.content.SharedPreferences p){return PRISM.equals(p.getString("ka_background_preset707","theme"));}
+@@ -33,7 +35,7 @@ public final class BackgroundMaterial {
+  }
+  static int lightPercent(android.content.SharedPreferences p,boolean caps){
+   String key=prism(p)?(caps?PRISM_CAP:PRISM_BASE):(caps?CAP:BASE);
+-  int value=p.getInt("ka_"+key,caps?LIGHT_CAP:LIGHT_BASE);
++  int value=p.getInt("ka_"+key,prism(p)?(caps?PRISM_FACE:PRISM_DENSITY):(caps?LIGHT_CAP:LIGHT_BASE));
+   return Math.max(caps?15:10,Math.min(caps?100:85,value));
+  }
+  // Keep both profiles independent. Existing manual choices stay active on upgrade.
+@@ -66,7 +68,8 @@ public final class BackgroundMaterial {
+  static int lightGlass(Context c,int argb){
+   int pigment=argb&0xffffff;
+   if(pigment!=0xe6e9f4&&pigment!=0x101122)return argb;
+-  if(prism(KeyAntPrefs.get(c))||KeyAntPrefs.bool(c,"crystal_milk720",true))
++  if(prism(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xcbd0dc:0x141419;
++  else if(KeyAntPrefs.bool(c,"crystal_milk720",true))
+    pigment=pigment==0xe6e9f4?0xbac2dc:0x151624;
+   return (crystalOpacity(c)*255/100<<24)|pigment;
+  }
+@@ -115,7 +118,7 @@ public final class BackgroundMaterial {
+  }
+  static int effectiveBlur(Context c,String id){
+   if(!crystal(c,id))return blurDp(c,id);
+-  if(prism(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,PRISM_BLUR,LIGHT_BLUR)));
++  if(prism(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,PRISM_BLUR,PRISM_DIFFUSION)));
+   if(light(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,BLUR,LIGHT_BLUR)));
+   if(!deep(c))return blurDp(c,id);
+   boolean clear=clearProfile(KeyAntPrefs.get(c));
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+index b9c4fc4d52685854bb39b8e6a741f075108fd1c5..b0e51aff024dd894ff750735ee5c455aef10b4dd 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+@@ -16,6 +16,7 @@ public final class LiquidMaterial {
+   int old=prefs.getInt("ka_"+BackgroundMaterial.crystalKey("caps",clear),clear?38:42);
+   return Math.round(2.55f*Math.max(15,Math.min(100,prefs.getInt(pair,old))));
+  }
++ static boolean prismCaps(){return prefs!=null&&!OpaqueMode660.enabled()&&BackgroundMaterial.prism(prefs);}
+  static boolean lightCaps(){
+   if(prefs==null||OpaqueMode660.enabled())return false;
+   if(BackgroundMaterial.prism(prefs))return true;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+index 75bdd829fb12c460c253dd3ffda3927721394b4f..9008c34323f5796c53029fb1f0d5cb38a8f46e84 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+@@ -154,7 +154,7 @@ public final class ReferenceCollection691 {
+     boolean original=color==0xff6875ad||color==0xff454556||color==0xfffcfcff||color==0xff007aff;
+     int base=original?(night?0xffb4b6ce:Color.WHITE):color;
+     // Keep white legends readable over bright backgrounds with less neutral haze.
+-    if(original&&night&&LiquidMaterial.lightCaps())base=0xff787b88;
++    if(original&&night&&LiquidMaterial.lightCaps())base=LiquidMaterial.prismCaps()?0xff606064:0xff787b88;
+     int alpha=LiquidMaterial.crystalCap(night);
+     if(kind==3){base=original?(night?0xff979ecb:0xff007aff):color;alpha=Math.max(192,alpha);}
+     p.setColor(ToolSurface.mix(base,night?0xff9297b6:0xffced6e3,.48f*down));
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/Satin725.java b/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
+index 8e5692d048a2477dd0136cc1cf528e91fad44644..bfa9a5dd539be064961566d71a3f75e1126a9718 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
+@@ -6,7 +6,7 @@ import android.graphics.*;
+ import helium314.keyboard.keyboard.Keyboard;
+ import helium314.keyboard.keyboard.Key;
+ 
+-/** Pigment variation within one translucent layer. No sampled pixels or extra opacity. */
++/** Cached highlights on a translucent surface. Only local artwork can be refracted. */
+ final class Satin725 {
+     private final Paint paint=new Paint();
+     private int color,width,height;
+@@ -111,30 +111,20 @@ final class Satin725 {
+                 float rx=Math.max(0,rad-side),ry=Math.max(0,rad-y);
+                 float distance=rx>0&&ry>0?rad-(float)Math.sqrt(rx*rx+ry*ry):Math.min(side,y);
+                 if(prism){
+-                    // A convex edge has two opposing highlights. Follow the corner
+-                    // normal continuously into each side. Never sample other apps.
++                    // A single, tapered reflection. A constant inset band along
++                    // min(side,y) outlines a smaller rectangle on flat backgrounds.
+                     float d=Math.max(0,distance);
+-                    float nx=side<y?1:0,ny=1-nx;
+-                    if(rx>0&&ry>0){
+-                        float norm=Math.max(.001f,rad-distance);
+-                        nx=rx/norm;ny=ry/norm;
+-                    }
+-                    if(u>.5f)nx=-nx;
+-                    float incidence=.79f*nx+.61f*ny;
+-                    float keyLight=soft(u-.11f,.43f)+.68f*soft(u-.94f,.31f);
+-                    float rim=soft(d/falloff-.16f,.48f);
+-                    float glint=(.12f+.69f*incidence*incidence+.19f*keyLight)*rim;
+-                    float inside=soft(d/falloff-1.08f,.96f);
+-                    float bounce=soft(d/falloff-2.25f,1.8f)*(.05f+.18f*keyLight);
+-                    float spec=glint-.22f*inside+bounce;
++                    float left=soft(u+.34f*v-.09f,.42f);
++                    float right=soft(1-u+.39f*v-.04f,.36f);
++                    float window=.76f*left+.54f*right;
++                    float roll=1f/(1f+d*(4.4f/falloff));
++                    float sheen=(.055f+.38f*window)*roll*roll;
++                    float softbox=.085f*left+.047f*right+.019f*soft(v,.63f);
+                     int index=j*w+i;
+-                    pixels[index]=ToolSurface.mix(pixels[index],spec>=0?Color.WHITE:Color.BLACK,
+-                            Math.min(.95f,a*Math.abs(spec)));
+-                    // On translucent app windows expose a little more of the
+-                    // underlying colour just inside the rim. Keep the opaque
+-                    // fallback and the centre unchanged when blur is unavailable.
++                    pixels[index]=ToolSurface.mix(pixels[index],Color.WHITE,a*(sheen+softbox));
+                     if(Color.alpha(color)<216){
+-                        int transmit=Math.round(255-62*a*inside);
++                        float transmission=soft(d/falloff,2.4f)*(.18f+window);
++                        int transmit=255-Math.round(28*a*transmission);
+                         pixels[index]=(pixels[index]&0xffffff)|(transmit<<24);
+                     }
+                     continue;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+index b7a08ee5080867e77389e6499c1ec3b04bdf90bc..45ee1f5df11a1ed96c3ac82efd20f25e1b60621d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+@@ -12,6 +12,24 @@ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.viewinterop.AndroidView
+ 
++// The three policies have the same appearance on the iOS board. Preserve
++// the stored key as the selected item, including the legacy glass policy.
++internal val auroraPolicies=linkedMapOf(
++ "theme" to "Segui il nuovo tema",
++ BackgroundMaterial.CLEAR to "Mantieni Aurora",
++ "glass" to "Usa il vetro standard sugli altri temi")
++internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
++ add("denser" to "Standard · 64% di opacità")
++ add("dense85" to "Quasi solido · 85% di opacità")
++ add("solid" to "Solido · 100% di opacità")
++ add("saved" to "Personalizzato")
++ if(!ios)add("glass" to "Liquid Glass · Standard")
++ val aurora=if(ios && selected in auroraPolicies.keys)selected else BackgroundMaterial.CLEAR
++ add(aurora to "Liquid Glass · Aurora")
++ add(BackgroundMaterial.PRISM to "Liquid Glass · Prisma")
++ if(!ios)add("theme" to "Predefinito del tema")
++}
++
+ @Composable internal fun TransparencySettings(){
+  val c=LocalContext.current;val revision=AppearanceRevision()
+  OpaqueModeSwitch660()
+@@ -19,36 +37,33 @@ import androidx.compose.ui.viewinterop.AndroidView
+  val preset=remember(revision){BackgroundMaterial.preset(c)}
+  StudioCard{
+   Text("Fondo della tastiera",Modifier.padding(16.dp),style=MaterialTheme.typography.titleMedium)
+-  key(preset){Choice("Livello del fondo","background_preset707",preset,listOf(
+-   "denser" to "Standard · 64% di opacità",
+-   "dense85" to "Quasi solido · 85% di opacità",
+-   "solid" to "Solido · 100% di opacità",
+-   "saved" to "Personalizzato",
+-   "glass" to "Liquid Glass",
+-   BackgroundMaterial.CLEAR to "iOS Liquid Glass · Aurora",
+-   BackgroundMaterial.PRISM to "iOS Liquid Glass · Prisma",
+-   "theme" to "Predefinito del tema"))}
++  val ios=StudioMaterials644.active()==BackgroundMaterial.CLEAR
++  val aurora=ios && preset in auroraPolicies.keys
++  key(preset,ios){
++   Choice("Livello del fondo","background_preset707",preset,backgroundOptions(ios,preset))
++   if(aurora)Choice("Al cambio di tema","background_preset707",preset,auroraPolicies.toList())
++  }
+   InfoBackdropToggle712()
+-  Note(when(preset){
++  Note(when(if(aurora)BackgroundMaterial.CLEAR else preset){
+    "denser" -> "Lo sfondo resta visibile con il 36% di trasparenza, senza sfocatura."
+    "dense85" -> "Resta solo il 15% di trasparenza. Utile se dietro i tasti ci sono testo o fotografie."
+    "solid" -> "Il fondo è completamente opaco. I tasti mantengono lo stile del tema."
+    "saved" -> "Regola il materiale e le singole zone qui sotto. Puoi cambiare livello senza perdere i tuoi valori."
+-   BackgroundMaterial.CLEAR -> "Aurora conserva il vetro della 0.7.27 e le tue regolazioni. Senza sfocatura il fondo diventa più pieno e i riflessi risaltano."
+-   BackgroundMaterial.PRISM -> "Prisma lascia filtrare più colore vicino ai bordi. La lente curva le immagini di sfondo del Maker. Per le altre app usa la sfocatura di sistema. Le regolazioni sono indipendenti da Aurora."
++   BackgroundMaterial.CLEAR -> "Aurora è il vetro originale del tema iOS Liquid Glass. Conserva le tue regolazioni."
++   BackgroundMaterial.PRISM -> "Prisma attenua i contrasti dietro le lettere. La lente curva le immagini del Maker. Sulle altre app la sfocatura dipende dal sistema."
+    "glass" -> "Sfocatura dello sfondo e una luce delicata al tocco, senza cornice. La lente ingrandisce solo gli sfondi disegnati da KeyAnt."
+    else -> "Segue il tema che scegli. Con iPhone · Vetro ottieni il vetro, con Xbox Anniversary il fondo al 28%."
+   })
+   val prism=preset==BackgroundMaterial.PRISM
+-  val crystal=prism || preset==BackgroundMaterial.CLEAR || (preset=="theme"||preset=="glass") && StudioMaterials644.active()==BackgroundMaterial.CLEAR
++  val crystal=prism || aurora || preset==BackgroundMaterial.CLEAR
+   if(preset=="glass"||crystal){
+    val profilePrefs=KeyAntPrefs.get(c)
+    val clear=remember(revision){BackgroundMaterial.clearProfile(profilePrefs)}
+    val light=prism || (crystal && BackgroundMaterial.light(profilePrefs))
+    if(prism){
+     Range("Riflessi di Prisma · %","prism_relief728",75,0,100,live=true)
+-    Range("Opacità del fondo iOS · %",BackgroundMaterial.PRISM_BASE,BackgroundMaterial.LIGHT_BASE,10,85,live=true)
+-    Range("Opacità dei tasti iOS · %",BackgroundMaterial.PRISM_CAP,BackgroundMaterial.LIGHT_CAP,15,100,live=true)
++    Range("Opacità del fondo iOS · %",BackgroundMaterial.PRISM_BASE,BackgroundMaterial.PRISM_DENSITY,10,85,live=true)
++    Range("Opacità dei tasti iOS · %",BackgroundMaterial.PRISM_CAP,BackgroundMaterial.PRISM_FACE,15,100,live=true)
+    }else if(crystal){
+     Toggle("Vetro leggero",BackgroundMaterial.LIGHT,false,
+      "Mantiene visibili le forme sotto i tasti. Spegnilo per ritrovare il vetro e le regolazioni precedenti.")
+@@ -78,7 +93,7 @@ import androidx.compose.ui.viewinterop.AndroidView
+    if(android.os.Build.MANUFACTURER.equals("samsung",true))
+     Toggle("Sfocatura One UI","samsung_glass711",true,"Quando Android non offre la sfocatura, usa uno strato separato di Samsung. Disattiva se il fondo cambia mentre scrivi.")
+    if(prism){
+-    Range("Sfocatura di Prisma · dp",BackgroundMaterial.PRISM_BLUR,BackgroundMaterial.LIGHT_BLUR,1,48,live=true)
++    Range("Sfocatura di Prisma · dp",BackgroundMaterial.PRISM_BLUR,BackgroundMaterial.PRISM_DIFFUSION,1,48,live=true)
+    }else if(light){
+     Range("Sfocatura del vetro leggero · dp",BackgroundMaterial.BLUR,BackgroundMaterial.LIGHT_BLUR,1,48,live=true)
+    }else if(crystal){
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt728Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt728Test.java
+index 9563c660100fc0f12e5ecdeb406035eee2608cbc..4b380342bc0396e79bdf4ed2338a7a5ae8652e0f 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt728Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt728Test.java
+@@ -26,6 +26,8 @@ public class KeyAnt728Test {
+   f.setup();p=KeyAntPrefs.get(f.c);
+   p.edit().clear().putBoolean("ka_053_defaults",true).putString("ka_background_preset707",ID).apply();
+   KeyAntPrefs.migrate(f.c);
++  // Retain the 0.7.28 optical fixture as explicit saved settings.
++  p.edit().putInt("ka_prism_base728",38).putInt("ka_prism_cap728",40).putInt("ka_prism_blur728",8).apply();
+  }
+  @After public void close(){f.close();}
+  private void light(boolean value){p.edit().putBoolean("ka_crystal_focus727",value).apply();}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ebd526cb87f0f2a3d8b62f2df403506c75b00cd7
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
+@@ -0,0 +1,153 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.SharedPreferences;
++import android.graphics.*;
++import android.view.View;
++import android.view.inputmethod.EditorInfo;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAnt729Test {
++ private final KeyAntV612Test f=new KeyAntV612Test();
++ private SharedPreferences p;
++ private static final String ID=BackgroundMaterial.CLEAR;
++ @Before public void setup(){
++  f.setup();p=KeyAntPrefs.get(f.c);
++  p.edit().clear().putBoolean("ka_053_defaults",true).putString("ka_background_preset707",ID).apply();
++  KeyAntPrefs.migrate(f.c);
++ }
++ private static final String PRISM=BackgroundMaterial.PRISM;
++ private void choose(String name){p.edit().putString("ka_background_preset707",name).apply();}
++ private void light(boolean value){p.edit().putBoolean("ka_crystal_focus727",value).apply();}
++ @Test public void oneAuroraAndOnePrism(){
++  for(boolean ios:new boolean[]{true,false})
++   for(String mode:new String[]{"theme","glass",ID,PRISM,"solid","saved","denser","dense85"}){
++    var choices=TransparencySettingsKt.backgroundOptions(ios,mode);
++    assertEquals(ios?6:8,choices.size());
++    assertEquals(1,choices.stream().filter(x->x.getFirst().equals(mode)).count());
++    assertEquals(1,choices.stream().filter(x->x.getSecond().contains("Aurora")).count());
++    assertEquals(1,choices.stream().filter(x->x.getSecond().contains("Prisma")).count());
++    assertEquals(choices.size(),choices.stream().map(x->x.getFirst()).distinct().count());
++    if(ios)assertEquals(1,choices.stream().filter(x->TransparencySettingsKt.getAuroraPolicies().containsKey(x.getFirst())).count());
++   }
++ }
++ @Test public void defaultsAndOverrides(){
++  light(true);
++  for(int i=0;i<20;i++){
++   choose(PRISM);
++   assertEquals(62,UnifiedTransparency.surfaceOpacity(f.c));
++   assertEquals(62,UnifiedTransparency.navigationOpacity(f.c));
++   assertEquals(22,BackgroundMaterial.effectiveBlur(f.c,ID));
++   for(boolean dark:new boolean[]{false,true}){
++    assertEquals(194,LiquidMaterial.crystalCap(dark));
++    assertEquals(158,Color.alpha(BackgroundMaterial.lightGlass(f.c,ThemeCatalog.background(ID,dark))));
++   }
++   choose(ID);assertEquals(38,UnifiedTransparency.surfaceOpacity(f.c));
++   assertEquals(102,LiquidMaterial.crystalCap(true));assertEquals(8,BackgroundMaterial.effectiveBlur(f.c,ID));
++  }
++  choose(PRISM);p.edit().putInt("ka_prism_base728",43).putInt("ka_prism_cap728",55).putInt("ka_prism_blur728",11).apply();
++  KeyAntPrefs.migrate(f.c);
++  assertEquals(43,UnifiedTransparency.surfaceOpacity(f.c));
++  assertEquals(140,LiquidMaterial.crystalCap(true));assertEquals(11,BackgroundMaterial.effectiveBlur(f.c,ID));
++ }
++ @Test public void noSecondaryRidge(){
++  choose(PRISM);
++  Satin725 satin=new Satin725();
++  for(int w:new int[]{320,400,760,858,1280}){
++   Bitmap b=Bitmap.createBitmap(w,240,Bitmap.Config.ARGB_8888);
++   for(int a:new int[]{25,96,158,216})for(int level:new int[]{0,40,75,100}){
++    p.edit().putInt("ka_prism_relief728",level).apply();
++    b.eraseColor(0xff282832);
++    satin.draw(new Canvas(b),f.c,w,240,(a<<24)|0x141419);
++    for(boolean horizontal:new boolean[]{true,false}){
++     int min=255;
++     for(int d=1;d<60;d++){
++      int green=Color.green(b.getPixel(horizontal?d:w/2,horizontal?112:d));
++      min=Math.min(min,green);
++      assertTrue("secondary highlight at "+d+" level "+level+" alpha "+a,green<=min+3);
++     }
++    }
++   }
++   b.recycle();
++  }
++ }
++ @Test public void stableLegendsAcrossWallpapers(){
++  choose(PRISM);
++  ReferenceCollection691.Caps renderer=new ReferenceCollection691.Caps();
++  for(boolean dark:new boolean[]{true,false}){
++   for(int wallpaper:new int[]{Color.WHITE,Color.BLACK,0xffe6278d,0xff872340,0xff234177}){
++    Bitmap b=Bitmap.createBitmap(84,84,Bitmap.Config.ARGB_8888);
++    b.eraseColor(wallpaper); Canvas c=new Canvas(b);
++    c.drawColor(BackgroundMaterial.lightGlass(f.c,ThemeCatalog.background(ID,dark)));
++    renderer.draw(c,ID,84,84,0,dark?0xff454556:0xfffcfcff,0);
++    int pixel=b.getPixel(42,42);
++    assertTrue(dark?Color.luminance(pixel)<.17f:Color.luminance(pixel)>.69f);
++    b.recycle();
++   }
++  }
++ }
++ @Test public void renderedComparison()throws Exception{
++  for(int mode=0;mode<4;mode++){
++  int w=400,h=220;
++  Bitmap result=Bitmap.createBitmap(w*2+8,h*2+8,Bitmap.Config.ARGB_8888);result.eraseColor(0xff17191f);
++  Canvas sheet=new Canvas(result);
++  p.edit().putBoolean("ka_theme_motion",false).putBoolean("ka_rgb_enabled",false)
++   .putBoolean(Settings.PREF_THEME_DAY_NIGHT,false).putString("ka_background_preset707","theme").apply();
++  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
++   boolean dark=j==1;light(true); choose(i==0?ID:PRISM);
++   p.edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(ID,dark)).apply();
++   f.editor.imeOptions=EditorInfo.IME_ACTION_SEARCH;
++   Settings.getInstance().loadSettings(f.c,java.util.Locale.US,new InputAttributes(f.editor,false,f.c.getPackageName()));
++   KeyboardLayoutSet.onKeyboardThemeChanged();
++   View input=f.service.onCreateInputView();f.service.setInputView(input);
++   MainKeyboardView host=input.findViewById(R.id.keyboard_view);
++   Keyboard keys=new KeyboardLayoutSet.Builder(f.service,f.editor).setKeyboardGeometry(w,h)
++    .setSubtype(RichInputMethodManager.getInstance().getCurrentSubtype()).build().getKeyboard(KeyboardId.ELEMENT_ALPHABET);
++   host.setKeyboard(keys);host.finishLayoutMotion();KeyAntV42Test.layout(host,w,h);
++   assertEquals(ID,StudioMaterials644.active());
++   Bitmap scene=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
++   Canvas c=new Canvas(scene);
++   Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
++   brush.setShader(new LinearGradient(0,0,340,143,new int[]{0xff675342,0xff994519,0xff1a2331,0xff462547},null,Shader.TileMode.CLAMP));
++   c.drawPaint(brush);brush.setShader(null);
++   int[] colors={0xff009748,0xfffaf3db,0xff1477df,0xffb52150};
++   for(int n=0;n<4;n++){
++    float x=48+100*n,y=120+34*(n%2);
++    brush.setColor(colors[n]);c.drawRoundRect(x-37,y-37,x+37,y+37,17,17,brush);
++    brush.setColor(n==1?0xffea830b:Color.WHITE);c.drawCircle(x,y,20,brush);
++    brush.setColor(colors[n]);c.drawCircle(x,y,13,brush);
++    brush.setColor(Color.BLACK);c.drawRect(x-24,y+43,x+24,y+46,brush);
++   }
++   if(mode==1){
++    c.drawColor(Color.BLACK);brush.setColor(0xfffafafa);c.drawRect(59,0,341,171,brush);
++    brush.setColor(0xff158e51);c.drawCircle(130,56,13,brush);
++    brush.setColor(0xffcd2043);c.drawCircle(237,50,12,brush);
++    brush.setColor(Color.BLACK);brush.setTextSize(15);c.drawText("Esempio 123",156,103,brush);
++   }else if(mode==2)c.drawColor(dark?0xff050507:Color.WHITE);
++   else if(mode==3){
++    brush.setShader(new LinearGradient(0,0,0,h,new int[]{0xffbb124e,0xffcb379d,0xff253345},null,Shader.TileMode.CLAMP));
++    c.drawPaint(brush);brush.setShader(null);
++   }
++   GlassDiffusion710.soften(scene,BackgroundMaterial.effectiveBlur(f.c,ID));
++   sheet.save();sheet.translate(i*(w+8),j*(h+8));sheet.clipRect(0,0,w,h);
++   sheet.drawBitmap(scene,0,0,null);
++   new Satin725().draw(sheet,f.c,w,h,BackgroundMaterial.lightGlass(f.c,ThemeCatalog.background(ID,dark)),
++     keys,host.getPaddingLeft(),host.getPaddingTop(),1f);
++   host.draw(sheet);sheet.restore();
++   scene.recycle();
++  }
++  KeyAntV42Test.save(result,"glass729-"+mode+".png");result.recycle();
++  }
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntPanels717Test.kt b/app/src/test/java/helium314/keyboard/keyforma/KeyAntPanels717Test.kt
+index 5f580d333fd1646b35718d4da7f8b5fb15e2c610..2dde59aaefe03b1b936fa00235abe4dd2c0b0f28 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntPanels717Test.kt
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntPanels717Test.kt
+@@ -63,12 +63,30 @@ class KeyAntPanels717Test {
+             assertEquals(57,prefs.getInt("ka_rgb_intensity",0))
+         }
+     }
++    @Test fun prismAndAuroraRememberTheChoice(){
++        prefs.edit().putString("ka_background_preset707",BackgroundMaterial.CLEAR)
++            .putInt("ka_prism_base728",54).putInt("ka_focus_base727",41).apply()
++        start("transparency").use{a->
++            KeyAntV42Test.layout(a.get().window.decorView,400,900)
++            fun select(from:String,to:String,id:String){
++                ui.onNodeWithText("Livello del fondo").performScrollTo().performClick()
++                ui.onNode(hasText(from) and hasAnyAncestor(isDialog())).assertIsSelected()
++                ui.onNode(hasText(to) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
++                ui.waitForIdle()
++                assertEquals(id,prefs.getString("ka_background_preset707",null))
++                assertEquals(54,prefs.getInt("ka_prism_base728",0))
++                assertEquals(41,prefs.getInt("ka_focus_base727",0))
++            }
++            select("Liquid Glass · Aurora","Liquid Glass · Prisma",BackgroundMaterial.PRISM)
++            select("Liquid Glass · Prisma","Liquid Glass · Aurora",BackgroundMaterial.CLEAR)
++        }
++    }
+     @Test fun dismissKeepsBackground(){
+         prefs.edit().putString("ka_background_preset707","glass").apply()
+         start("transparency").use{a->
+             KeyAntV42Test.layout(a.get().window.decorView,400,900)
+             ui.onNodeWithText("Livello del fondo").performScrollTo().performClick()
+-            ui.onNode(hasText("Liquid Glass") and hasAnyAncestor(isDialog())).assertIsSelected()
++            ui.onNode(hasText("Liquid Glass · Standard") and hasAnyAncestor(isDialog())).assertIsSelected()
+             capture("materials")
+             ui.onNodeWithContentDescription("Chiudi").performClick()
+             ui.waitForIdle()
+diff --git a/gradle/keyant-0729.gradle b/gradle/keyant-0729.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..2989f8ea9d4704e44a7da3024371c9134a44f737
+--- /dev/null
++++ b/gradle/keyant-0729.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAnt729Test,KeyAnt728Test,KeyAnt727Test,KeyAnt726Test,KeyAntVisual726Test,KeyAnt725Test,KeyAntVisual725Test,KeyAntV610Test,KeyAntV626Test,KeyAnt724Test,AccessMatrix723Test,KeyAnt723Test,KeyAnt722Test,KeyAnt721Test,KeyAnt720Test,KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV53Test': ['toolbarDictationInsertsOnceAndRejectsChangedSelection','voiceVocabularyReachesRecognizerWithoutChangingFormatting','webCardStaysAboveKeyboardAndInsideNarrowScreen','spokenCommandsPreserveBrandsAddressesAndLiteralMentions','pointerHoldQueriesNewPositionAndSeedsNativeFallbackWithoutClick','fingerScrollCancelsLongPressAndStationaryHoldOpensMenuQuery'], 'KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}

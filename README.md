@@ -1,3 +1,19 @@
+# KeyAnt 0.7.29
+
+**[Scarica KeyAnt 0.7.29 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.29/KeyAnt-0.7.29.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+Nel tema **iOS Liquid Glass**, apri **Sfondo e trasparenza → Livello del fondo**.
+
+- **Liquid Glass · Aurora** mantiene l’aspetto originale. Prima, sul tema iOS, anche «Liquid Glass» e «Predefinito del tema» producevano lo stesso fondo. Ora la voce **Al cambio di tema** permette di decidere come comportarsi sugli altri temi.
+- **Liquid Glass · Prisma** ha un riflesso più sottile e sfumato verso gli angoli. I tasti bianchi in modalità chiara e grigio neutro in modalità scura lasciano passare meno colore. Il fondo attenua meglio lo stacco fra una foto e i margini scuri.
+- I valori impostati manualmente restano salvati. Per provare la nuova taratura di Prisma scegli fondo al **62%**, tasti al **76%**, sfocatura a **22 dp** e riflessi al **75%**. Chiaro e scuro condividono le regolazioni.
+
+[Modifiche e verifiche](docs/CONTINUITA-0.7.29.md) · [Test](docs/TEST-0.7.29.json) · [Firma e integrità](releases/KeyAnt-0.7.29.json) · [Patch dalla 0.7.28](patches/KeyAnt-0.7.29-da-0.7.28.patch)
+
+---
+
 # KeyAnt 0.7.28
 
 **[Scarica KeyAnt 0.7.28 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.28/KeyAnt-0.7.28.apk)**
