@@ -1,3 +1,19 @@
+# KeyAnt 0.7.28
+
+**[Scarica KeyAnt 0.7.28 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.28/KeyAnt-0.7.28.apk)**
+
+Aggiornamento con la firma originale. Installa sopra la versione precedente.
+
+In **Sfondo e trasparenza → Livello del fondo** trovi due varianti di iOS Liquid Glass.
+
+- **Aurora** conserva il vetro della 0.7.27 e le regolazioni già salvate. Se ti piace quello che vedi, puoi lasciare tutto com’è.
+- **Prisma** aggiunge riflessi curvi e lascia passare più colore vicino al bordo. Sulle immagini di fondo del Maker la lente deforma il disegno sotto i tasti. Nelle altre app interviene la sfocatura di sistema, senza acquisire lo schermo.
+- Puoi provare Prisma e tornare ad Aurora anche con i comandi «attiva Prisma» e «ripristina Aurora». I due profili ricordano separatamente le tue regolazioni.
+
+[Modifiche e verifiche](docs/CONTINUITA-0.7.28.md) · [Test](docs/TEST-0.7.28.json) · [Firma e integrità](releases/KeyAnt-0.7.28.json) · [Patch dalla 0.7.27](patches/KeyAnt-0.7.28-da-0.7.27.patch)
+
+---
+
 # KeyAnt 0.7.27
 
 **[Scarica KeyAnt 0.7.27 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.27/KeyAnt-0.7.27.apk)**
