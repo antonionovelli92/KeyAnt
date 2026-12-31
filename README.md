@@ -1,3 +1,19 @@
+# KeyAnt 0.7.33
+
+**[Scarica KeyAnt 0.7.33 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.33/KeyAnt-0.7.33.apk)**
+
+Installa sopra la versione precedente. Le preferenze esistenti restano attive.
+
+- **Suggerimenti → Effetto delle parole → Ritmo adattivo** è una scelta facoltativa, anche nel Maker. Scrivendo in rapida successione la parola compare subito. A un ritmo più lento si anima il completamento.
+- **Completamento fluido** rispetta lo spazio disponibile. La barra applica lo stile solo alle proposte e ai divisori visibili.
+- **Sfondo e trasparenza → Livello del fondo → Liquid Glass** offre due selettori, Chiaro e Scuro, con una mappa dimostrativa. Regola separatamente fondo, tasti, sfocatura e luce sul bordo. I pulsanti − e + cambiano un punto o un dp alla volta. Il selettore modifica il profilo in anteprima. La tastiera continua a seguire il tema attivo.
+
+Ogni profilo riparte dai valori comuni della 0.7.32. Il ripristino recupera quei valori solo per la modalità selezionata. Il comando di fabbrica imposta fondo al 45%, tasti al 51%, sfocatura a 17 dp e luce al 60%. Prisma e Aurora mantengono le proprie regolazioni. La sfocatura nelle altre app dipende dal dispositivo e dal risparmio energetico.
+
+[Prove e continuità](docs/CONTINUITA-0.7.33.md) · [Test](docs/TEST-0.7.33.json) · [Firma e integrità](releases/KeyAnt-0.7.33.json) · [Patch dalla 0.7.32](patches/KeyAnt-0.7.33-da-0.7.32.patch)
+
+---
+
 # KeyAnt 0.7.32
 
 **[Scarica KeyAnt 0.7.32 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.32/KeyAnt-0.7.32.apk)**

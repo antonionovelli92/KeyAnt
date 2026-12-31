@@ -1,0 +1,761 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index a7eaee3b9c002975157cc5c7122ed3b143338093..d8387a49805f7cfe01242f58e2d376d9867038ba 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 159
+-        versionName = "0.7.32"
++        versionCode = 160
++        versionName = "0.7.33"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index ccb295ec24afce8a1ae3dd5a7a89527ce844cd49..724cb094f3f15cdfc2e0b7cb5734aa2c0910ea19 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -39,10 +39,7 @@ public final class BackgroundMaterial {
+   return p.getBoolean("ka_"+LIGHT,false);
+  }
+  static int lightPercent(android.content.SharedPreferences p,boolean caps){
+-  if(frost(p)){
+-   int n=p.getInt("ka_"+(caps?FROST_CAP:FROST_BASE),caps?FROST_FACE:FROST_DENSITY);
+-   return Math.max(caps?15:10,Math.min(caps?100:85,n));
+-  }
++  if(frost(p))return (caps?Frost733.CAP:Frost733.BASE).value(p,Frost733.activeDark());
+   String key=prism(p)?(caps?PRISM_CAP:PRISM_BASE):(caps?CAP:BASE);
+   int value=p.getInt("ka_"+key,prism(p)?(caps?PRISM_FACE:PRISM_DENSITY):(caps?LIGHT_CAP:LIGHT_BASE));
+   return Math.max(caps?15:10,Math.min(caps?100:85,value));
+@@ -74,14 +71,19 @@ public final class BackgroundMaterial {
+   var p=KeyAntPrefs.get(c);
+   return (boundedGlass(p)||light(p))?lightPercent(p,false):sharedGlass(p,false);
+  }
++ static int crystalOpacity(Context c,boolean dark){
++  var p=KeyAntPrefs.get(c);
++  return frost(p)?Frost733.BASE.value(p,dark):crystalOpacity(c);
++ }
+  static int lightGlass(Context c,int argb){
+   int pigment=argb&0xffffff;
+   if(pigment!=0xe6e9f4&&pigment!=0x101122)return argb;
++  boolean dark=pigment==0x101122;
+   if(frost(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xd9dfeb:0x10121b;
+   else if(prism(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xd9deea:0x1c1d26;
+   else if(KeyAntPrefs.bool(c,"crystal_milk720",true))
+    pigment=pigment==0xe6e9f4?0xbac2dc:0x151624;
+-  return (crystalOpacity(c)*255/100<<24)|pigment;
++  return (crystalOpacity(c,dark)*255/100<<24)|pigment;
+  }
+  static boolean liquid(Context c,String id){
+   String mode=mode(c);
+@@ -126,9 +128,13 @@ public final class BackgroundMaterial {
+   var p=KeyAntPrefs.get(c);
+   return p.getBoolean("ka_deep722",!p.contains("ka_"+crystalKey("blur",clearProfile(p))));
+  }
++ static int effectiveBlur(Context c,String id,boolean dark){
++  var p=KeyAntPrefs.get(c);
++  return frost(p)&&crystal(c,id)?Frost733.BLUR.value(p,dark):effectiveBlur(c,id);
++ }
+  static int effectiveBlur(Context c,String id){
+   if(!crystal(c,id))return blurDp(c,id);
+-  if(frost(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,FROST_BLUR,FROST_DIFFUSION)));
++  if(frost(KeyAntPrefs.get(c)))return Frost733.BLUR.value(KeyAntPrefs.get(c),Frost733.activeDark());
+   if(prism(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,PRISM_BLUR,PRISM_DIFFUSION)));
+   if(light(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,BLUR,LIGHT_BLUR)));
+   if(!deep(c))return blurDp(c,id);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java
+index 4a6226e575380a4a5b547279fb1d2cb51f128780..9d8feef61a638a84f816b80d7d0195e8414809a6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundSample.java
+@@ -9,27 +9,63 @@ final class BackgroundSample {
+  private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+  private final RectF target=new RectF();
+  private Bitmap bitmap;
++ private boolean wasMap;
+  private int lastRadius=-1,lastWidth=-1,lastHeight=-1;
+  void draw(Canvas canvas,Context context,float width,float height){
+   draw(canvas,context,width,height,StudioMaterials644.active());
+  }
+  void draw(Canvas canvas,Context context,float width,float height,String profile){
++  draw(canvas,context,width,height,profile,Frost733.activeDark(),false);
++ }
++ void draw(Canvas canvas,Context context,float width,float height,String profile,boolean dark,boolean map){
+   int w=Math.max(1,Math.min(360,Math.round(width))),h=Math.max(1,Math.round(height*w/Math.max(1,width)));
+   boolean automatic=BackgroundMaterial.mode(context).equals("theme");
+   boolean glass=automatic?(BackgroundMaterial.lens(profile)||SatinCaps.supports(profile)||SmokeGlassCaps.supports(profile)||StudioMaterials644.optical(profile)||(!BackgroundMaterial.automatic(context)&&KeyAntPrefs.bool(context,"surround_blur",false))):BackgroundMaterial.glass(context);
+-  int dp=BackgroundMaterial.effectiveBlur(context,profile);
++  int dp=BackgroundMaterial.effectiveBlur(context,profile,dark);
+   int radius=glass?Math.round(dp*context.getResources().getDisplayMetrics().density*w/Math.max(1,width)):0;
+-  if(bitmap==null||w!=lastWidth||h!=lastHeight||radius!=lastRadius){
+-   lastWidth=w;lastHeight=h;lastRadius=radius;
++  if(bitmap==null||map!=wasMap||w!=lastWidth||h!=lastHeight||radius!=lastRadius){
++   wasMap=map;lastWidth=w;lastHeight=h;lastRadius=radius;
+    Bitmap next=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(next);
++   if(map)drawMap(c,w,h);else {
+    paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff452178,0xff8970b1,0xff4a93a0},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);paint.setShader(null);
+    paint.setColor(0xffc5b7d7);c.drawCircle(w*.79f,h*.34f,w*.17f,paint);
+    paint.setColor(0xff526377);for(int i=0;i<5;i++)c.drawRect(w*.09f+i*w*.13f,h*.38f,w*.12f+i*w*.13f,h*.72f,paint);
++   }
+    if(radius>0){int[] pixels=new int[w*h],tmp=new int[w*h];next.getPixels(pixels,0,w,0,0,w,h);box(pixels,tmp,w,h,radius,true);box(tmp,pixels,w,h,radius,false);next.setPixels(pixels,0,w,0,0,w,h);}
+    bitmap=next;
+   }
+   target.set(0,0,width,height);paint.setColor(Color.WHITE);canvas.drawBitmap(bitmap,null,target,paint);
+  }
++ // Fixed fictional map. All details are drawn once per size and blur value.
++ static void drawMap(Canvas c,int w,int h){
++  c.save();
++  c.scale(w/800f,h/328f);
++  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
++  c.drawColor(0xffe6decf);
++  c.save();c.rotate(-16,400,164);
++  p.setColor(0xffc7c0b9);
++  for(int x=-100;x<950;x+=66)for(int y=-140;y<500;y+=46){
++   c.drawRoundRect(x,y,x+56,y+35,5,5,p);
++  }
++  p.setColor(0xff88c897);c.drawRoundRect(44,14,285,214,24,24,p);
++  p.setColor(0xffb0d19c);c.drawRoundRect(525,215,836,385,22,22,p);
++  p.setColor(0xfffdfbf4);p.setStrokeWidth(6);
++  for(int x=-39;x<980;x+=66)c.drawLine(x,-130,x,480,p);
++  for(int y=-99;y<490;y+=46)c.drawLine(-100,y,970,y,p);
++  c.restore();
++  Path river=new Path();river.moveTo(579,-52);river.cubicTo(637,156,262,70,352,390);
++  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(104);p.setColor(0xfff4f4e3);c.drawPath(river,p);
++  p.setStrokeWidth(88);p.setColor(0xff4aabda);c.drawPath(river,p);
++  Path route=new Path();route.moveTo(-20,290);route.cubicTo(160,280,340,86,810,84);
++  for(int i=0;i<3;i++){
++   p.setStrokeWidth(new int[]{28,23,12}[i]);p.setColor(new int[]{0xffc7a77b,0xfffffbde,0xfffcbb47}[i]);c.drawPath(route,p);
++  }
++  p.setStyle(Paint.Style.FILL);p.setTextSize(21);p.setColor(0xff35495a);
++  c.drawText("Parco",103,116,p);c.drawText("Stazione",623,181,p);c.drawText("Piazza",202,297,p);
++  p.setColor(0xffce3858);c.drawCircle(608,135,25,p);p.setColor(0xffffffff);c.drawCircle(608,135,10,p);
++  p.setColor(0xff3272ef);c.drawCircle(222,212,17,p);p.setColor(0xffffffff);c.drawCircle(222,212,7,p);
++  c.restore();
++ }
+  static void box(int[] source,int[] dest,int w,int h,int r,boolean horizontal){
+   int lines=horizontal?h:w,length=horizontal?w:h,count=2*r+1;
+   for(int line=0;line<lines;line++){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+index 5a87871d0e1081262c265db0d4f02cabe48ffb06..535a5f58692fe833efc2c4d4e84f52cf9994c941 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+@@ -109,11 +109,11 @@ private final GlassCaps glassCaps=new GlassCaps();
+         if(StudioMaterials644.optical(MakeKeyAnt.base(profile))){demoMatrix.setScale(getWidth(),getHeight());demoWallpaper.setLocalMatrix(demoMatrix);demo.setShader(demoWallpaper);c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setShader(null);demo.setColor(ThemeCatalog.background(profile,dark));demo.setAlpha(OpaqueMode660.enabled(getContext())?255:UnifiedTransparency.previewOpacity(getContext(),profile,72)*255/100);c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setAlpha(255);}
+         boolean prismPreview=BackgroundMaterial.boundedGlass(KeyAntPrefs.get(getContext()))&&!OpaqueMode660.enabled(getContext());
+         if(prismPreview){
+-          backgroundSample.draw(c,getContext(),getWidth(),getHeight(),profile);
++          backgroundSample.draw(c,getContext(),getWidth(),getHeight(),profile,dark,false);
+           satin.profile(getContext(),profile,dark);
+           int pigment=ThemeCatalog.background(profile,dark)&0xffffff;
+           satin.draw(c,getContext(),getWidth(),getHeight(),BackgroundMaterial.lightGlass(getContext(),
+-                  pigment|(BackgroundMaterial.crystalOpacity(getContext())*255/100<<24)));
++                  pigment|(BackgroundMaterial.crystalOpacity(getContext(),dark)*255/100<<24)));
+         }else if(BackgroundMaterial.lens(MakeKeyAnt.base(profile))){
+           backgroundSample.draw(c,getContext(),getWidth(),getHeight(),MakeKeyAnt.base(profile));
+           int opacity=UnifiedTransparency.previewOpacity(getContext(),profile,BackgroundMaterial.GLASS_ALPHA);
+@@ -126,7 +126,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+         if(!prismPreview && BackgroundMaterial.liquid(getContext(),MakeKeyAnt.base(profile)) && BackgroundMaterial.lens(MakeKeyAnt.base(profile)))
+           lens708.draw(c,getWidth(),getHeight(),getResources().getDisplayMetrics().density,0,dark);
+         if(!prismPreview && LiquidMaterial.family(profile)){
+-          backgroundSample.draw(c,getContext(),getWidth(),getHeight(),profile);
++          backgroundSample.draw(c,getContext(),getWidth(),getHeight(),profile,dark,false);
+           int alpha=UnifiedTransparency.previewOpacity(getContext(),profile,LiquidMaterial.opacity(profile,"background"));
+           demo.setShader(null);demo.setColor((ThemeCatalog.background(profile,dark)&0xffffff)|(alpha*255/100<<24));c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setAlpha(255);
+         }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/Frost733.java b/app/src/main/java/helium314/keyboard/keyforma/Frost733.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4104196bf7d9e0cd8e03766900dfd8f619b52444
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/Frost733.java
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.SharedPreferences;
++import helium314.keyboard.latin.settings.Settings;
++
++/** The original common bank is read-only. Either palette can recover it independently. */
++enum Frost733 {
++    BASE(BackgroundMaterial.FROST_BASE, BackgroundMaterial.FROST_DENSITY,10,85),
++    CAP(BackgroundMaterial.FROST_CAP, BackgroundMaterial.FROST_FACE,15,100),
++    BLUR(BackgroundMaterial.FROST_BLUR, BackgroundMaterial.FROST_DIFFUSION,1,48),
++    RIM("frost_relief732",60,0,100);
++
++    final String original,day,night,dayPref,nightPref;
++    final int standard,low,high;
++    Frost733(String name,int standard,int low,int high){
++        original="ka_"+name;
++        day=name+"_day";night=name+"_night";
++        dayPref="ka_"+day;nightPref="ka_"+night;
++        this.standard=standard;this.low=low;this.high=high;
++    }
++    String key(boolean dark){return dark?night:day;}
++    int initial(SharedPreferences p){return bound(p.getInt(original,standard));}
++    int value(SharedPreferences p,boolean dark){return bound(p.getInt(dark?nightPref:dayPref,initial(p)));}
++    private int bound(int n){return Math.max(low,Math.min(high,n));}
++    static void restore(SharedPreferences p,boolean dark,boolean factory){
++        SharedPreferences.Editor editor=p.edit();
++        for(Frost733 part:values()){
++            String name="ka_"+part.key(dark);
++            if(factory)editor.putInt(name,part.standard);
++            else editor.remove(name);
++        }
++        editor.apply();
++    }
++    static boolean activeDark(){
++        var values=Settings.getValues();
++        if(values!=null && values.mColors instanceof FormaColors f)return f.getDark();
++        if(values!=null && values.mColors instanceof GlassColors g)return g.getDark();
++        return values!=null && android.graphics.Color.luminance(values.mColors.get(
++            helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND))<.5f;
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
+index 5912e78f7bbe839fec298be89a95ffbcd10fe96d..49940d97b49990d4a16cceb9515b3bf1e08cdc05 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
+@@ -162,11 +162,12 @@ public final class KeyboardLayoutPreview extends View {
+         String id=trial==null?StudioMaterials644.active():MakeKeyAnt.base(trial);
+         if(BackgroundMaterial.crystal(getContext(),id)){
+             if(glassSample==null)glassSample=new BackgroundSample();
+-            glassSample.draw(c,getContext(),getWidth(),getHeight(),id);
++            boolean previewDark=previewColors instanceof FormaColors colors?colors.getDark():night;
++            glassSample.draw(c,getContext(),getWidth(),getHeight(),id,previewDark,false);
+             if(previewColors instanceof FormaColors f)satin.profile(getContext(),f.getProfile(),f.getDark());
+             else satin.profile(getContext(),id,night);
+             satin.draw(c,getContext(),getWidth(),getHeight(),BackgroundMaterial.lightGlass(getContext(),(previewColors.get(ColorType.MAIN_BACKGROUND)&0xffffff)
+-                |(BackgroundMaterial.crystalOpacity(getContext())*255/100<<24)),keyboard.getKeyboard(),
++                |(BackgroundMaterial.crystalOpacity(getContext(),previewDark)*255/100<<24)),keyboard.getKeyboard(),
+                 (getWidth()-nativeWidth*scale())/2+keyboard.getPaddingLeft()*scale(),
+                 (header()+keyboard.getPaddingTop())*scale(),scale());
+         }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+index c9e2d1c33925ca28101a4acfe82b91e572ac2e09..4ba7f963d0619b16f0029747ddf52671c714f7d5 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+@@ -6,9 +6,11 @@ import helium314.keyboard.latin.settings.Settings;
+ public final class LiquidMaterial {
+  private static SharedPreferences prefs;
+  public static void init(Context c){prefs=KeyAntPrefs.get(c);OpaqueMode660.init(c);}
+- public static int surfaceCap(String id){
++ public static int surfaceCap(String id){return surfaceCap(id,Frost733.activeDark());}
++ public static int surfaceCap(String id,boolean dark){
+   if(prefs==null || OpaqueMode660.enabled() || BackgroundMaterial.CLEAR.equals(MakeKeyAnt.base(id))
+        || !BackgroundMaterial.glassPreset(prefs.getString("ka_background_preset707","theme")))return 255;
++  if(frostCaps())return Math.round(2.55f*Frost733.CAP.value(prefs,dark));
+   if(BackgroundMaterial.boundedGlass(prefs)||BackgroundMaterial.light(prefs))return Math.round(2.55f*BackgroundMaterial.lightPercent(prefs,true));
+   // Retain the old opacity when only borrowing the material on an unrelated board.
+   boolean clear=BackgroundMaterial.clearProfile(prefs);
+@@ -18,8 +20,8 @@ public final class LiquidMaterial {
+  }
+  static boolean prismCaps(){return prefs!=null&&!OpaqueMode660.enabled()&&BackgroundMaterial.prism(prefs);}
+  static boolean frostCaps(){return prefs!=null&&!OpaqueMode660.enabled()&&BackgroundMaterial.frost(prefs);}
+- static int prismRelief(){
+-  if(frostCaps())return Math.max(0,Math.min(100,setting("frost_relief732",60)));
++ static int prismRelief(boolean dark){
++  if(frostCaps())return Frost733.RIM.value(prefs,dark);
+   return prismCaps()?Math.max(0,Math.min(100,setting("prism_relief728",75))):0;
+  }
+  static boolean lightCaps(){
+@@ -31,6 +33,7 @@ public final class LiquidMaterial {
+  }
+  static int crystalCap(boolean dark){
+   if(OpaqueMode660.enabled())return 255;
++  if(frostCaps())return Math.round(2.55f*Frost733.CAP.value(prefs,dark));
+   if(lightCaps())return Math.round(2.55f*BackgroundMaterial.lightPercent(prefs,true));
+   return Math.round(2.55f*(prefs==null?54:BackgroundMaterial.sharedGlass(prefs,true)));
+  }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PersonalStyleSettings.kt b/app/src/main/java/helium314/keyboard/keyforma/PersonalStyleSettings.kt
+index 827e44ae4c8fe9185bab035c91762a527da70826..b783fbad5f8767eb157fb0360fee8ac68383a585 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PersonalStyleSettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/PersonalStyleSettings.kt
+@@ -12,7 +12,7 @@ import androidx.compose.ui.viewinterop.AndroidView
+ import org.json.JSONObject
+ 
+ internal val DividerOptions=listOf("theme" to "Coordinato al tema","ios" to "iPhone · grigio satinato","glow" to "Glow diffuso","led" to "LED · nucleo luminoso","gradient" to "Sfumato","dots" to "Puntini","double" to "Gemelli · doppio filo","prism" to "Prisma · due colori","diamond" to "Diamante · punto luce","etched" to "Inciso · luce e ombra","bracket" to "Parentesi · angoli tecnici","off" to "Nascosti")
+-internal val SuggestionEffects=listOf("basic" to "Semplice","glow" to "Caratteri luminosi","shadow" to "Ombra morbida","fade" to "Dissolvenza delle parole","pulse" to "Comparsa elastica","extend" to "Completamento fluido","wave" to "Onda veloce")
++internal val SuggestionEffects=listOf("basic" to "Semplice","glow" to "Caratteri luminosi","shadow" to "Ombra morbida","fade" to "Dissolvenza delle parole","pulse" to "Comparsa elastica","extend" to "Completamento fluido","wave" to "Onda veloce","ritmo" to "Ritmo adattivo")
+ internal val SuggestionColors=listOf("theme" to "Colore del tema","rgb" to "Come la luce RGB","white" to "Bianco","black" to "Nero","custom" to "Colore personale")
+ @Composable internal fun SuggestionStyleSettings(draft:JSONObject?=null,change:((JSONObject)->Unit)?=null){
+  val c=LocalContext.current;val p=KeyAntPrefs.get(c);var revision by remember{mutableIntStateOf(0)}
+@@ -25,6 +25,8 @@ internal val SuggestionColors=listOf("theme" to "Colore del tema","rgb" to "Come
+  Note("Tocca l’anteprima: tre cambi di parola mostrano l’effetto scelto, alla dimensione reale dei controlli.")
+  select("Separatori dei suggerimenti","suggestion_divider","theme",DividerOptions)
+  select("Effetto delle parole","suggestion_effect","basic",SuggestionEffects)
++ if(SuggestionLook.text(c,draft,"suggestion_effect","basic")=="ritmo")
++  Note("Le parole appaiono subito durante la scrittura veloce. Quando rallenti, si illumina solo il completamento.")
+  select("Colore delle luci nei suggerimenti","suggestion_color_mode","theme",SuggestionColors)
+  if(SuggestionLook.text(c,draft,"suggestion_color_mode","theme")=="custom")MakerColor("Colore personale dei suggerimenti",String.format("%06X",SuggestionLook.number(c,draft,"suggestion_color",0xffbb86fc.toInt()) and 0xffffff),resetToTheme=false){v->runCatching{android.graphics.Color.parseColor("#"+v)}.getOrNull()?.let{update("suggestion_color",it)}}
+  range("Intensità separatori · %","divider_strength",60,0f,100f)
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+index c75e245d952dda7e010f359a4a9d80bc4129a318..f882da5ba6e1c6553b75f00f5d8747f81510f0e6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+@@ -158,7 +158,7 @@ public final class ReferenceCollection691 {
+     if(original&&night&&LiquidMaterial.lightCaps())base=LiquidMaterial.frostCaps()?0xff696a72:LiquidMaterial.prismCaps()?0xff606064:0xff787b88;
+     int alpha=LiquidMaterial.crystalCap(night);
+     if(kind==3){base=original?(night?0xff979ecb:0xff007aff):color;alpha=Math.max(192,alpha);}
+-    int light=LiquidMaterial.prismRelief();
++    int light=LiquidMaterial.prismRelief(night);
+     if(light>0){
+      if(prismEdge==null)prismEdge=new PrismEdge730();
+      prismEdge.draw(c,r,radius,u,night,alpha,light,down);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/Satin725.java b/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
+index 6d5e34124e83ee22040078c52063a51f2f2f9884..065d4943be0857cf6816670b777344e0559dc7c1 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
+@@ -20,9 +20,11 @@ final class Satin725 {
+     private final PrismArtwork728 source=new PrismArtwork728();
+     private ThemeBackdrop artwork;
+     private int softening;
++    private Boolean profileNight;
+     void profile(Context ctx,String id,boolean night){
+         ThemeBackdrop next=BackgroundMaterial.boundedGlass(KeyAntPrefs.get(ctx))?source.resolve(id,night):null;
+-        int blur=next==null?0:BackgroundMaterial.effectiveBlur(ctx,id);
++        profileNight=night;
++        int blur=next==null?0:BackgroundMaterial.effectiveBlur(ctx,id,night);
+         if(artwork!=next||blur!=softening){artwork=next;softening=blur;relief=null;}
+     }
+     void draw(Canvas out,Context context,int w,int h,int argb){
+@@ -45,7 +47,7 @@ final class Satin725 {
+                 new int[]{tone(.23f),tone(.055f),argb,tone(-.115f),tone(.048f)},
+                 new float[]{0,.17f,.43f,.81f,1},Shader.TileMode.CLAMP));
+         }
+-        int amount=frost?Math.max(0,Math.min(100,KeyAntPrefs.number(context,"frost_relief732",60))):Math.max(0,Math.min(100,KeyAntPrefs.number(context,prism?"prism_relief728":"crystal_relief726",75)));
++        int amount=frost?Frost733.RIM.value(KeyAntPrefs.get(context),profileNight!=null?profileNight:Frost733.activeDark()):Math.max(0,Math.min(100,KeyAntPrefs.number(context,prism?"prism_relief728":"crystal_relief726",75)));
+         if(amount==0&&(!prism||artwork==null)){
+             if(prism)out.drawColor(argb);else out.drawRect(0,0,w,h,paint);
+             return;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SuggestionLook.java b/app/src/main/java/helium314/keyboard/keyforma/SuggestionLook.java
+index 76d3d841c83551884fc1ab07e7b5dd4665ed240d..37e806128b54ac25a523fe1fd47ec41fdf27295c 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SuggestionLook.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/SuggestionLook.java
+@@ -15,7 +15,9 @@ public final class SuggestionLook {
+   float density=c.getResources().getDisplayMetrics().density;int color=color(c,d,v.getCurrentTextColor());
+   if(effect.equals("glow"))v.setShadowLayer(number(c,d,"suggestion_strength",50)*.09f*density,0,0,color);
+   if(effect.equals("shadow"))v.setShadowLayer(2*density,0,density,0x99000000);
+-  if(android.animation.ValueAnimator.areAnimatorsEnabled()&&!android.text.TextUtils.equals(old,v.getText())&&v.length()>0){if(effect.equals("extend")||effect.equals("wave")){WordReveal732.start(v,old,effect.equals("wave"));}else if(effect.equals("fade")){v.setAlpha(.78f);v.animate().alpha(1).setDuration(105).start();}else if(effect.equals("pulse")){v.setScaleX(.975f);v.setScaleY(.975f);v.animate().scaleX(1).scaleY(1).setDuration(135).setInterpolator(new android.view.animation.OvershootInterpolator(.55f)).start();}}
++  if(android.animation.ValueAnimator.areAnimatorsEnabled()&&!android.text.TextUtils.equals(old,v.getText())&&v.length()>0){if(effect.equals("ritmo")){
++    WordReveal732.adaptive(v,old,android.os.SystemClock.uptimeMillis());
++   }else if(effect.equals("extend")||effect.equals("wave")){WordReveal732.start(v,old,effect.equals("wave"));}else if(effect.equals("fade")){v.setAlpha(.78f);v.animate().alpha(1).setDuration(105).start();}else if(effect.equals("pulse")){v.setScaleX(.975f);v.setScaleY(.975f);v.animate().scaleX(1).scaleY(1).setDuration(135).setInterpolator(new android.view.animation.OvershootInterpolator(.55f)).start();}}
+  }
+  private static final class Divider extends Drawable {
+   final Paint p=new Paint(3);final float density;final String style;final int ink,color,strength,shadow;final float thickness;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SuggestionPreview.java b/app/src/main/java/helium314/keyboard/keyforma/SuggestionPreview.java
+index 1b45d0212dfee070722dfec76efa4cdd23053f74..674ed2e8797496e63829f2abde9f984d357b05c4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SuggestionPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/SuggestionPreview.java
+@@ -9,11 +9,13 @@ public final class SuggestionPreview extends LinearLayout {
+     new String[][]{{"d","p","s"},{"do","po","si"},{"dove","poi","sia"}}:
+     new String[][]{{"dom","par","ser"},{"domani","parto","sera"},{"domenica","partiamo","serata"}};
+   String effect=SuggestionLook.text(getContext(),demo,"suggestion_effect","basic");
+-  t.setText((effect.equals("extend")||effect.equals("wave")?gradual:words)[cycle][n++]);
+-  SuggestionLook.word(t,old,demo);}cycle++;postDelayed(next,1150);}
++  t.setText((effect.equals("extend")||effect.equals("wave")||effect.equals("ritmo")?gradual:words)[cycle][n++]);
++  SuggestionLook.word(t,old,demo);}cycle++;
++  if(cycle<3)postDelayed(next,cycle==1&&"ritmo".equals(SuggestionLook.text(getContext(),demo,"suggestion_effect","basic"))?70:1150);
++ }
+  @Override protected void onDetachedFromWindow(){removeCallbacks(next);super.onDetachedFromWindow();}
+  public SuggestionPreview(Context c){super(c);setGravity(Gravity.CENTER_VERTICAL);setPadding(12,8,12,8);setContentDescription("Anteprima suggerimenti e separatori");}
+- public void configure(JSONObject draft,String key,String value){removeAllViews();JSONObject d;try{d=draft==null?new JSONObject():new JSONObject(draft.toString());if(key!=null)d.put(key,value);}catch(Exception e){d=new JSONObject();}int ink=0xffeae8ee,face=0xff535650;int background=0xff191d1b;if(helium314.keyboard.latin.settings.Settings.getValues()!=null){var palette=helium314.keyboard.latin.settings.Settings.getValues().mColors;ink=palette.get(helium314.keyboard.latin.common.ColorType.KEY_TEXT);face=palette.get(helium314.keyboard.latin.common.ColorType.KEY_BACKGROUND);background=palette.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND);}demo=d;setOnClickListener(v->play());setBackgroundColor(background);float density=getResources().getDisplayMetrics().density;
++ public void configure(JSONObject draft,String key,String value){removeCallbacks(next);cycle=0;removeAllViews();JSONObject d;try{d=draft==null?new JSONObject():new JSONObject(draft.toString());if(key!=null)d.put(key,value);}catch(Exception e){d=new JSONObject();}int ink=0xffeae8ee,face=0xff535650;int background=0xff191d1b;if(helium314.keyboard.latin.settings.Settings.getValues()!=null){var palette=helium314.keyboard.latin.settings.Settings.getValues().mColors;ink=palette.get(helium314.keyboard.latin.common.ColorType.KEY_TEXT);face=palette.get(helium314.keyboard.latin.common.ColorType.KEY_BACKGROUND);background=palette.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND);}demo=d;setOnClickListener(v->play());setBackgroundColor(background);float density=getResources().getDisplayMetrics().density;
+   for(int i=0;i<3;i++){if(i>0){ImageView line=new ImageView(getContext());line.setImageDrawable(SuggestionLook.divider(getContext(),d,ink,face));line.setScaleType(ImageView.ScaleType.FIT_XY);addView(line,new LayoutParams((int)(12*density),-1));}TextView text=new TextView(getContext());text.setText(new String[]{"ciao","come","stai"}[i]);text.setGravity(Gravity.CENTER);text.setTextSize(18);text.setTextColor(ink);addView(text,new LayoutParams(0,-1,1));SuggestionLook.word(text,null,d);}
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java b/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
+index f7446c106adbe5c9bca6b445d2fa3e53b113ce96..88df2afa675cdc2ea024ac629696703d68d6f82b 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeCatalog.java
+@@ -108,7 +108,7 @@ if(SmokeGlassCaps.supports(id)&&!MakeKeyAnt.is(id))return LiquidMaterial.color(i
+   private boolean composing;
+   public void draw(Canvas c,float w,float h,String id,boolean dark,int kind,float press,Integer pigment){
+    if(composing){drawMaterial(c,w,h,id,dark,kind,press,pigment);return;}
+-   int alpha=LiquidMaterial.surfaceCap(id);
++   int alpha=LiquidMaterial.surfaceCap(id,dark);
+    if(alpha==255){drawMaterial(c,w,h,id,dark,kind,press,pigment);return;}
+    int layer=c.saveLayerAlpha(0,0,w,h,alpha);
+    composing=true;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencyPreview.java b/app/src/main/java/helium314/keyboard/keyforma/TransparencyPreview.java
+index 003207311ba9844ebffd648d2f5f105f11f75352..74cf30ec6e03866231d6350940814a04e9e64088 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencyPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencyPreview.java
+@@ -11,6 +11,8 @@ public final class TransparencyPreview extends View {
+  private ThemeBackdrop bg;
+  private String theme;
+  private boolean night;
++ private Boolean trial;
++ public void previewGlass(boolean dark){trial=dark;invalidate();}
+  private Object design;
+  private final BackgroundSample wallpaper=new BackgroundSample();
+  private final Paint p=new Paint(3);private final RectF rect=new RectF();private final ThemeCatalog.Caps caps=new ThemeCatalog.Caps();
+@@ -18,9 +20,16 @@ public final class TransparencyPreview extends View {
+  @Override protected void onDraw(Canvas c){
+   float w=getWidth(),h=getHeight(),d=getResources().getDisplayMetrics().density;
+   rect.set(0,0,w,h);Path clip=new Path();clip.addRoundRect(rect,14*d,14*d,Path.Direction.CW);c.save();c.clipPath(clip);
+-  wallpaper.draw(c,getContext(),w,h);
++
+   var colors=Settings.getValues().mColors;String id=colors instanceof FormaColors f?f.getProfile():"nova";boolean dark=!(colors instanceof FormaColors f)||f.getDark();
++  if(trial!=null){
++   dark=trial;
++   if(!(colors instanceof FormaColors))id=BackgroundMaterial.CLEAR;
++  }
++  wallpaper.draw(c,getContext(),w,h,id,dark,trial!=null);
+   float bar=Math.round(h*.81f);int alpha=UnifiedTransparency.surfaceEnabled(getContext())?UnifiedTransparency.surfaceOpacity(getContext()):100;
++  if(trial!=null&&!OpaqueMode660.enabled(getContext()))alpha=BackgroundMaterial.crystalOpacity(getContext(),dark);
++  int pigment=trial==null?colors.get(ColorType.MAIN_BACKGROUND):ThemeCatalog.background(id,dark);
+   Object draft=MakeKeyAnt.get(id);
+   if(!id.equals(theme)||dark!=night||design!=draft){
+    theme=id;night=dark;design=draft;bg=new ThemeBackdrop(id,dark);
+@@ -28,7 +37,7 @@ public final class TransparencyPreview extends View {
+   boolean ios=BackgroundMaterial.crystal(getContext(),MakeKeyAnt.base(id));
+   if(ios){
+    if(optics!=null)optics.clear();
+-   int base=(colors.get(ColorType.MAIN_BACKGROUND)&0xffffff)|(alpha*255/100<<24);
++   int base=(pigment&0xffffff)|(alpha*255/100<<24);
+    satin.profile(getContext(),id,dark);
+    satin.draw(c,getContext(),(int)w,(int)bar,BackgroundMaterial.lightGlass(getContext(),base));
+   }else if(BackgroundMaterial.liquid(getContext(),MakeKeyAnt.base(id))){
+@@ -39,7 +48,7 @@ public final class TransparencyPreview extends View {
+    int layer=c.saveLayerAlpha(0,0,w,bar,Math.round(alpha*2.55f));
+    bg.setBounds(0,0,(int)w,(int)bar);bg.corner(14*d);bg.draw(c);c.restoreToCount(layer);
+   }
+-  p.setColor(NavigationSurface.tint(UnifiedTransparency.joined(getContext())?colors.get(ColorType.MAIN_BACKGROUND):colors.get(ColorType.NAVIGATION_BAR),NavigationSurface.opacity(getContext())));c.drawRect(0,bar,w,h,p);
++  p.setColor(NavigationSurface.tint(trial!=null?pigment:UnifiedTransparency.joined(getContext())?colors.get(ColorType.MAIN_BACKGROUND):colors.get(ColorType.NAVIGATION_BAR),trial!=null?alpha:NavigationSurface.opacity(getContext())));c.drawRect(0,bar,w,h,p);
+   if(!ios&&BackgroundMaterial.liquid(getContext(),MakeKeyAnt.base(id)))lens.draw(c,w,h,d,14*d,dark);
+   p.setTypeface(ThemeCatalog.font(id));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(h*.075f);p.setColor(dark?0xfff5f4ff:0xff252630);
+   c.drawText("Aa",w*.16f,h*.14f,p);c.drawText("GIF",w*.39f,h*.14f,p);c.drawText("⋯",w*.62f,h*.14f,p);c.drawText("↶",w*.85f,h*.14f,p);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+index 6d04e260ef8436654562fc27c381efd39328c3da..1ab615b2945167b262e61f6984384316db75ea30 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+@@ -3,6 +3,9 @@ package helium314.keyboard.keyforma
+ import android.content.Intent
+ import androidx.compose.runtime.*
+ import androidx.compose.foundation.selection.toggleable
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.selection.selectableGroup
++import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.material3.*
+@@ -64,9 +67,7 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+    val clear=remember(revision){BackgroundMaterial.clearProfile(profilePrefs)}
+    val light=frost || prism || (crystal && BackgroundMaterial.light(profilePrefs))
+    if(frost){
+-    Range("Luce sul bordo · %","frost_relief732",60,0,100,live=true)
+-    Range("Opacità del fondo · %",BackgroundMaterial.FROST_BASE,BackgroundMaterial.FROST_DENSITY,10,85,live=true)
+-    Range("Opacità dei tasti iOS · %",BackgroundMaterial.FROST_CAP,BackgroundMaterial.FROST_FACE,15,100,live=true)
++    FrostControls733()
+    }else if(prism){
+     Range("Riflessi e ombre di Prisma · %","prism_relief728",75,0,100,live=true)
+     Range("Opacità del fondo iOS · %",BackgroundMaterial.PRISM_BASE,BackgroundMaterial.PRISM_DENSITY,10,85,live=true)
+@@ -99,13 +100,11 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+    }else Range("Opacità del vetro · %","background_lens_opacity707",BackgroundMaterial.GLASS_ALPHA,10,85,live=true)
+    if(android.os.Build.MANUFACTURER.equals("samsung",true))
+     Toggle("Sfocatura One UI","samsung_glass711",true,"Quando Android non offre la sfocatura, usa uno strato separato di Samsung. Disattiva se il fondo cambia mentre scrivi.")
+-   if(frost){
+-    Range("Sfocatura di Liquid Glass · dp",BackgroundMaterial.FROST_BLUR,BackgroundMaterial.FROST_DIFFUSION,1,48,live=true)
+-   }else if(prism){
++   if(prism){
+     Range("Sfocatura di Prisma · dp",BackgroundMaterial.PRISM_BLUR,BackgroundMaterial.PRISM_DIFFUSION,1,48,live=true)
+-   }else if(light){
++   }else if(light&&!frost){
+     Range("Sfocatura del vetro leggero · dp",BackgroundMaterial.BLUR,BackgroundMaterial.LIGHT_BLUR,1,48,live=true)
+-   }else if(crystal){
++   }else if(crystal&&!frost){
+     Toggle("Vetro profondo","deep722",!profilePrefs.contains("ka_"+BackgroundMaterial.crystalKey("blur",clear)),
+       "Sfuma maggiormente i dettagli dietro i tasti. Disattiva per recuperare la regolazione precedente. L’effetto dipende dalla finestra e dal sistema.")
+     val deep=remember(revision,clear){BackgroundMaterial.deep(c)}
+@@ -114,7 +113,7 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+      else Range("Sfocatura iOS · dp",BackgroundMaterial.crystalKey("blur",clear),if(clear)9 else 11,1,48,live=true)
+     }
+    }
+-   else Range("Sfocatura del vetro · dp","background_lens_blur707",BackgroundMaterial.GLASS_BLUR,1,48,live=true)
++   else if(!frost)Range("Sfocatura del vetro · dp","background_lens_blur707",BackgroundMaterial.GLASS_BLUR,1,48,live=true)
+    var status by remember(revision){mutableStateOf(GlassEngine710.status(c))}
+    val host=androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(host,revision){
+@@ -129,7 +128,7 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+     OutlinedButton(onClick={GlassTrial718.show(c)},modifier=Modifier.padding(horizontal=16.dp)){ Text("Prova il vetro sulla tastiera reale") }
+    }
+   }
+-  if(preset!="saved"){
++  if(preset!="saved"&&!frost){
+    TransparencyMiniPreview()
+    Text("Anteprima su sfondo dimostrativo",Modifier.padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.labelSmall)
+   }
+@@ -210,3 +209,46 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+   }
+  }
+  }
++
++@Composable private fun FrostControls733(){
++ val c=LocalContext.current
++ val prefs=KeyAntPrefs.get(c)
++ var night by rememberSaveable { mutableStateOf(Frost733.activeDark()) }
++ val revision=AppearanceRevision()
++ Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
++  for(dark in listOf(false,true)){
++   val chosen=night==dark
++   Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
++    color=if(chosen)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
++    modifier=Modifier.weight(1f)){
++    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).selectable(chosen,role=Role.RadioButton,onClick={night=dark}),
++     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
++     RadioButton(selected=chosen,onClick=null)
++     Spacer(Modifier.width(8.dp))
++     Text(if(dark)"Scuro" else "Chiaro")
++    }
++   }
++  }
++ }
++ Note("La scelta cambia solo l’anteprima. La tastiera usa i valori del tema attivo.")
++ AndroidView(factory={TransparencyPreview(it)},update={revision;it.previewGlass(night)},
++  modifier=Modifier.widthIn(max=480.dp).fillMaxWidth().height(152.dp).padding(horizontal=12.dp))
++ key(night){
++  for(part in Frost733.values()){
++   val label=when(part){
++    Frost733.BASE -> "Opacità del fondo · %"
++    Frost733.CAP -> "Opacità dei tasti iOS · %"
++    Frost733.BLUR -> "Sfocatura di Liquid Glass · dp"
++    Frost733.RIM -> "Luce sul bordo · %"
++   }
++   Range(label,part.key(night),part.initial(prefs),part.low,part.high,live=true)
++  }
++  val palette=if(night)"scuro" else "chiaro"
++  OutlinedButton(onClick={Frost733.restore(prefs,night,false)},modifier=Modifier.padding(horizontal=16.dp).fillMaxWidth()){
++   Text("Ripristina $palette come prima dell’aggiornamento")
++  }
++  TextButton(onClick={Frost733.restore(prefs,night,true)},modifier=Modifier.fillMaxWidth()){
++   Text("Valori di fabbrica del tema $palette")
++  }
++ }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/WordReveal732.java b/app/src/main/java/helium314/keyboard/keyforma/WordReveal732.java
+index 0281a185389407177c80627472f8dc319d8b77c0..97ed8a1293d5f46c8cb3fbbaca35783bbff9ed75 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/WordReveal732.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/WordReveal732.java
+@@ -27,7 +27,13 @@ final class WordReveal732 extends AnimatorListenerAdapter implements
+         float feather=Math.max(1,v.getTextSize()*.96f);
+         start=edge;
+         distance=tail+feather;
+-        shift=common==0?0:Math.min(tail*.5f,v.getTextSize()*.9f)*direction;
++        // scrollTo moves the ink, so measure the spare space after layout, including
++        // padding and the scale applied by the suggestion strip. Never cross a divider.
++        float spare=direction>0
++                ? v.getWidth()-v.getTotalPaddingRight()-v.getTotalPaddingLeft()-l.getLineRight(0)
++                : l.getLineLeft(0);
++        int room=Math.max(0,(int)Math.floor(spare-v.getTextSize()*.1f));
++        shift=common==0?0:Math.min(room,Math.min(tail*.5f,v.getTextSize()*.9f))*direction;
+         int ink=v.getCurrentTextColor();
+         int dim=(ink&0xffffff)|(Math.round(Color.alpha(ink)*.32f)<<24);
+         mask=new LinearGradient(0,0,direction*feather,0,ink,dim,Shader.TileMode.CLAMP);
+@@ -44,6 +50,18 @@ final class WordReveal732 extends AnimatorListenerAdapter implements
+             a.clock.cancel();
+         else if(v.getTag(helium314.keyboard.latin.R.id.ka_word_reveal)!=null)v.setTag(helium314.keyboard.latin.R.id.ka_word_reveal,null);
+     }
++    // A view gets rebound even on async corrections. Only remember its last change
++    // time, never an editor string. No delayed work is scheduled when typing stops.
++    static void adaptive(TextView v,CharSequence old,long now){
++        if(!v.isAttachedToWindow())return;
++        int id=helium314.keyboard.latin.R.id.ka_word_time;
++        Object last=v.getTag(id);
++        v.setTag(id,now);
++        if(last instanceof Long t && now-t<125)return;
++        if(old==null||old.length()==0||old.length()>=v.length())return;
++        if(!android.text.TextUtils.regionMatches(v.getText(),0,old,0,old.length()))return;
++        start(v,old,false);
++    }
+     static void start(TextView v,CharSequence old,boolean wave) {
+         if(!v.isAttachedToWindow())return;
+         int n=0;
+@@ -66,7 +84,8 @@ final class WordReveal732 extends AnimatorListenerAdapter implements
+         Layout l=v.getLayout();
+         if(v.getScrollX()!=0||l==null||l.getLineCount()!=1||l.getEllipsisCount(0)!=0||!v.isAttachedToWindow()
+             ||v.getPaint().getShader()!=null||l.getText().length()!=v.length())return;
+-        if(common>=v.length())return;
++        if(common>=v.length()||l.getText().length()==0)return;
++        if(l.getLineLeft(0)<0 || l.getLineRight(0)>v.getWidth()-v.getTotalPaddingLeft()-v.getTotalPaddingRight()+1)return;
+         new WordReveal732(v,wave,common,l);
+     }
+     @Override public void onAnimationUpdate(ValueAnimator a){
+diff --git a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+index edff791fffc89db4163e18720aa92cf0f7088869..a18d12f055247b2bb2d814c1881a06473c974cb5 100644
+--- a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
++++ b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+@@ -618,7 +618,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+         }
+         val fontScale = helium314.keyboard.keyforma.KeyAntPrefs.number(context,"suggestion_text_size",87).coerceIn(70,110) / 100f
+         wordViews.forEachIndexed { i, word -> val size = wordBaseSizes[i] * fontScale; if(word.textSize != size) word.setTextSize(TypedValue.COMPLEX_UNIT_PX, size) }
+-        val previousWords = wordViews.map { it.text.toString() }
++        val previousWords = wordViews.map { if(it.parent === suggestionsStrip) it.text.toString() else "" }
+         clear()
+         setRtl(isRtlLanguage)
+         suggestedWords = suggestions
+@@ -630,8 +630,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+         displayedWidth = suggestionsStrip.width
+         displayedRtl = isRtlLanguage
+         val palette=values.mColors
+-        dividerViews.forEach { helium314.keyboard.keyforma.SuggestionLook.bindDivider(it,palette.get(ColorType.KEY_TEXT),palette.get(ColorType.KEY_BACKGROUND)) }
+-        wordViews.forEachIndexed { i, word -> helium314.keyboard.keyforma.SuggestionLook.word(word, previousWords[i]) }
++        // The layout keeps 18 slots for overflow. Style only those it actually attached.
++        dividerViews.forEach {
++            if (it.parent === suggestionsStrip)
++                helium314.keyboard.keyforma.SuggestionLook.bindDivider(it,palette.get(ColorType.KEY_TEXT),palette.get(ColorType.KEY_BACKGROUND))
++        }
++        val style = helium314.keyboard.keyforma.SuggestionLook.active()
++        wordViews.forEachIndexed { i, word ->
++            if (word.parent === suggestionsStrip)
++                helium314.keyboard.keyforma.SuggestionLook.word(word, previousWords[i], style)
++        }
+         isExternalSuggestionVisible = false
+         updateKeys()
+     }
+diff --git a/app/src/main/res/values/keyant_motion732.xml b/app/src/main/res/values/keyant_motion732.xml
+index f3e4b941c7ec86d2cea54f74debc2f07759c0c28..8e914e0a0a68cbd3c26bc8bf48a2d02628796107 100644
+--- a/app/src/main/res/values/keyant_motion732.xml
++++ b/app/src/main/res/values/keyant_motion732.xml
+@@ -1,4 +1,5 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <item type="id" name="ka_word_reveal"/>
++    <item type="id" name="ka_word_time"/>
+ </resources>
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
+index 9afabd72552fee4375ca39a9dd9a624440f26cb6..3a3894fa486c0dfdffb477f423bb489150639bbc 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
+@@ -167,6 +167,83 @@ public class KeyAnt729Test {
+   choose(PRISM);
+   assertEquals(29,BackgroundMaterial.effectiveBlur(f.c,ID));
+  }
++ @Test public void burstMotionStaysWithinItsSlot()throws Exception{
++  try(var controller=Robolectric.buildActivity(android.app.Activity.class).setup()){
++   var word=new android.widget.TextView(controller.get());
++   controller.get().setContentView(word);
++   word.setTextSize(20f);word.setGravity(17);word.setSingleLine(true);
++   // Bound the viewport for geometry assertions. Android's single-line RTL layout
++   // otherwise uses a large internal scroll offset, independent of the animation.
++   word.setHorizontallyScrolling(false);
++   word.setPadding(5,0,9,0);
++   var params=new org.json.JSONObject().put("suggestion_color_mode","white");
++   Object target=new Object();word.setTag(target);
++   int started=0;
++   for(String mode:new String[]{"extend","wave"}){
++    params.put("suggestion_effect",mode);
++    for(int i=0;i<320;i++){
++     String next=new String[]{"par","partiamo","perché","perch","più","scrivere","scrivo","c’è","😀","🇮🇹","א","אבג","d","domani","dom",""}[i%16];
++     CharSequence old=word.getText();
++     word.setText(next);
++     SuggestionLook.word(word,old,params);
++     assertEquals(0,word.getScrollX());
++     assertNull(word.getPaint().getShader());
++     int width=164+(i/16%5)*32;
++     KeyAntV42Test.layout(word,width,84);
++     if(i%5==1)continue; // another prediction before the next frame
++     word.getViewTreeObserver().dispatchOnPreDraw();
++     Object tag=word.getTag(R.id.ka_word_reveal);
++     if(tag instanceof WordReveal732){
++      started++;
++      android.animation.ValueAnimator anim=org.robolectric.util.ReflectionHelpers.getField(tag,"clock");
++      anim.setCurrentPlayTime(new int[]{0,8,16,24,33,50,80}[i%7]);
++      if(word.getScrollX()!=0){
++       assertTrue(word.getLayout().getLineRight(0)-word.getScrollX()<=width-14+1);
++       assertTrue(word.getLayout().getLineLeft(0)-word.getScrollX()>=0);
++      }
++     }
++     assertSame(target,word.getTag());assertEquals(next,word.getText().toString());
++    }
++   }
++   assertTrue(started>100);
++   // A native scroll offset belongs to the editor. Do not mask or reset it.
++   word.setHorizontallyScrolling(true);
++   word.setText("אבג");
++   KeyAntV42Test.layout(word,190,84);
++   word.getViewTreeObserver().dispatchOnPreDraw();
++   int nativeOffset=word.getScrollX();
++   if(nativeOffset==0){nativeOffset=97;word.scrollTo(nativeOffset,0);}
++   WordReveal732.start(word,"",true);
++   word.getViewTreeObserver().dispatchOnPreDraw();
++   assertNull(word.getPaint().getShader());
++   assertEquals(nativeOffset,word.getScrollX());
++   word.scrollTo(0,0);
++   WordReveal732.reset(word);word.getViewTreeObserver().dispatchOnPreDraw();
++   assertNull(word.getPaint().getShader());assertEquals(0,word.getScrollX());
++  }
++ }
++ @Test public void adaptiveMotionHasNoCatchUpQueue(){
++  try(var controller=Robolectric.buildActivity(android.app.Activity.class).setup()){
++   var word=new android.widget.TextView(controller.get());
++   controller.get().setContentView(word);
++   word.setTextSize(16f);word.setGravity(17);
++   long now=200;
++   for(int i=0;i<300;i++){
++    String old=new String[]{"do","dom","domani","casa","do"}[i%5];
++    String next=new String[]{"dom","domani","doma","cosa","domani"}[i%5];
++    WordReveal732.reset(word);word.setText(next);
++    now+=new int[]{200,38,190,255,124}[i%5];
++    WordReveal732.adaptive(word,old,now);
++    KeyAntV42Test.layout(word,350,68);
++    word.getViewTreeObserver().dispatchOnPreDraw();
++    assertEquals(i%5==0,word.getTag(R.id.ka_word_reveal) instanceof WordReveal732);
++    if(i%5!=0)assertNull(word.getPaint().getShader());
++    assertEquals(next,word.getText().toString());
++   }
++   controller.get().setContentView(new View(controller.get()));
++   assertNull(word.getPaint().getShader());assertEquals(0,word.getScrollX());
++  }
++ }
+  @Test public void motionRebindKeepsTextAndTarget()throws Exception{
+   try(var controller=Robolectric.buildActivity(android.app.Activity.class).setup()){
+    var a=controller.get();
+@@ -219,4 +296,48 @@ public class KeyAnt729Test {
+      panel.recycle();
+   }
+  }
++ @Test public void paletteBanksRestoreIndependently(){
++  choose(BackgroundMaterial.FROST);
++  int[] inherited={34,70,8,60};
++  for(Frost733 part:Frost733.values())p.edit().putInt(part.original,inherited[part.ordinal()]).apply();
++  for(boolean dark:new boolean[]{false,true}){
++   for(Frost733 part:Frost733.values())assertEquals(inherited[part.ordinal()],part.value(p,dark));
++   for(int pass=0;pass<150;pass++){
++    for(Frost733 part:Frost733.values()){
++     int n=(pass*17+part.ordinal())%126-12;
++     p.edit().putInt("ka_"+part.key(dark),n).apply();
++     assertEquals(Math.max(part.low,Math.min(part.high,n)),part.value(p,dark));
++     assertEquals(inherited[part.ordinal()],part.value(p,!dark));
++     assertEquals(inherited[part.ordinal()],p.getInt(part.original,-1));
++    }
++    assertEquals(Math.round(Frost733.CAP.value(p,dark)*2.55f),LiquidMaterial.crystalCap(dark));
++    assertEquals(Frost733.BLUR.value(p,dark),BackgroundMaterial.effectiveBlur(f.c,ID,dark));
++    assertEquals(Frost733.BASE.value(p,dark)*255/100,Color.alpha(BackgroundMaterial.lightGlass(f.c,ThemeCatalog.background(ID,dark))));
++    assertEquals(Frost733.RIM.value(p,dark),LiquidMaterial.prismRelief(dark));
++   }
++   Frost733.restore(p,dark,true);
++   for(Frost733 part:Frost733.values()){
++    assertEquals(part.standard,part.value(p,dark));assertEquals(inherited[part.ordinal()],part.value(p,!dark));
++   }
++   Frost733.restore(p,dark,false);
++   for(Frost733 part:Frost733.values())assertEquals(inherited[part.ordinal()],part.value(p,dark));
++  }
++  choose(PRISM);assertEquals(55,BackgroundMaterial.crystalOpacity(f.c));
++  assertEquals(194,LiquidMaterial.crystalCap(false));assertEquals(194,LiquidMaterial.crystalCap(true));
++ }
++ @Test public void previewPaletteDoesNotChangeTheKeyboard(){
++  choose(BackgroundMaterial.FROST);
++  var v=new TransparencyPreview(f.c);
++  KeyAntV42Test.layout(v,620,226);
++  var before=Bitmap.createBitmap(620,226,Bitmap.Config.ARGB_8888);
++  var after=Bitmap.createBitmap(620,226,Bitmap.Config.ARGB_8888);
++  v.previewGlass(false);v.draw(new Canvas(before));
++  v.previewGlass(true);v.draw(new Canvas(after));
++  assertFalse(before.sameAs(after));
++  p.edit().putInt("ka_"+Frost733.BASE.key(true),73).apply();
++  v.previewGlass(false);after.eraseColor(0);v.draw(new Canvas(after));
++  assertTrue(before.sameAs(after));
++  assertEquals(73,BackgroundMaterial.crystalOpacity(f.c,true));
++  assertEquals(45,BackgroundMaterial.crystalOpacity(f.c,false));
++ }
+ }
