@@ -1,0 +1,220 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ec733edd10dbf58884ae2ce85dc20b86d4ba2a42..0b8ea74d13756528156e6b6bb21ef2c49d1011f5 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 161
+-        versionName = "0.7.34"
++        versionCode = 162
++        versionName = "0.7.35"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+index 4b7237adc527d171da47b2fd10938e06d6643edb..733e88392f42d9f25c673214a7096b940c5f9146 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+@@ -85,14 +85,12 @@ public final class PhraseMemory {
+   // Large histories cannot fit the full index. Warm only exact small ranges
+   // on the opening worker, after any pending request. Never rank partial data.
+   private void warmRecent(SQLiteDatabase db){
++   // The newest links and the most recently used words need not coincide.
++   // Split the same budget between both, even if an old word has many links.
+    Set<String> recent=new LinkedHashSet<>();
+-   try(Cursor c=db.rawQuery("SELECT l.context,l.uses FROM (SELECT word FROM words WHERE last_used>0 "+
+-     "ORDER BY last_used DESC LIMIT 4) r CROSS JOIN links l ON l.word=r.word LIMIT 16",null)){
+-    while(c.moveToNext()&&recent.size()<8){
+-     String context=c.getString(0);
+-     if(c.getLong(1)>=3&&!context.startsWith("#start ")&&!context.startsWith("#draft717:"))recent.add(context);
+-    }
+-   }
++   collect(recent,db,"SELECT context,uses FROM links ORDER BY rowid DESC LIMIT 8",4);
++   collect(recent,db,"SELECT l.context,l.uses FROM (SELECT word FROM words WHERE last_used>0 "+
++     "ORDER BY last_used DESC LIMIT 4) r CROSS JOIN links l ON l.word=r.word LIMIT 16",8);
+    for(String context:recent){
+     try(Cursor c=db.rawQuery("SELECT 1 FROM links WHERE context=? LIMIT 1 OFFSET 32",new String[]{context})){
+      if(c.moveToFirst())continue;
+@@ -100,11 +98,29 @@ public final class PhraseMemory {
+     match(db,context,"");
+    }
+   }
++  private static void collect(Set<String> out,SQLiteDatabase db,String sql,int limit){
++   try(Cursor c=db.rawQuery(sql,null)){
++    while(out.size()<limit&&c.moveToNext()){
++     String context=c.getString(0);
++     if(c.getLong(1)>=3&&!context.startsWith("#start ")&&!context.startsWith("#draft717:"))out.add(context);
++    }
++   }
++  }
+   List<PredictionIndex724.Row> match(SQLiteDatabase db,String context,String prefix){
+    if(context!=null&&contexts!=null&&!contexts.contains(context))return List.of();
+    Range key=new Range(context,prefix);
+    var cached=buckets.get(key);
+-   if(cached!=null||db==null)return cached;
++   if(cached!=null)return cached;
++   // Reuse only a complete range. A full page could hide better matches.
++   if(context!=null&&!prefix.isEmpty()&&prefix.indexOf('\uffff')<0){
++    var all=buckets.get(new Range(context,""));
++    if(all!=null&&all.size()<PredictionIndex724.MAX_MATCHES){
++     List<PredictionIndex724.Row> subset=new ArrayList<>();
++     for(var row:all)if(row.word().startsWith(prefix))subset.add(row);
++     return subset;
++    }
++   }
++   if(db==null)return null;
+    var exact=PredictionIndex724.sql(db,context,prefix);
+    buckets.put(key,exact);
+    return exact;
+@@ -434,7 +450,10 @@ public final class PhraseMemory {
+  private static void rebuildIndex(State s){
+   s.index=null;
+   s.index=PredictionIndex724.load(s.db);
+-  if(s.index==null)s.evidence=new Evidence(s.db);
++  if(s.index==null){
++   s.evidence=new Evidence(s.db);
++   PredictionIndex724.prepareCompletions(s.db);
++  }
+  }
+  private static void deleteAndRebuild(State s,Runnable mutation){
+   s.deleting.incrementAndGet();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java b/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java
+index dc137a970f9c99934d2d61f90a5f8bfc30d40f1d..220b95341093835b992c37071c224c57539823d7 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PredictionIndex724.java
+@@ -13,7 +13,7 @@ final class PredictionIndex724 {
+     // SQLite resolves larger ranges. Keep the work on a reader bounded even for
+     // very common prefixes, and break ties in the same order as the SQL queries.
+     private static final int MAX_SCAN = 256;
+-    private static final int MAX_MATCHES = 32;
++    static final int MAX_MATCHES = 32;
+     record Row(String word, long uses, long last, String display, long confirmations) {}
+     private record Entry(String context, Row row, boolean completion, long total) {}
+     private final Map<String, NavigableMap<String, Row>> links = new HashMap<>();
+@@ -88,10 +88,29 @@ final class PredictionIndex724 {
+         rows.sort(context==null?COMPLETION:FREQUENCY);
+         return rows.subList(0,MAX_MATCHES);
+     }
++    private static final String COMPLETE="(confirmed>=1 OR "+PhraseMemory.MATURE+")";
++    // On large archives, index the shortest global completion in final SQL order.
++    // Built after opening and publishing the recent contexts, never on a keypress.
++    static void prepareCompletions(SQLiteDatabase db){
++        try {
++            // Legacy SQLite (including old test runtimes) lacks expression indexes.
++            try(Cursor c=db.rawQuery("SELECT sqlite_version()",null)){
++                if(!c.moveToFirst())return;
++                String[] version=c.getString(0).split("\\.");
++                if(version[0].equals("3")&&Integer.parseInt(version[1])<9)return;
++            }
++            db.execSQL("CREATE INDEX IF NOT EXISTS completions735 ON words("+
++                "substr(word,1,2),confirmed DESC,uses DESC,word) WHERE "+COMPLETE);
++        } catch(android.database.sqlite.SQLiteException unavailable){
++            // The original word range is still correct without this optional index.
++        }
++    }
+     static List<Row> sql(SQLiteDatabase db,String context,String prefix){
+         String statement=context==null
+-            ? "SELECT word,uses,last_used,"+PhraseMemory.DISPLAY+",confirmed FROM words WHERE word>=? AND word<? AND (confirmed>=1 OR "+PhraseMemory.MATURE+") ORDER BY confirmed DESC,uses DESC,word LIMIT 32"
+-            : "SELECT links.word,links.uses,words.last_used,"+PhraseMemory.DISPLAY+",confirmed FROM (SELECT word,uses FROM links WHERE context=? AND word>=? AND word<? AND uses>=3 ORDER BY uses DESC,word LIMIT 32) links JOIN words ON links.word=words.word ORDER BY links.uses DESC,links.word";
++            ? "SELECT word,uses,last_used,"+PhraseMemory.DISPLAY+",confirmed FROM words WHERE "
++              +(prefix.codePointCount(0,prefix.length())==2?"substr(word,1,2)=?1 AND ":"")
++              +"word>=?1 AND word<?2 AND "+COMPLETE+" ORDER BY confirmed DESC,uses DESC,word LIMIT "+MAX_MATCHES
++            : "SELECT links.word,links.uses,words.last_used,"+PhraseMemory.DISPLAY+",confirmed FROM (SELECT word,uses FROM links WHERE context=? AND word>=? AND word<? AND uses>=3 ORDER BY uses DESC,word LIMIT "+MAX_MATCHES+") links JOIN words ON links.word=words.word ORDER BY links.uses DESC,links.word";
+         String[] args=context==null?new String[]{prefix,prefix+'\uffff'}:new String[]{context,prefix,prefix+'\uffff'};
+         ArrayList<Row> rows=new ArrayList<>();
+         try(Cursor c=db.rawQuery(statement,args)){
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java
+index f250535694deae65eb4d26d72571db075ddf518d..847064ff94132a9ee67bdf5826bd162d36b49af0 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java
+@@ -186,7 +186,10 @@ public class KeyAnt725Test {
+         try{
+             reopenLarge(f);
+             ExecutorService reader=ReflectionHelpers.getStaticField(PhraseMemory.class,"reader");
+-            stall(reader,()->assertEquals(List.of("uscita"),PhraseMemory.keyboardSuggestions("","zona")));
++            stall(reader,()->{
++                assertEquals(List.of("uscita"),PhraseMemory.keyboardSuggestions("","zona"));
++                assertEquals(List.of("uscita"),PhraseMemory.keyboardSuggestions("u","zona"));
++            });
+             PhraseMemory.forget(f.f.ime,"uscita");PhraseMemory.awaitIdle();
+             assertTrue(PhraseMemory.keyboardSuggestions("","zona").isEmpty());
+         }finally{f.close();}
+@@ -197,10 +200,11 @@ public class KeyAnt725Test {
+             reopenLarge(f);
+             ExecutorService reader=ReflectionHelpers.getStaticField(PhraseMemory.class,"reader");
+             List<List<String>> results=new ArrayList<>();
+-            Runnable refresh=()->results.add(PhraseMemory.keyboardSuggestions("u","zona"));
++            // Two letters also need global evidence, so this still exercises a genuine miss.
++            Runnable refresh=()->results.add(PhraseMemory.keyboardSuggestions("us","zona"));
+             PhraseMemory.onEditor(refresh);
+             stall(reader,()->{
+-                for(int n=0;n<6;n++)assertTrue(PhraseMemory.keyboardSuggestions("u","zona").isEmpty());
++                for(int n=0;n<6;n++)assertTrue(PhraseMemory.keyboardSuggestions("us","zona").isEmpty());
+             });
+             Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+             assertEquals(List.of(List.of("uscita")),results);
+@@ -242,4 +246,62 @@ public class KeyAnt725Test {
+             java.lang.ref.Reference.reachabilityFence(refresh);
+         }finally{PhraseMemory.onEditor(null);f.close();}
+     }
++
++    @Test public void incompleteContextMustGoBackToSqlForRarePrefix() throws Exception {
++        KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
++        try{
++            reopenLarge(f);
++            ExecutorService worker=ReflectionHelpers.getStaticField(PhraseMemory.class,"worker");
++            worker.submit(()->db().execSQL("INSERT INTO links(context,word,uses) "+
++                "SELECT 'zona',word,99 FROM words WHERE word LIKE 'st%' LIMIT 40")).get(10,TimeUnit.SECONDS);
++            PhraseMemory.onProcessTermination();
++            PhraseMemory.init(f.f.ime);PhraseMemory.awaitIdle();
++            var common=PhraseMemory.keyboardSuggestions("","zona");
++            assertEquals(3,common.size());
++            // Use an unscoped editor so a second local link cannot rescue a truncated group.
++            f.f.settings("another.chat",1,0,false);
++            var unscoped=PhraseMemory.keyboardSuggestions("","zona");
++            assertEquals(3,unscoped.size());
++            assertFalse(unscoped.contains("uscita"));
++            assertEquals(List.of("uscita"),PhraseMemory.keyboardSuggestions("u","zona"));
++            assertTrue(PhraseMemory.keyboardSuggestions("v","zona").isEmpty());
++        }finally{f.close();}
++    }
++    @Test @SQLiteMode(SQLiteMode.Mode.NATIVE)
++    public void nativePrefixIndexKeepsExactTop32AndTracksWrites() throws Exception {
++        KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
++        try{
++            ExecutorService worker=ReflectionHelpers.getStaticField(PhraseMemory.class,"worker");
++            worker.submit(()->{
++                SQLiteDatabase sql=db();
++                sql.execSQL("WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<50000) "+
++                    "INSERT INTO words(word,display,uses,confirmed,days,contexts) "+
++                    "SELECT 'ab'||i,'Ab'||i,i%19,i%4,i%5,i%6 FROM seq");
++                sql.execSQL("INSERT INTO words(word,display,uses,confirmed) VALUES "+
++                    "('èccomi','Èccomi',6,2),('àlbero','Àlbero',1,0),('ab','AB',1,8)");
++                List<String> prefixes=List.of("ab","ab7","ab41","èc","àl","zz");
++                var reference=new ArrayList<List<PredictionIndex724.Row>>();
++                for(String prefix:prefixes)reference.add(originalCompletions(sql,prefix));
++                PredictionIndex724.prepareCompletions(sql);
++                try(var c=sql.rawQuery("SELECT name FROM sqlite_master WHERE name='completions735'",null)){
++                    assertTrue(c.moveToFirst());
++                }
++                for(int i=0;i<prefixes.size();i++)
++                    assertEquals(reference.get(i),PredictionIndex724.sql(sql,null,prefixes.get(i)));
++                sql.execSQL("UPDATE words SET confirmed=90 WHERE word='ab999'");
++                assertEquals("ab999",PredictionIndex724.sql(sql,null,"ab").get(0).word());
++                sql.execSQL("DELETE FROM words WHERE word='ab999'");
++                assertEquals(originalCompletions(sql,"ab"),PredictionIndex724.sql(sql,null,"ab"));
++            }).get(60,TimeUnit.SECONDS);
++        }finally{f.close();}
++    }
++    private static List<PredictionIndex724.Row> originalCompletions(SQLiteDatabase sql,String prefix){
++        var rows=new ArrayList<PredictionIndex724.Row>();
++        try(var c=sql.rawQuery("SELECT word,uses,last_used,"+PhraseMemory.DISPLAY+",confirmed FROM words "+
++                "WHERE word>=? AND word<? AND (confirmed>=1 OR "+PhraseMemory.MATURE+") "+
++                "ORDER BY confirmed DESC,uses DESC,word LIMIT 32",new String[]{prefix,prefix+'\uffff'})){
++            while(c.moveToNext())rows.add(new PredictionIndex724.Row(c.getString(0),c.getLong(1),c.getLong(2),c.getString(3),c.getLong(4)));
++        }
++        return rows;
++    }
+ }

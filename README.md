@@ -1,3 +1,19 @@
+# KeyAnt 0.7.35
+
+**[Scarica KeyAnt 0.7.35 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.35/KeyAnt-0.7.35.apk)**
+
+Installa sopra la 0.7.34. L’ottimizzazione è automatica e conserva dizionario, temi e impostazioni.
+
+- Con archivi grandi, KeyAnt prepara in anticipo fino a otto contesti recenti e riutilizza le risposte complete mentre scrivi o cancelli.
+- Un indice locale velocizza i completamenti di due caratteri. Si prepara in background e occupa spazio aggiuntivo nei grandi archivi.
+- Il limite di attesa resta di 40 ms. Se il database è ancora in apertura, la barra può aggiornarsi in seguito solo per la richiesta ancora valida.
+
+Nelle simulazioni con 50.000 parole, su 1.000 richieste le risposte al primo tentativo sono salite da 668 a 886 sul banco originale e da 765 a 950 con SQLite nativo. Nessuna risposta attesa persa. Tempi e percentuali dipendono dal carico e dal dispositivo.
+
+[Prove e continuità](docs/CONTINUITA-0.7.35.md) · [Test](docs/TEST-0.7.35.json) · [Firma e integrità](releases/KeyAnt-0.7.35.json) · [Patch dalla 0.7.34](patches/KeyAnt-0.7.35-da-0.7.34.patch)
+
+---
+
 # KeyAnt 0.7.34
 
 **[Scarica KeyAnt 0.7.34 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.34/KeyAnt-0.7.34.apk)**
