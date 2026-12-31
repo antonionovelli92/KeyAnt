@@ -27,3 +27,7 @@ La selezione Gradle ha superato 232 metodi su 27 classi. Comprende 1.728 disegni
 ## Riproduzione
 
 Applicare la [patch](../patches/KeyAnt-0.7.32-da-0.7.31.patch) alla 0.7.31 pulita o eseguire `python tools/restore_0732.py KeyAnt-0.6.97-sorgenti.zip ricostruzione` con [l’archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Ripristino verificato fino all’albero `196e070ad8e65f3ec983584dbd04f04052e9d0e8`. Seguire le [istruzioni di build](CONTINUITA-0.7.19.md), con gradle/keyant-0730.gradle e il parametro -PkeyantTestClasses del rapporto. La chiave di firma resta esterna.
+
+## Distribuzione verificata
+
+Pubblicata su GitHub Releases con tag v0.7.32. Download integrale dal link diretto in apertura con curl senza credenziali né cookie e solo redirect HTTPS. HTTP 200, 229.335.734 byte e SHA-256 identici all’APK firmato locale. Verificati pacchetto it.keyant.keyboard, versione 0.7.32 (159), allineamento a 16 KB, firma v2/v3 e stesso certificato della 0.7.31. Prova fisica sul Fold ancora da eseguire. Verificare su fotografie e applicazioni uniformi il profilo Liquid Glass prima di decidere se adottarlo come predefinito.
