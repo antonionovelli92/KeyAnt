@@ -1,3 +1,17 @@
+# KeyAnt 0.7.39
+
+**[Scarica KeyAnt 0.7.39 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.39/KeyAnt-0.7.39.apk)**
+
+Versione di prova. La stabile resta la 0.7.38. Le raffiche con una pausa di 45 ms hanno dato meno fotogrammi in ritardo, quelle senza attese ne hanno dati di più.
+
+Con Koi il fondale continua fra le due metà della tastiera anche durante il gesto di apertura e chiusura. Se hai richiesto il centro trasparente, l’apertura torna a fine movimento. Su Android 10 e successivi con accelerazione grafica il fondale statico viene riutilizzato. Carpe e onde mantengono il proprio movimento. La lettura dei colori dei tasti evita di copiare tutte le preferenze durante il disegno. Le misure si calcolano una sola volta per gruppo di tasti in ogni fotogramma.
+
+In **Aspetto → Pillole → Pillole delle azioni** scegli **Classica** (iniziale) o **Liquid Glass**. Tocca il comando sotto l’anteprima per alternare promemoria, evento e telefonata. Puoi scegliere anche la luce e il Pulse delle azioni. Di base la luce segue le altre pillole. Velocità e intensità restano comuni. Trovi i colori delle singole funzioni in **Azioni dalla frase → Colori indipendenti dal tema**. Le impostazioni della superficie di Incolla restano separate. La lente può campionare solo i fondi illustrati della tastiera. Nessun nuovo permesso.
+
+[Prove e continuità](docs/CONTINUITA-0.7.39.md) · [Test](docs/TEST-0.7.39.json) · [Firma e integrità](releases/KeyAnt-0.7.39.json) · [Patch dalla 0.7.38](patches/KeyAnt-0.7.39-da-0.7.38.patch)
+
+---
+
 # KeyAnt 0.7.38
 
 **[Scarica KeyAnt 0.7.38 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.38/KeyAnt-0.7.38.apk)**
