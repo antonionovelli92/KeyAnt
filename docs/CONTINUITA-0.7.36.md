@@ -28,3 +28,5 @@ Applicare la [patch](../patches/KeyAnt-0.7.36-da-0.7.35.patch) alla 0.7.35 pulit
 ## Consegna
 
 APK firmato del pacchetto it.keyant.keyboard, versione 0.7.36 (163). Verificati integrità ZIP, allineamento a 16 KB e certificato compatibile con la 0.7.35. [Impronte del pacchetto](../releases/KeyAnt-0.7.36.json).
+
+Pubblicata su GitHub Releases con tag v0.7.36. Download integrale dal link diretto in apertura tramite curl, senza login o cookie, seguendo solo redirect HTTPS. HTTP 200, 229.352.118 byte, SHA-256 `395f54eede38a778b14c7642fed1de86b738a0cf3d1aac2fb5897a27a7221c32`, dimensione e impronta identiche all’APK firmato locale. Verificati pacchetto, versione, firma v2/v3 con lo stesso certificato della 0.7.35 e allineamento a 16 KB. Installazione sul telefono non verificata.
