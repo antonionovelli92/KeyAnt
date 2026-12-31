@@ -44,3 +44,7 @@ In una barra che cambia mentre si scrive, tenere fisso il bersaglio del tocco è
 | [Expressive Keyboard](https://github.com/kotlalipopus/Expressive-Keyboard) | Famiglie grafiche e gruppi di comandi visivi. | Confrontare una risposta elastica delle sole sagome nei profili chiaro e scuro. |
 
 Sono ipotesi da collaudare. Nessun modulo di terze parti è stato incluso. Prima di introdurre un gesto controllare i conflitti con la selezione del testo, la navigazione e le funzioni di accessibilità.
+
+## Distribuzione verificata
+
+Pubblicata su GitHub Releases con tag v0.7.33. Download integrale dal link diretto in apertura con curl senza credenziali né cookie e solo redirect HTTPS. HTTP 200, 229.343.926 byte e SHA-256 identici all’APK firmato locale. Verificati pacchetto it.keyant.keyboard, versione 0.7.33 (160), allineamento a 16 KB, firma v2/v3 e stesso certificato della 0.7.32. Prova fisica sul Fold ancora da eseguire. Verificare sul Fold la digitazione rapida e i due profili indipendenti in Liquid Glass.
