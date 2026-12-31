@@ -1,0 +1,431 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ad3da7e7d91e0a73b7b4978389663b8385976731..3de446a090303e712bdc25e613963b629437621a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 166
+-        versionName = "0.7.39"
++        versionCode = 167
++        versionName = "0.7.40"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java b/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1f777004d4c68df738914bab9688dfeadca08e85
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java
+@@ -0,0 +1,67 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.latin;
++
++/**
++ * Editor callbacks can lag behind several setComposingText calls. In particular,
++ * typing and then deleting reverses the direction of the cursor, so a check
++ * based on "between the previous and current cursor" is not sufficient.
++ * Remember only endpoints and composing ranges, never the entered text.
++ * Used on the input thread. A selection or unexpected edit drops the history.
++ */
++final class CompositionAcks {
++    private static final int CAPACITY = 32;
++    private static final long MAX_AGE_MS = 750;
++    private final int[] ends = new int[CAPACITY];
++    private final int[] starts = new int[CAPACITY];
++    private final long[] times = new long[CAPACITY];
++    private int first, count, previous;
++
++    void clear() {
++        first = count = 0;
++    }
++
++    private int index(int offset) {
++        return (first + offset) % CAPACITY;
++    }
++
++    void record(int from, int to, int length, long now) {
++        if (from < 0 || to < length || length < 0) {
++            clear();
++            return;
++        }
++        if (count > 0 && (now - times[first] > MAX_AGE_MS
++                || ends[index(count - 1)] != from)) clear();
++        if (from == to) return;
++        if (count == CAPACITY) consume(1);
++        if (count == 0) previous = from;
++        int slot = index(count++);
++        ends[slot] = to;
++        starts[slot] = length == 0 ? -1 : to - length;
++        times[slot] = now;
++    }
++
++    private void consume(int n) {
++        previous = ends[index(n - 1)];
++        first = index(n);
++        count -= n;
++    }
++
++    boolean acknowledge(int old, int cursor, int start, int end, int expected, long now) {
++        if (count == 0) return false;
++        if (old == previous && expected == ends[index(count - 1)]
++                && now - times[first] <= MAX_AGE_MS) {
++            // Callbacks can be coalesced. Never accept a real cursor movement
++            // inside a word: an acknowledged composition ends at its cursor.
++            for (int i = 0; i < count; i++) {
++                int slot = index(i);
++                if (ends[slot] == cursor && starts[slot] == start
++                        && end == (start < 0 ? -1 : cursor)) {
++                    consume(i + 1);
++                    return true;
++                }
++            }
++        }
++        clear();
++        return false;
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java b/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
+index f431c24c13ff3c6de44f3af50d73966908dbfb78..272589a926ffb944a672f85b5c8d13d4f2d6da49 100644
+--- a/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
++++ b/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
+@@ -98,7 +98,9 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+      * It's not really the selection start position: the selection start may not be there yet, and
+      * in some cases, it may never arrive there.
+      */
+-    private int mExpectedSelStart = INVALID_CURSOR_POSITION; // in chars, not code points
++    private int mExpectedSelStart = INVALID_CURSOR_POSITION;
++    private final CompositionAcks compositionAcks = new CompositionAcks();
++    private long lastCompositionMs = -1000; // in chars, not code points
+     /**
+      * The expected selection end.  Only differs from mExpectedSelStart if a non-empty selection is
+      * expected.  The same caveats as mExpectedSelStart apply.
+@@ -155,6 +157,8 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+     }
+ 
+     public void onStartInput() {
++        lastCompositionMs = -1000;
++        compositionAcks.clear();
+         mLastSlowInputConnectionTime = -SLOW_INPUTCONNECTION_PERSIST_MS;
+     }
+ 
+@@ -259,6 +263,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+      * @return true if successful
+      */
+     private boolean reloadTextCache() {
++        compositionAcks.clear();
+         mCommittedTextBeforeComposingText.setLength(0);
+         // Clearing composing text was not in original AOSP and OpenBoard, but why? should actually
+         // be necessary when reloading text. Only when called by setSelection, mComposingText isn't
+@@ -301,6 +306,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+     }
+ 
+     public void finishComposingText() {
++        compositionAcks.clear();
+         if (DEBUG_BATCH_NESTING) checkBatchEdit();
+         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
+         // TODO: this is not correct! The cursor is not necessarily after the composing text.
+@@ -332,6 +338,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+         // TODO: the following is exceedingly error-prone. Right now when the cursor is in the
+         //  middle of the composing word mComposingText only holds the part of the composing text
+         //  that is before the cursor, so this actually works, but it's terribly confusing. Fix this.
++        final int from = hasSelection() ? -1 : mExpectedSelStart;
+         mExpectedSelStart += text.length() - mComposingText.length();
+         mExpectedSelEnd = mExpectedSelStart;
+         mComposingText.setLength(0);
+@@ -357,7 +364,12 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+                     }
+                 }
+             }
+-            mIC.commitText(mTempObjectForCommitText, newCursorPosition);
++            boolean committed = mIC.commitText(mTempObjectForCommitText, newCursorPosition);
++            if (committed && text.length() == 0 && newCursorPosition == 1) {
++                compositionAcks.record(from, mExpectedSelStart, 0, SystemClock.uptimeMillis());
++            } else {
++                compositionAcks.clear();
++            }
+         }
+     }
+ 
+@@ -572,6 +584,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+     }
+ 
+     public void deleteTextBeforeCursor(final int beforeLength) {
++        compositionAcks.clear();
+         if (DEBUG_BATCH_NESTING) checkBatchEdit();
+         // TODO: the following is incorrect if the cursor is not immediately after the composition.
+         //  Right now we never come here in this case because we reset the composing state before we
+@@ -668,6 +681,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+     }
+ 
+     public void setComposingRegion(final int start, final int end) {
++        compositionAcks.clear();
+         if (DEBUG_BATCH_NESTING) checkBatchEdit();
+         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
+         final int moveBy = mExpectedSelStart - start; // determine now, as mExpectedSelStart may change in getTextBeforeCursor
+@@ -698,6 +712,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+     public boolean setComposingText(final CharSequence text, final int newCursorPosition) {
+         if (DEBUG_BATCH_NESTING) checkBatchEdit();
+         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
++        final int from = hasSelection() ? -1 : mExpectedSelStart;
+         mExpectedSelStart += text.length() - mComposingText.length();
+         mExpectedSelEnd = mExpectedSelStart;
+         mComposingText.setLength(0);
+@@ -707,7 +722,13 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+         if (isConnected()) {
+             if (DebugFlags.DEBUG_ENABLED)
+                 Log.d(TAG, "setting composing text of length "+text.length()); // don't log actual text
+-            mIC.setComposingText(text, newCursorPosition);
++            if (mIC.setComposingText(text, newCursorPosition) && newCursorPosition == 1) {
++                lastCompositionMs = SystemClock.uptimeMillis();
++                compositionAcks.record(from, mExpectedSelStart, text.length(), lastCompositionMs);
++            } else {
++                lastCompositionMs = -1000;
++                compositionAcks.clear();
++            }
+             if (!Settings.getValues().mInputAttributes.mShouldShowSuggestions && text.length() > 0) {
+                 // We have a field that disables suggestions, but still committed text is set.
+                 // This might lead to weird bugs (e.g. https://github.com/Helium314/HeliBoard/issues/225), so better do
+@@ -833,6 +854,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+         // text should never be null, but just in case, it's better to insert nothing than to crash
+         if (null == text) text = "";
+         mCommittedTextBeforeComposingText.append(text);
++        compositionAcks.clear();
+         mExpectedSelStart += text.length() - mComposingText.length();
+         mExpectedSelEnd = mExpectedSelStart;
+         mComposingText.setLength(0);
+@@ -1003,6 +1025,12 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+      */
+     public boolean isBelatedExpectedUpdate(final int oldSelStart, final int newSelStart,
+             final int oldSelEnd, final int newSelEnd, final int composingSpanStart, final int composingSpanEnd) {
++        if (hasSelection() || oldSelStart != oldSelEnd || newSelStart != newSelEnd) {
++            compositionAcks.clear();
++        } else if (compositionAcks.acknowledge(oldSelStart, newSelStart,
++                composingSpanStart, composingSpanEnd, mExpectedSelStart, SystemClock.uptimeMillis())) {
++            return true;
++        }
+         // This update is "belated" if we are expecting it. That is, mExpectedSelStart and
+         // mExpectedSelEnd match the new values that the TextView is updating TO.
+         if (mExpectedSelStart == newSelStart && mExpectedSelEnd == newSelEnd) {
+@@ -1170,6 +1198,15 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+         return mExpectedSelEnd;
+     }
+ 
++    // Only skip a synchronous editor round trip during a fresh, matching
++    // composition. A known selection, stale cache or different editor wins.
++    public boolean isRecentComposition(final String word) {
++        return !hasSelection() && mExpectedSelStart >= word.length() && !word.isEmpty()
++                && word.contentEquals(mComposingText) && isConnected()
++                && mParent.getCurrentInputConnection() == mIC
++                && SystemClock.uptimeMillis() - lastCompositionMs <= 180;
++    }
++
+     /** Replace the actual selected range atomically; do not collapse it before deleting. */
+     public boolean deleteSelectedText() {
+         mIC = mParent.getCurrentInputConnection();
+diff --git a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+index 35ea95a37511956ee4a74d880fc3d6ad7fe806a2..df09dcd3616cd6370e77206e16d054cb643d3ee3 100644
+--- a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
++++ b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+@@ -497,6 +497,8 @@ public final class InputLogic {
+         // Try to record the word being corrected when the user enters a word character or
+         // the backspace key.
+         if (!mConnection.hasSlowInputConnection() && !mWordComposer.isComposingWord()
++                && !(processedEvent.getKeyCode() == KeyCode.DELETE
++                    && mConnection.getExpectedSelectionStart() == 0)
+                 && (settingsValues.isWordCodePoint(processedEvent.getCodePoint())
+                     || processedEvent.getKeyCode() == KeyCode.DELETE)
+                 ) {
+@@ -1064,9 +1066,9 @@ public final class InputLogic {
+         // TODO: Cache the text after the cursor so we don't need to go to the InputConnection
+         // each time. We are already doing this for getTextBeforeCursor().
+                 (!settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
++                        || isCursorAtStartOrAfterSeparator(settingsValues)
+                         || !mConnection.isCursorTouchingWord(settingsValues.mSpacingAndPunctuations,
+-                                !mConnection.hasSlowInputConnection() /* checkTextAfter */)
+-                        || isCursorAtStartOrAfterSeparator(settingsValues))) {
++                                !mConnection.hasSlowInputConnection() /* checkTextAfter */))) {
+             // Reset entirely the composing state anyway, then start composing a new word unless
+             // the character is a word connector. The idea here is, word connectors are not
+             // separators and they should be treated as normal characters, except in the first
+@@ -1289,7 +1291,10 @@ public final class InputLogic {
+             }
+         }
+         contextCorrected=contextOriginal=null;contextCursor=-1;
+-        if (mConnection.deleteSelectedText()) {
++        final boolean editingTail = mWordComposer.isComposingWord()
++                && !mWordComposer.isBatchMode() && !mWordComposer.isCursorFrontOrMiddleOfComposingWord()
++                && mConnection.isRecentComposition(mWordComposer.getTypedWord());
++        if (!editingTail && mConnection.deleteSelectedText()) {
+             resetComposingState(true);
+             mEnteredText = null;
+             mWordBeingCorrectedByCursor = null;
+diff --git a/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java b/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..42f48cb5fd544712ebb3e7e580189541874e35bc
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java
+@@ -0,0 +1,80 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.latin;
++
++import org.junit.Test;
++import static org.junit.Assert.*;
++
++public class CompositionAcksTest {
++    @Test public void delayedReversalAtArbitraryOffsets() {
++        int[] pattern = {1,2,3,4,3,2,3,4,3,2,1,0};
++        CompositionAcks a = new CompositionAcks();
++        for (int n=0; n<10000; n++) {
++            int start=n%2==0?0:n*17;
++            int last=start;
++            for (int len : pattern) {
++                a.record(last, start+len, len, 1000);
++                last=start+len;
++            }
++            for (int len : pattern) {
++                assertTrue(a.acknowledge(last, start+len, len==0?-1:start,
++                        len==0?-1:start+len, start, 1250));
++                last=start+len;
++            }
++            assertFalse(a.acknowledge(start,start+1,start,start+1,start,1300));
++        }
++    }
++
++    @Test public void delayedBeforeBackspaceAndAfterTypingAgain() {
++        CompositionAcks a = new CompositionAcks();
++        a.record(2,3,3,1);
++        a.record(3,4,4,10);
++        a.record(4,3,3,40);
++        assertTrue(a.acknowledge(2,3,0,3,3,240));
++        assertTrue(a.acknowledge(3,4,0,4,3,241));
++        a.record(3,2,2,242);
++        a.record(2,3,3,243);
++        assertTrue(a.acknowledge(4,3,0,3,3,244));
++        assertTrue(a.acknowledge(3,2,0,2,3,245));
++        assertTrue(a.acknowledge(2,3,0,3,3,246));
++    }
++
++    @Test public void coalescedCallbacksAndUnicode() {
++        CompositionAcks a = new CompositionAcks();
++        a.record(6,8,2,100);
++        a.record(8,9,3,105);
++        a.record(9,8,2,106);
++        assertTrue(a.acknowledge(6,9,6,9,8,110));
++        assertTrue(a.acknowledge(9,8,6,8,8,115));
++    }
++
++    @Test public void unknownRangeDoesNotSwallowRealMovements() {
++        for (int[] bad : new int[][]{{4,3,0,4},{4,3,-1,-1},{4,3,1,3},{4,1,0,1},{5,3,0,3}}) {
++            CompositionAcks a = new CompositionAcks();
++            a.record(4,3,3,10);
++            a.record(3,2,2,20);
++            assertFalse(a.acknowledge(bad[0],bad[1],bad[2],bad[3],2,30));
++            assertFalse(a.acknowledge(4,3,0,3,2,31));
++        }
++    }
++
++    @Test public void dropsExpiredDiscontinuousAndCrossEditorState() {
++        CompositionAcks a = new CompositionAcks();
++        a.record(4,3,3,1);
++        assertFalse(a.acknowledge(4,3,0,3,3,900));
++        a.record(4,3,3,910);
++        a.clear();
++        assertFalse(a.acknowledge(4,3,0,3,3,920));
++        a.record(4,3,3,930);
++        a.record(20,21,1,940);
++        assertTrue(a.acknowledge(20,21,20,21,21,950));
++        a.record(-1,1,1,960);
++        assertFalse(a.acknowledge(-1,1,0,1,1,970));
++    }
++
++    @Test public void longBurstsEvictOldOffsetsAndAcceptLatest() {
++        CompositionAcks a = new CompositionAcks();
++        for (int i=0;i<1000;i++) a.record(i,i+1,i+1,500);
++        assertTrue(a.acknowledge(968,1000,0,1000,1000,510));
++        assertFalse(a.acknowledge(0,1,0,1,1000,511));
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/latin/EditorBurst740Test.java b/app/src/test/java/helium314/keyboard/latin/EditorBurst740Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..38beaae01dd8fffed119456da3066b636ed91dcf
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/latin/EditorBurst740Test.java
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.latin;
++
++import android.inputmethodservice.InputMethodService;
++import android.view.inputmethod.EditorInfo;
++import android.view.inputmethod.InputConnection;
++import android.widget.EditText;
++import helium314.keyboard.ShadowInputMethodManager2;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.RuntimeEnvironment;
++import org.robolectric.annotation.Config;
++import org.robolectric.util.ReflectionHelpers;
++
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35, shadows={ShadowInputMethodManager2.class})
++public class EditorBurst740Test {
++    @Test public void actualSelectionsInBothDirectionsReplaceOnlyTheRange() {
++        for (boolean reverse : new boolean[]{true,false}) {
++            InputMethodService ime = mock(InputMethodService.class);
++            EditText field = new EditText(RuntimeEnvironment.getApplication());
++            field.setText("alfa beta gamma");
++            InputConnection editor = field.onCreateInputConnection(new EditorInfo());
++            when(ime.getCurrentInputConnection()).thenReturn(editor);
++            RichInputConnection c = new RichInputConnection(ime);
++            int start = reverse ? 9 : 5, end = reverse ? 5 : 9;
++            assertTrue(editor.setSelection(start,end));
++            c.noteExternalSelection(start,end);
++            assertFalse(c.isRecentComposition("beta"));
++            assertTrue(c.deleteSelectedText());
++            assertEquals("alfa  gamma",field.getText().toString());
++            assertTrue(editor.commitText("x",1));
++            assertEquals("alfa x gamma",field.getText().toString());
++        }
++    }
++
++    @Test public void freshCompositionCannotCarryAcrossFieldsOrRestarts() {
++        InputMethodService ime = mock(InputMethodService.class);
++        InputConnection editor = mock(InputConnection.class);
++        when(ime.getCurrentInputConnection()).thenReturn(editor);
++        RichInputConnection c = new RichInputConnection(ime);
++        c.noteExternalSelection(4,4);
++        StringBuilder chars = ReflectionHelpers.getField(c,"mComposingText");
++        chars.append("test");
++        assertFalse(c.isRecentComposition("test"));
++        ReflectionHelpers.setField(c,"lastCompositionMs",android.os.SystemClock.uptimeMillis());
++        assertTrue(c.isRecentComposition("test"));
++        assertFalse(c.isRecentComposition("altro"));
++        InputConnection other = mock(InputConnection.class);
++        when(ime.getCurrentInputConnection()).thenReturn(other);
++        assertFalse(c.isRecentComposition("test"));
++        when(ime.getCurrentInputConnection()).thenReturn(editor);
++        c.onStartInput();
++        assertFalse(c.isRecentComposition("test"));
++    }
++
++    @Test public void rangeOrRestartDropsPendingConfirmations() {
++        RichInputConnection c = new RichInputConnection(mock(InputMethodService.class));
++        CompositionAcks q = ReflectionHelpers.getField(c,"compositionAcks");
++        ReflectionHelpers.setField(c,"mExpectedSelStart",3);
++        ReflectionHelpers.setField(c,"mExpectedSelEnd",3);
++        long now = android.os.SystemClock.uptimeMillis();
++        q.record(3,4,4,now);
++        q.record(4,3,3,now);
++        assertTrue(c.isBelatedExpectedUpdate(3,4,3,4,0,4));
++        assertFalse(c.isBelatedExpectedUpdate(3,2,3,4,0,4));
++        q.record(3,4,4,now);
++        q.record(4,3,3,now);
++        c.onStartInput();
++        assertFalse(c.isBelatedExpectedUpdate(3,4,3,4,0,4));
++    }
++}

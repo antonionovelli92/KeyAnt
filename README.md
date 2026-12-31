@@ -1,3 +1,15 @@
+# KeyAnt 0.7.40
+
+**[Scarica KeyAnt 0.7.40 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.40/KeyAnt-0.7.40.apk)**
+
+Correzione per la scrittura veloce quando si cancella parte di una parola e si ricomincia subito a digitare. KeyAnt riconosce le conferme in ritardo dell’app e riduce le attese sul tasto Cancella. Restano invariati Koi, le altre animazioni, le pillole e i temi.
+
+In 18 raffiche senza pause aggiunte, nella ricerca delle impostazioni su emulatore Android 16 a 60 Hz i fotogrammi in ritardo sono passati da 371/4773 (7,77%) a 106/4797 (2,21%). Il campo è tornato vuoto dopo ognuna delle tre serie. Il risultato sul Fold fisico a 120 Hz resta da verificare.
+
+[Prove e continuità](docs/CONTINUITA-0.7.40.md) · [Test](docs/TEST-0.7.40.json) · [Firma e integrità](releases/KeyAnt-0.7.40.json) · [Patch dalla 0.7.39](patches/KeyAnt-0.7.40-da-0.7.39.patch)
+
+---
+
 # KeyAnt 0.7.39
 
 **[Scarica KeyAnt 0.7.39 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.39/KeyAnt-0.7.39.apk)**
