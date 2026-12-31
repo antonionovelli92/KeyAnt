@@ -1,3 +1,17 @@
+# KeyAnt 0.7.30
+
+**[Scarica KeyAnt 0.7.30 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.30/KeyAnt-0.7.30.apk)**
+
+Installa l’aggiornamento sopra la versione precedente. Nel tema **iOS Liquid Glass**, scegli **Sfondo e trasparenza → Livello del fondo → Liquid Glass · Prisma**.
+
+Quando i tasti e la foto dietro la tastiera hanno lo stesso grigio, un filo di luce in alto e un’ombra in basso aiutano a distinguere ogni tasto. Il riflesso si attenua durante la pressione. Il centro resta trasparente come nella versione precedente. Sulla Home si conserva il fondo originale. Aurora è invariata.
+
+Regola **Riflessi di Prisma** per variare l’intensità sul fondo e sui tasti. Il valore predefinito è 75%. A zero si disattivano entrambi i riflessi. I valori personali di opacità e sfocatura restano salvati.
+
+[Prove e continuità](docs/CONTINUITA-0.7.30.md) · [Test](docs/TEST-0.7.30.json) · [Firma e integrità](releases/KeyAnt-0.7.30.json) · [Patch dalla 0.7.29](patches/KeyAnt-0.7.30-da-0.7.29.patch)
+
+---
+
 # KeyAnt 0.7.29
 
 **[Scarica KeyAnt 0.7.29 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.29/KeyAnt-0.7.29.apk)**

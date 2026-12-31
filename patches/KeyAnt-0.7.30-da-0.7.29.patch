@@ -1,0 +1,304 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 420f22501c1e587967eb18fc6a6c59a10687a0ee..887b03e8b4a15a1c69df32b1724e53aa0893cfed 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 156
+-        versionName = "0.7.29"
++        versionCode = 157
++        versionName = "0.7.30"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+index b0e51aff024dd894ff750735ee5c455aef10b4dd..4826e53ebe9ea2fc88de849c79fc9298b53634f0 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+@@ -17,6 +17,9 @@ public final class LiquidMaterial {
+   return Math.round(2.55f*Math.max(15,Math.min(100,prefs.getInt(pair,old))));
+  }
+  static boolean prismCaps(){return prefs!=null&&!OpaqueMode660.enabled()&&BackgroundMaterial.prism(prefs);}
++ static int prismRelief(){
++  return prismCaps()?Math.max(0,Math.min(100,setting("prism_relief728",75))):0;
++ }
+  static boolean lightCaps(){
+   if(prefs==null||OpaqueMode660.enabled())return false;
+   if(BackgroundMaterial.prism(prefs))return true;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java b/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..06b04e12d241a81e38cc46fadc88f7e6d6dbf3b7
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java
+@@ -0,0 +1,49 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++
++/** Two opposing light cues keep the edge visible even on a matching grey.
++ * The clear middle transmits the unchanged face. Never read the editor surface.
++ */
++final class PrismEdge730 {
++    private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Matrix transform = new Matrix();
++    private final RectF inset = new RectF();
++    private final LinearGradient roll = new LinearGradient(0,0,0,1,
++            new int[]{0x39ffffff,0x12ffffff,0x00ffffff,0x000a0b16,0x190a0b16,0x390a0b16},
++            new float[]{0,.085f,.28f,.61f,.90f,1}, Shader.TileMode.CLAMP);
++    private final LinearGradient rim = new LinearGradient(0,0,0,1,
++            new int[]{0x99ffffff,0x52ffffff,0x24ffffff,0x16ffffff,0x36070b18,0x75070b18},
++            new float[]{0,.07f,.27f,.52f,.8f,1}, Shader.TileMode.CLAMP);
++    private float top, height;
++
++    void draw(Canvas canvas, RectF face, float radius, float unit, boolean night,
++              int capAlpha, int relief, float down) {
++        if (face.width()<4 || face.height()<4) return;
++        // Reuse the same vertical falloff on letters, Shift and the space bar.
++        if (top!=face.top || height!=face.height()) {
++            top=face.top;
++            height=face.height();
++            transform.setScale(1,height);
++            transform.postTranslate(0,top);
++            roll.setLocalMatrix(transform);
++            rim.setLocalMatrix(transform);
++        }
++        float weight=relief*.01f*Math.min(1f,capAlpha/160f)*(1f-.48f*down);
++        brush.setStyle(Paint.Style.FILL);
++        brush.setShader(roll);
++        brush.setAlpha(Math.round(weight*(night?255:168)));
++        canvas.drawRoundRect(face,radius,radius,brush);
++        // Straddle the silhouette slightly for contact against light surfaces.
++        float width=Math.max(1f,unit*.85f);
++        float shift=width*.20f;
++        inset.set(face);
++        inset.inset(shift,shift);
++        brush.setStyle(Paint.Style.STROKE);
++        brush.setStrokeWidth(width);
++        brush.setShader(rim);
++        brush.setAlpha(Math.round(weight*(night?255:205)));
++        canvas.drawRoundRect(inset,radius-shift,radius-shift,brush);
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+index 9008c34323f5796c53029fb1f0d5cb38a8f46e84..d04c7428fcf7dad51c0df88e0959adfb9bf96dee 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+@@ -125,6 +125,7 @@ public final class ReferenceCollection691 {
+    Bitmap tile=Bitmap.createBitmap(pixels,n,n,Bitmap.Config.ARGB_8888);shader=new BitmapShader(tile,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);pillows.put(color,shader);return shader;
+   }
+   private BitmapShader weave;
++  private PrismEdge730 prismEdge;
+   private final SpecialCaps720 special=new SpecialCaps720();
+   public void detail(Canvas c,String id,float w,float h,int kind,float press,int color){
+    if(SpecialCaps720.special(id))return;
+@@ -159,7 +160,13 @@ public final class ReferenceCollection691 {
+     if(kind==3){base=original?(night?0xff979ecb:0xff007aff):color;alpha=Math.max(192,alpha);}
+     p.setColor(ToolSurface.mix(base,night?0xff9297b6:0xffced6e3,.48f*down));
+     p.setAlpha(alpha+Math.round((255-alpha)*.42f*down));
+-    c.drawRoundRect(r,radius,radius,p);p.setAlpha(255);return;
++    c.drawRoundRect(r,radius,radius,p);p.setAlpha(255);
++    int light=LiquidMaterial.prismRelief();
++    if(light>0){
++     if(prismEdge==null)prismEdge=new PrismEdge730();
++     prismEdge.draw(c,r,radius,u,night,alpha,light,down);
++    }
++    return;
+    }
+    if(BackgroundMaterial.ios(id)){
+     // Uniform translucent faces pick up the hue below them, even on wide keys.
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java b/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f05ddaeb24fb2a6b71bfc1db3fd873788b49627
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java
+@@ -0,0 +1,64 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.text.InputType;
++import android.view.inputmethod.*;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++/** Synthetic EditorInfo transitions. No apps, accounts or messages involved. */
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class GlassEditors729Test {
++ @Test public void editorsAndBrightness(){
++  KeyAntV612Test f=new KeyAntV612Test(); f.setup();
++  try{
++   var p=KeyAntPrefs.get(f.c);
++   String[] hosts={"com.sec.android.app.launcher","com.android.launcher3","com.android.settings",
++    "com.whatsapp","com.twitter.android","com.instagram.android","com.openai.chatgpt","org.telegram.messenger",
++    "com.android.chrome","com.sec.android.app.sbrowser","com.google.android.gm","com.google.android.apps.messaging",
++    "com.google.android.apps.photos","com.google.android.apps.maps","com.sony.playstation","com.example.webview"};
++   int[] types={1,1,1,131073,131073,131073,131073,131073,17,17,33,1,1,1,2,129};
++   var body=new android.widget.FrameLayout(f.c);
++   KeyboardBackdrop bg=new KeyboardBackdrop(body);
++   int n=0;
++   for(int width:new int[]{320,400,760}){
++    KeyAntV42Test.layout(body,width,240); bg.setBounds(0,0,width,240);
++    Bitmap image=Bitmap.createBitmap(width,240,Bitmap.Config.ARGB_8888);
++    Canvas out=new Canvas(image);
++    for(boolean dark:new boolean[]{false,true}){
++     String id=BackgroundMaterial.CLEAR;
++     p.edit().putBoolean(Settings.PREF_THEME_DAY_NIGHT,false)
++      .putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(id,dark))
++      .putBoolean("ka_crystal_focus727",true).putBoolean("ka_force_opaque",false).apply();
++     for(int i=0;i<hosts.length;i++){
++      f.editor.packageName=hosts[i]; f.editor.inputType=types[i];
++      f.editor.imeOptions=i<3?EditorInfo.IME_ACTION_SEARCH:EditorInfo.IME_ACTION_DONE;
++      Settings.getInstance().loadSettings(f.c,java.util.Locale.US,new InputAttributes(f.editor,false,f.c.getPackageName()));
++      assertEquals(id,StudioMaterials644.active());
++      for(String mode:new String[]{"theme","glass",id,BackgroundMaterial.PRISM,id}){
++       p.edit().putString("ka_background_preset707",mode).apply();
++       for(boolean blurred:new boolean[]{true,false,true}){
++        org.robolectric.util.ReflectionHelpers.setField(bg,"blurred",blurred);
++        image.eraseColor(0);bg.draw(out);
++        int target=!blurred?216:mode.equals(BackgroundMaterial.PRISM)?158:96;
++        assertEquals(hosts[i]+" "+mode,target,Color.alpha(image.getPixel(width/2,125)));
++        n++;
++       }
++      }
++     }
++    }
++    image.recycle();
++   }
++   assertEquals(1440,n);
++   System.out.println("editor renders="+n);
++  }finally{f.close();}
++ }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ccecad2a4c30ec62b5027fb501de4eccfa582d1
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java
+@@ -0,0 +1,85 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.SharedPreferences;
++import android.graphics.*;
++import android.view.View;
++import android.view.inputmethod.EditorInfo;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyAnt730Test {
++ private final KeyAntV612Test f=new KeyAntV612Test();
++ private SharedPreferences p;
++ private static final String ID=BackgroundMaterial.CLEAR;
++ @Before public void setup(){
++  f.setup();p=KeyAntPrefs.get(f.c);
++  p.edit().clear().putBoolean("ka_053_defaults",true).putString("ka_background_preset707",ID).apply();
++  KeyAntPrefs.migrate(f.c);
++ }
++ private static final String PRISM=BackgroundMaterial.PRISM;
++ private void choose(String name){p.edit().putString("ka_background_preset707",name).apply();}
++ private void light(boolean value){p.edit().putBoolean("ka_crystal_focus727",value).apply();}
++ @After public void close(){f.close();}
++
++ private final ReferenceCollection691.Caps renderer=new ReferenceCollection691.Caps();
++ private Bitmap key(int w,int h,boolean night,int kind,float down,int level,int surface){
++  p.edit().putInt("ka_prism_relief728",level).apply();
++  Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
++  b.eraseColor(surface);
++  int paint=kind==3?(night?0xff6875ad:0xff007aff):(night?0xff454556:0xfffcfcff);
++  renderer.draw(new Canvas(b),ID,w,h,kind,paint,down);
++  return b;
++ }
++
++ @Test public void twoSidedContrastOnMatchedGreys(){
++  choose(PRISM);
++  for(boolean dark:new boolean[]{true,false}){
++   int gray=dark?0xff6a6a6c:0xffdcdee3;
++   Bitmap flat=key(84,84,dark,0,0,0,gray);
++   Bitmap glass=key(84,84,dark,0,0,75,gray);
++   assertEquals(flat.getPixel(42,42),glass.getPixel(42,42));
++   assertTrue(Color.green(flat.getPixel(42,77))-Color.green(glass.getPixel(42,77))>=6);
++   if(dark)assertTrue(Color.green(glass.getPixel(42,4))-Color.green(flat.getPixel(42,4))>=10);
++  }
++ }
++
++ @Test public void noLeakageAfterPresetSwitch(){
++  choose(ID);light(true);
++  for(boolean dark:new boolean[]{true,false}){
++   Bitmap original=key(96,80,dark,0,0,0,0xff963467);
++   choose(PRISM);
++   Bitmap prisma=key(96,80,dark,0,0,100,0xff963467);
++   assertFalse(prisma.sameAs(original));
++   choose(ID);
++   assertTrue(original.sameAs(key(96,80,dark,0,0,100,0xff963467)));
++  }
++ }
++
++ @Test public void changingWidthHeightAndPressRetainsCentre(){
++  choose(PRISM);
++  int count=0;
++  for(boolean dark:new boolean[]{true,false})for(int kind:new int[]{0,1,2,3,5})
++   for(int h:new int[]{36,44,80,112})for(int w:new int[]{32,72,200,420})
++    for(int background:new int[]{0,0xff141415,0xff69696a,0xffdedede,0xff821458})
++     for(float down:new float[]{0,.5f,1}){
++      Bitmap old=key(w,h,dark,kind,down,0,background);
++      Bitmap now=key(w,h,dark,kind,down,75,background);
++      assertEquals(old.getPixel(w/2,h/2),now.getPixel(w/2,h/2));
++      assertEquals(old.getPixel(0,0),now.getPixel(0,0));
++      assertFalse(old.sameAs(now));
++      old.recycle();now.recycle();count++;
++     }
++  assertEquals(2400,count);
++ }
++}
+diff --git a/gradle/keyant-0730.gradle b/gradle/keyant-0730.gradle
+new file mode 100644
+index 0000000000000000000000000000000000000000..0db7c7da779cbe5c30306606d86a7cd3b1418634
+--- /dev/null
++++ b/gradle/keyant-0730.gradle
+@@ -0,0 +1,26 @@
++allprojects {
++ tasks.withType(Test).configureEach {
++  def chosen=(project.findProperty('keyantTestClasses') ?: 'KeyAnt730Test,KeyAnt729Test,KeyAnt728Test,KeyAnt727Test,KeyAnt726Test,KeyAntVisual726Test,KeyAnt725Test,KeyAntVisual725Test,KeyAntV610Test,KeyAntV626Test,KeyAnt724Test,AccessMatrix723Test,KeyAnt723Test,KeyAnt722Test,KeyAnt721Test,KeyAnt720Test,KeyAntDatabase719Test,GlassMakerDeviceTest,PillProbe718,KeyAntMotion652Test,KeyAntFlow667Test,KeyAntMaterials668Test,KeyAntStrip668Test,KeyAntPanels662Test,KeyAntPanels664Test,KeyAnt718Test,KeyAntHold660Test,KeyAntGlass648Test,KeyAnt698Test,KeyAntStudio623Test,KeyAntStudio632Test,KeyAntPanels717Test,KeyAnt717Test,KeyAnt716Test,KeyAnt715Test,KeyAntPaste671Test,KeyAnt714Test,KeyAnt712Test,KeyAntRevision675Test,KeyAnt711Test,KeyAntFlow711Test,KeyAntAccess710Test,KeyAntWriting710Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntV613Test,KeyAntV615Test,KeyAntStudio649Test,KeyAnt707Test,KeyAntV614Test,KeyAnt688Test,KeyAnt689Test,KeyAntBackground649Test,KeyAntVisual692Test,KeyAntVisual691Test,KeyAntVisual693Test,KeyAntActions651Test,KeyAnt697Test,KeyAntAccess706Test,KeyAntLanguage706Test,KeyAntVocabulary705Test,KeyAntVisual705Test,KeyAntItalian705Test,KeyAntSuggestion705Test,KeyAntRapid705Test,KeyAntV54Test,KeyAntV611Test,KeyAntUpgrade650Test,KeyAntResponse654Test,KeyAntV57Test,SuggestionCase647Test,KeyAnt700Test,KeyAnt701Test,KeyAnt702Test,KeyAnt703Test,KeyAntAccess704Test,KeyAntActionPrivacy651Test,KeyAntAlignment704Test,KeyAntCalendar671Test,KeyAntCalendar672Test,KeyAntCalendar691Test,KeyAntCalibration644Test,KeyAntContext657Test,KeyAntCorrection641Test,KeyAntInline654Test,KeyAntInterval679Test,KeyAntMemory704Test,KeyAntParser704Test,KeyAntPrediction681Test,KeyAntPrivate669Test,KeyAntTime660Test,KeyAntTime662Test,KeyAntTime664Test,KeyAntTime665Test,KeyAntTime667Test,KeyAntTouch704Test,KeyAntV52Test,KeyAntV616Test,KeyAntV630Test,KeyAntWriting670Test').toString().split(',')
++  def selected = ['KeyAntV53Test': ['toolbarDictationInsertsOnceAndRejectsChangedSelection','voiceVocabularyReachesRecognizerWithoutChangingFormatting','webCardStaysAboveKeyboardAndInsideNarrowScreen','spokenCommandsPreserveBrandsAddressesAndLiteralMentions','pointerHoldQueriesNewPositionAndSeedsNativeFallbackWithoutClick','fingerScrollCancelsLongPressAndStationaryHoldOpensMenuQuery'], 'KeyAntV49Test': ['translatorIgnoresLateDownloadAndClosedResults', 'translatorReturnsResultAndReportsPackFailure', 'translationSameLanguageNeedsNoModel', 'languagePillTypingIsIsolatedAndDefaultsSwapPersist', 'closedTranslatorNeverStartsInferenceAfterDownload'], 'KeyAntV50Test': ['installedLanguagesTranslateWithoutDownloadAndReuseClient', 'missingLanguageRequestsChoiceWithoutStartingNetworkDownload', 'mobileDownloadOnlyAfterExplicitChoice', 'stalledDownloadTimesOutAndLateResultCannotInsert', 'staleTranslationAfterTypingIsIgnoredWithoutRecreatingEngine', 'swapMovesChipsAndOpeningWaitsForLayout', 'placeholderMatchesSelectedLanguage', 'cardsKeepCloseHeaderWhileBodyScrolls'], 'KeyAntV55Test': ['dismissalNeedsTwoActualTapsAndNeverARepeat', 'webAndTranslationHideArrowAtAllWidths', 'retiringClipboardPillIsRemovedAndCannotRemainOverSuggestions'], 'KeyAntV56Test': ['clipboardOverlayPreservesWritingWhileToolsFillAnEmptyStrip', 'aNewClipboardPillHasPriorityOverEitherBaseSurface', 'safeShortcutRequiresPasswordAndNeverAnEmailOrSubject', 'nativeAutofillIsExcludedFromMessageFieldsButRetainedForLogin'], 'KeyAntV60Test': ['emailNumbersAndGroupedDigits', 'dismissedNotificationCannotReappearOnUpdate', 'incognitoDoesNotSaveNotificationCodes'], 'KeyAntV612Test': ['newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard', 'unsupportedImageKeepsPillForAnotherApp', 'privateSessionAndDisabledPillsRemainRespected', 'newerTextReplacesOldScreenshotAndDismissalPersists', 'videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo'], 'KeyAntV622Test': ['pillBackgroundRemainsReadableAtEveryTransparency', 'webClipsThePageAndCopiesSnapshotToSystemClipboard', 'editableWebFieldUsesManagedSelection'], 'KeyAntV632Test': ['singleShiftLockAndCtrlAreDistinctAndReleaseClearsState'], 'KeyAntV627Test': ['completedTransferDoesNotDismissNewerClipboardOffer', 'damagedImageRetainsHistoryInsteadOfPassingWrongMime', 'dismissingPillCancelsTransferStillBeingPrepared']]
++  def extras = project.hasProperty('keyantTestClasses') ? [:] : selected
++  setIncludes((chosen.toList()+extras.keySet().toList()).collect { '**/'+it+'.class' })
++  filter {
++    chosen.each { includeTestsMatching "*."+it }
++    extras.each { cls, methods -> methods.each { m -> includeTestsMatching "*."+cls+"."+m } }
++  }
++  def home = new File(rootProject.buildDir,'testHome')
++  doFirst { home.mkdirs() }
++  systemProperty 'user.home', home.absolutePath
++  // sqlite4java on Windows fails when the temporary database path reaches MAX_PATH.
++  if (File.separatorChar == (char)92) {
++   def tmp = new File(project.findProperty('keyantTestTmp') ?: new File(rootProject.buildDir,'tmp708').absolutePath)
++   doFirst { tmp.mkdirs() }
++   systemProperty 'java.io.tmpdir', tmp.absolutePath
++  }
++  maxHeapSize='1150m'
++  maxParallelForks=2
++  forkEvery=8
++  systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++  testLogging { events 'passed','failed','skipped'; exceptionFormat 'full'; showStandardStreams=false }
++ }
++}
