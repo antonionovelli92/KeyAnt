@@ -1,3 +1,19 @@
+# KeyAnt 0.7.32
+
+**[Scarica KeyAnt 0.7.32 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.32/KeyAnt-0.7.32.apk)**
+
+Installa sopra la versione precedente. Le preferenze esistenti restano attive.
+
+- In **Sfondo e trasparenza → Livello del fondo** scegli **Liquid Glass**. Il nuovo profilo mantiene più colore sotto i tasti, senza riflesso superiore sulle lettere. Prisma e Aurora restano disponibili con le rispettive regolazioni.
+- In **Suggerimenti → Effetto delle parole** prova **Completamento fluido** e **Onda veloce**. Tocca l’anteprima per vedere i cambi di parola. Le opzioni sono disponibili anche nel Maker.
+- Tieni premuto un suggerimento e scegli **Altri suggerimenti**. Il menu lascia attivo il campo e distingue il tocco diretto dal trascinamento verso l’alto.
+
+La sfocatura dipende dal dispositivo e dal contenuto disegnato dietro la tastiera. Con il risparmio energetico Android può ridurla o disabilitarla.
+
+[Prove e continuità](docs/CONTINUITA-0.7.32.md) · [Test](docs/TEST-0.7.32.json) · [Firma e integrità](releases/KeyAnt-0.7.32.json) · [Patch dalla 0.7.31](patches/KeyAnt-0.7.32-da-0.7.31.patch)
+
+---
+
 # KeyAnt 0.7.31
 
 **[Scarica KeyAnt 0.7.31 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.31/KeyAnt-0.7.31.apk)**
