@@ -1,0 +1,260 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index d8387a49805f7cfe01242f58e2d376d9867038ba..ec733edd10dbf58884ae2ce85dc20b86d4ba2a42 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 160
+-        versionName = "0.7.33"
++        versionCode = 161
++        versionName = "0.7.34"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+index fa6492d1517611f91482b05b29deac6350c37f7e..4b7237adc527d171da47b2fd10938e06d6643edb 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PhraseMemory.java
+@@ -27,7 +27,7 @@ public final class PhraseMemory {
+   volatile List<String> hints=List.of();
+   volatile Map<String,List<String>> starters=Map.of();
+   final CountDownLatch opened=new CountDownLatch(1);
+-  // Only the first outstanding request can borrow the opening connection.
++  // Give the latest prediction first use of the opening connection.
+   final ArrayDeque<FutureTask<List<String>>> pending=new ArrayDeque<>();
+   volatile boolean initializing=true;
+   final java.util.concurrent.atomic.AtomicLong sequence=new java.util.concurrent.atomic.AtomicLong();
+@@ -36,7 +36,7 @@ public final class PhraseMemory {
+    FutureTask<List<String>> request;
+    synchronized(this){
+     opened.countDown();
+-    request=pending.pollFirst();
++    request=pending.pollLast();
+     while(!pending.isEmpty())reader.execute(pending.removeFirst());
+    }
+    if(request!=null)request.run();
+@@ -80,6 +80,25 @@ public final class PhraseMemory {
+     while(c.moveToNext())keys.add(c.getString(0));
+    }
+    contexts=keys.size()>4096?null:keys;
++   if(contexts==null)warmRecent(db);
++  }
++  // Large histories cannot fit the full index. Warm only exact small ranges
++  // on the opening worker, after any pending request. Never rank partial data.
++  private void warmRecent(SQLiteDatabase db){
++   Set<String> recent=new LinkedHashSet<>();
++   try(Cursor c=db.rawQuery("SELECT l.context,l.uses FROM (SELECT word FROM words WHERE last_used>0 "+
++     "ORDER BY last_used DESC LIMIT 4) r CROSS JOIN links l ON l.word=r.word LIMIT 16",null)){
++    while(c.moveToNext()&&recent.size()<8){
++     String context=c.getString(0);
++     if(c.getLong(1)>=3&&!context.startsWith("#start ")&&!context.startsWith("#draft717:"))recent.add(context);
++    }
++   }
++   for(String context:recent){
++    try(Cursor c=db.rawQuery("SELECT 1 FROM links WHERE context=? LIMIT 1 OFFSET 32",new String[]{context})){
++     if(c.moveToFirst())continue;
++    }
++    match(db,context,"");
++   }
+   }
+   List<PredictionIndex724.Row> match(SQLiteDatabase db,String context,String prefix){
+    if(context!=null&&contexts!=null&&!contexts.contains(context))return List.of();
+@@ -134,30 +153,46 @@ public final class PhraseMemory {
+    s.refresh=new java.lang.ref.WeakReference<>(refresh);
+   }
+  }
+- private static List<String> lookup(State s,Object revision,long turn,String scope,String language,Callable<List<String>> read){
+-  if(!s.initializing)return query(reader,read,List.of(),40);
++ // A completed read and a timed-out caller can race in either order. The
++ // second arrival alone requests a fresh computation, never delivers old text.
++ private static List<String> lookup(State s,Object revision,long turn,String scope,String language,
++                                    boolean usesDraft,Callable<List<String>> read){
+   var callback=s.refresh;
+-  FutureTask<List<String>> task=new FutureTask<>(read);
++  var completedOrExpired=new java.util.concurrent.atomic.AtomicBoolean();
++  class Prediction extends FutureTask<List<String>> {
++   Prediction(){super(read);}
++   @Override public void run(){
++    // Drop superseded backlog before doing any SQLite work. An on-time
++    // request still has its own caller even if another query has started.
++    if(completedOrExpired.get()&&(state!=s||s.sequence.get()!=turn||s.refresh!=callback))cancel(false);
++    else super.run();
++   }
++   @Override protected void done(){if(!isCancelled())signal();}
++   void signal(){
++    if(!completedOrExpired.getAndSet(true)||state!=s||s.sequence.get()!=turn||callback.get()==null)return;
++    try{
++     if(get().isEmpty())return; // Both signals arrived. The future is already complete.
++    }catch(InterruptedException e){Thread.currentThread().interrupt();return;}
++    catch(CancellationException|ExecutionException e){return;}
++    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
++     Runnable notify=callback.get();
++     if(notify!=null&&state==s&&s.refresh==callback&&s.revision==revision
++       &&s.sequence.get()==turn&&s.deleting.get()==0&&allowed(s)&&scope.equals(appScope())
++       &&language.equals(Settings.getValues().mLocale.getLanguage())
++       &&(!usesDraft||s.prefs.getBoolean("ka_draft_predictions717",true)))notify.run();
++    });
++   }
++  }
++  Prediction task=new Prediction();
+   synchronized(s){
+-   // One deadline only. A second timed wait on the reader could return an
+-   // empty result just before get() timed out and suppress the refresh.
+    if(s.initializing&&s.opened.getCount()!=0)s.pending.addLast(task);
+    else reader.execute(task);
+   }
+   try{return task.get(40,TimeUnit.MILLISECONDS);}
+   catch(InterruptedException e){Thread.currentThread().interrupt();task.cancel(false);}
+   catch(TimeoutException e){
+-   // Ask the current editor to recompute once. Never send text from an old request.
+-   task.cancel(false);
+-   if(callback.get()!=null)worker.execute(()->{
+-    if(state!=s||s.opened.getCount()!=0||s.sequence.get()!=turn)return;
+-    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+-     Runnable notify=callback.get();
+-     if(notify!=null&&state==s&&s.refresh==callback&&s.revision==revision
+-       &&s.sequence.get()==turn&&s.deleting.get()==0&&allowed(s)&&scope.equals(appScope())
+-       &&language.equals(Settings.getValues().mLocale.getLanguage()))notify.run();
+-    });
+-   });
++   if(callback.get()!=null)task.signal();
++   else task.cancel(false);
+   }
+   catch(CancellationException ignored){}
+   catch(ExecutionException e){error="La memoria locale non è disponibile. Controlla lo spazio sul telefono.";}
+@@ -251,10 +286,7 @@ public final class PhraseMemory {
+  }
+  private static <T>T query(Callable<T> call,T fallback){return query(call,fallback,3000);}
+  private static <T>T query(Callable<T> call,T fallback,long timeout){
+-  return query(worker,call,fallback,timeout);
+- }
+- private static <T>T query(ExecutorService pool,Callable<T> call,T fallback,long timeout){
+-  Future<T> future=pool.submit(call);
++  Future<T> future=worker.submit(call);
+   try{return future.get(timeout,TimeUnit.MILLISECONDS);}
+   catch(InterruptedException interrupted){Thread.currentThread().interrupt();future.cancel(false);}
+   catch(TimeoutException timeoutError){future.cancel(false);}
+@@ -311,7 +343,7 @@ public final class PhraseMemory {
+    result=s.predictions.get(cacheKey);
+    if(result==null&&snapshot!=null)
+     result=rank(s,null,typed,prev,two,scope,language,cues,snapshot,null);
+-   if(result==null)result=lookup(s,revision,turn,scope,language,()->{
++   if(result==null)result=lookup(s,revision,turn,scope,language,!cues.isEmpty(),()->{
+     if(s.opened.getCount()!=0)return List.of();
+     synchronized(s.reading){
+      if(state!=s||s.db==null||s.revision!=revision||s.deleting.get()!=0)return List.of();
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java
+index 49374fa7c01acdea68f20072d6083a6e9a33bc0d..f250535694deae65eb4d26d72571db075ddf518d 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt725Test.java
+@@ -87,17 +87,7 @@ public class KeyAnt725Test {
+     @Test public void manyDistinctContextsDoNotHideLaterBucketsOrNewLearning() throws Exception {
+         KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
+         try{
+-            ExecutorService worker=ReflectionHelpers.getStaticField(PhraseMemory.class,"worker");
+-            worker.submit(()->{
+-                db().execSQL("WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<50000) "+
+-                    "INSERT INTO words(word,display,uses,confirmed) SELECT 'st'||i,'st'||i,6,2 FROM seq");
+-                db().execSQL("INSERT INTO links(context,word,uses) SELECT 'a'||word,word,3 FROM words");
+-            }).get(60,TimeUnit.SECONDS);
+-            for(int i=0;i<5;i++)PhraseMemory.confirm("zona","uscita");
+-            PhraseMemory.awaitIdle();PhraseMemory.onProcessTermination();
+-            PhraseMemory.init(f.f.ime);PhraseMemory.awaitIdle();
+-            assertNull(ReflectionHelpers.getField(state(),"index"));
+-            assertEquals(50000,PhraseMemory.page(f.f.ime,"st",0).total());
++            reopenLarge(f);
+             assertEquals(List.of("uscita"),PhraseMemory.keyboardSuggestions("","zona"));
+             assertTrue(PhraseMemory.keyboardSuggestions("","sala").isEmpty());
+             for(int i=0;i<5;i++)PhraseMemory.confirm("sala","cinema");
+@@ -167,4 +157,89 @@ public class KeyAnt725Test {
+             assertEquals(s,cb.getPrimaryClip().getItemAt(0).getText().toString());
+         }
+     }
++
++    private static void reopenLarge(KeyAntSuggestion705Test fixture) throws Exception {
++        ExecutorService worker=ReflectionHelpers.getStaticField(PhraseMemory.class,"worker");
++        worker.submit(()->{
++            db().execSQL("WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<50000) "+
++                "INSERT INTO words(word,display,uses,confirmed) SELECT 'st'||i,'st'||i,6,2 FROM seq");
++            db().execSQL("INSERT INTO links(context,word,uses) SELECT 'a'||word,word,3 FROM words");
++        }).get(60,TimeUnit.SECONDS);
++        for(int i=0;i<5;i++)PhraseMemory.confirm("zona","uscita");
++        PhraseMemory.awaitIdle();PhraseMemory.onProcessTermination();
++        PhraseMemory.init(fixture.f.ime);PhraseMemory.awaitIdle();
++        assertNull(ReflectionHelpers.getField(state(),"index"));
++        assertEquals(50000,PhraseMemory.page(fixture.f.ime,"st",0).total());
++    }
++    private static void stall(ExecutorService reader,Runnable requests) throws Exception {
++        CountDownLatch gate=new CountDownLatch(1),entered=new CountDownLatch(1);
++        var blocked=reader.submit(()->{entered.countDown();return gate.await(15,TimeUnit.SECONDS);});
++        try {
++            assertTrue(entered.await(5,TimeUnit.SECONDS));
++            requests.run();
++        }finally{gate.countDown();}
++        assertTrue(blocked.get(20,TimeUnit.SECONDS));
++        reader.submit(()->true).get(15,TimeUnit.SECONDS);
++    }
++    @Test public void recentContextSurvivesAStalledReaderAndForgetting() throws Exception {
++        KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
++        try{
++            reopenLarge(f);
++            ExecutorService reader=ReflectionHelpers.getStaticField(PhraseMemory.class,"reader");
++            stall(reader,()->assertEquals(List.of("uscita"),PhraseMemory.keyboardSuggestions("","zona")));
++            PhraseMemory.forget(f.f.ime,"uscita");PhraseMemory.awaitIdle();
++            assertTrue(PhraseMemory.keyboardSuggestions("","zona").isEmpty());
++        }finally{f.close();}
++    }
++    @Test public void onlyLatestLateResultRefreshesTheActiveEditor() throws Exception {
++        KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
++        try{
++            reopenLarge(f);
++            ExecutorService reader=ReflectionHelpers.getStaticField(PhraseMemory.class,"reader");
++            List<List<String>> results=new ArrayList<>();
++            Runnable refresh=()->results.add(PhraseMemory.keyboardSuggestions("u","zona"));
++            PhraseMemory.onEditor(refresh);
++            stall(reader,()->{
++                for(int n=0;n<6;n++)assertTrue(PhraseMemory.keyboardSuggestions("u","zona").isEmpty());
++            });
++            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
++            assertEquals(List.of(List.of("uscita")),results);
++            stall(reader,()->assertTrue(PhraseMemory.keyboardSuggestions("","inesistente").isEmpty()));
++            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
++            assertEquals(1,results.size());
++            java.lang.ref.Reference.reachabilityFence(refresh);
++        }finally{PhraseMemory.onEditor(null);f.close();}
++    }
++    @Test public void delayedReadsRecheckEditorPrivacyAndDeletionOnDelivery() throws Exception {
++        KeyAntSuggestion705Test f=new KeyAntSuggestion705Test();f.setup();
++        try{
++            reopenLarge(f);
++            ExecutorService reader=ReflectionHelpers.getStaticField(PhraseMemory.class,"reader");
++            var count=new java.util.concurrent.atomic.AtomicInteger();
++            Runnable refresh=count::incrementAndGet;
++            int n=0;
++            for(String change:List.of("editor","finish","app","password","private","off","query","erase")){
++                f.f.settings("example.chat",1,0,false);
++                f.f.prefs.edit().putBoolean("ka_phrase_learning",true).apply();
++                PhraseMemory.onEditor(refresh);
++                String context="prova"+(char)('a'+n++)+" zona";
++                stall(reader,()->assertTrue(PhraseMemory.keyboardSuggestions("u",context).isEmpty()));
++                // The reader has posted its response. Change the field before the main loop runs.
++                switch(change){
++                    case "editor" -> PhraseMemory.onEditor(refresh);
++                    case "finish" -> PhraseMemory.onEditor(null);
++                    case "app" -> f.f.settings("another.chat",1,0,false);
++                    case "password" -> f.f.settings("example.chat",1|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,0,false);
++                    case "private" -> f.f.settings("example.chat",1,android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,false);
++                    case "off" -> f.f.prefs.edit().putBoolean("ka_phrase_learning",false).apply();
++                    case "query" -> PhraseMemory.keyboardSuggestions("","zona");
++                    case "erase" -> PhraseMemory.clear(f.f.ime);
++                }
++                PhraseMemory.awaitIdle();
++                Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
++                assertEquals(change,0,count.get());
++            }
++            java.lang.ref.Reference.reachabilityFence(refresh);
++        }finally{PhraseMemory.onEditor(null);f.close();}
++    }
+ }

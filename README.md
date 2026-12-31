@@ -1,3 +1,17 @@
+# KeyAnt 0.7.34
+
+**[Scarica KeyAnt 0.7.34 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.34/KeyAnt-0.7.34.apk)**
+
+Installa sopra la versione precedente. Restano invariati dizionario, personalizzazioni, profili Liquid Glass e regole di apprendimento.
+
+- Se una previsione arriva in ritardo, KeyAnt aggiorna la barra solo se la richiesta è ancora valida. Non occorre premere un altro tasto.
+- Negli archivi molto grandi la tastiera prepara in anticipo alcuni contesti recenti. L'attesa massima impostata per la ricerca rimane di 40 ms.
+- Cambiare campo, passare a una nuova ricerca o cancellare la memoria impedisce il recupero del suggerimento precedente.
+
+[Prove e continuità](docs/CONTINUITA-0.7.34.md) · [Test](docs/TEST-0.7.34.json) · [Firma e integrità](releases/KeyAnt-0.7.34.json) · [Patch dalla 0.7.33](patches/KeyAnt-0.7.34-da-0.7.33.patch)
+
+---
+
 # KeyAnt 0.7.33
 
 **[Scarica KeyAnt 0.7.33 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.33/KeyAnt-0.7.33.apk)**

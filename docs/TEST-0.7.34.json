@@ -1,0 +1,446 @@
+{
+  "version": "0.7.34",
+  "source_tree": "ca64f3a7c047f5117d06d9c5105a42b97a7575e3",
+  "task": ":app:testReleaseUnitTest",
+  "selection": "gradle/keyant-0730.gradle",
+  "keyantTestClasses": "KeyAnt730Test,GlassEditors729Test,KeyAnt729Test,KeyAnt728Test,KeyAnt727Test,KeyAnt726Test,KeyAntVisual726Test,KeyAnt725Test,KeyAntVisual725Test,KeyAnt722Test,KeyAnt718Test,GlassMakerDeviceTest,KeyAntPanels717Test,KeyAntV610Test,KeyAntV626Test,KeyAntGlass710Test,KeyAnt709Test,KeyAntBackground649Test,KeyAntAccess710Test,KeyAnt723Test,AccessMatrix723Test,KeyAntV613Test,KeyAntFlow711Test,KeyAnt711Test,KeyAnt717Test,KeyAntAlignment704Test,PillProbe718",
+  "classes": 27,
+  "tests": 239,
+  "failures": 0,
+  "skipped": 0,
+  "errors": 0,
+  "physical_device": false,
+  "prism_pairs": 2400,
+  "prism_toolbar_positions": 12,
+  "aurora_pixel_identical_scenes": 8,
+  "simulated_editor_renders": 1728,
+  "glass_bank_switches": 600,
+  "word_rebinds": 500,
+  "burst_updates": 640,
+  "adaptive_updates": 300,
+  "profile_writes": 1200,
+  "methods": {
+    "AccessMatrix723Test": [
+      "ambiguousAndContradictoryLabels",
+      "ambiguousPrivateFieldNeverAuthorizesNotificationCode",
+      "appSwitchesAndLateLaunchOnTheActualStrip",
+      "delayedInlineReplacesOnlyAmbiguousShortcutAndReturns",
+      "noGuessOnOrdinaryEditorsEvenWithMisleadingIds",
+      "segmentedFieldsKeepTheNumericOptionAndSeparateProvider",
+      "verificationDeliveryAndCredentialMatrix"
+    ],
+    "GlassEditors729Test": [
+      "editorsAndBrightness"
+    ],
+    "GlassMakerDeviceTest": [
+      "chartLinesAndIcons",
+      "compareGlass719",
+      "compareOnIdenticalChart",
+      "glassAndSolidAtFoldWidths",
+      "makerAllLightShapesAndReactivity",
+      "realTrialDialogOpensAndCloses"
+    ],
+    "KeyAnt709Test": [
+      "factorySurroundSettingDoesNotImplyCustomMaterial",
+      "meshMagnifiesCenterAndCurvesWithoutFolding",
+      "nativeShaderAndBlurChainCompile",
+      "noOutlineAtRestAndTouchFades",
+      "rapidTypingPreservesEachKeyAndItsIndividualPulse",
+      "rendersActualPreviewsForBothThemes",
+      "sixLevelsRestoreCustomValuesEvenAfterAnOpaqueTheme",
+      "xboxRestoresGreenShellWithoutOverwritingCustomOpacity"
+    ],
+    "KeyAnt711Test": [
+      "antChoosesGlassResumesCustomAndRespectsQuestions",
+      "appCommandsOnlyTouchTheConfiguredShortcut",
+      "editableThemeRetainsLettersAndRgbIndependently",
+      "glassLivesOnADifferentLayerAcrossStripChanges",
+      "groupedOtpAndHiddenContentAcrossServices",
+      "lightShadowCanBeRemovedAndItsOldPixelsRestored",
+      "manualShiftConsumesOneLetterWhileLockRemainsExplicit",
+      "translationNotifiesTheActualShiftControllerWithoutWritingToTheHost",
+      "translationPreservesProtectedWordsAndTheOriginal",
+      "utilitiesHandlePercentagesCardsAndQuestions"
+    ],
+    "KeyAnt717Test": [
+      "actualEditorsAccentsAndApostrophes",
+      "appleShiftGlobalAndMakerOverrides",
+      "changedRightContextCancelsTap",
+      "cursorFixesOnlyMiddleWord",
+      "cursorToggleIndependent",
+      "dictationRestartsProtectLiteralsAndNumbers",
+      "dismissedCursorChoiceCannotCommit",
+      "draftMatrixAcrossTopicsCaseLinesAndPrefixes",
+      "gifAcrossCompatibleEditors",
+      "groupedAndPlainCodesAcrossNotificationFormats",
+      "ignoreUnknownTextAndRareAssociations",
+      "movedCursorInvalidatesOffer",
+      "noCorrectionsInLinksOrAtBoundaries",
+      "predictionsRespectDraftPrivacyAndPersonalPriority",
+      "privateDraftHasNoCursorRow",
+      "pronounsAndRiverAreNotVerbs",
+      "rapidMakerKeyPressesRouteEachVibrationAndRespectOff",
+      "renderShiftStatesOnLightAndDark",
+      "screenshotAcrossCompatibleEditors",
+      "switchedEditorInvalidatesOffer",
+      "videoAcrossCompatibleEditors"
+    ],
+    "KeyAnt718Test": [
+      "actualDecorCallbackClipsWithoutChangingTheEditor",
+      "glass719RetainsPersonalSliderValuesAcrossBothProfiles",
+      "glassAndSolidRememberIndependentControls",
+      "independentFacesOnBothPalettes",
+      "interactiveOptionsAndIconsShareProductionRenderer",
+      "liveLayoutAboveTestOnlyBackdrop",
+      "prismStartsAtToolbarEvenWithFullHeightImeRoot"
+    ],
+    "KeyAnt722Test": [
+      "actualCapsMatchAcrossPressStates",
+      "capturesOnlySubdivisionsAndLoopsAtNewTempo",
+      "deepProfileIsReversibleAndHonorsSavedValues",
+      "glassParityAcrossSliderRangeAndBothModes",
+      "panelControlsDismissAndRestore",
+      "panelRespondsOnLightAndDarkAndClipsItsPaint",
+      "protectedFieldsHaveNoSequencer",
+      "recordPlayStopAndDetach",
+      "sameChartDayAndNight",
+      "stressSmallPressAndReleaseCycles",
+      "vendorRefreshOnResizeAndNewEditorOnly"
+    ],
+    "KeyAnt723Test": [
+      "copiedCodeOnReturnWinsAndNeedsOneTap",
+      "deviceLockBlocksOldAndNewLaunch",
+      "dismissAndOldTapCannotOpenAuthenticatorInAnotherField",
+      "fieldNamesWithoutVisibleHintWorkAcrossApps",
+      "ordinaryAndPrivateEditorsDoNotInheritTheShortcut",
+      "privateSettingAndSeparateSwitchAreLive",
+      "receivedCodeRouteBeatsAuthenticator",
+      "redeemAndLoginInSamePackageStaySeparate",
+      "sonyAlphabeticFallbackNeverConfersOtpPrivileges",
+      "sonyFromEmailToPasswordToVerificationAndBack"
+    ],
+    "KeyAnt725Test": [
+      "delayedReadsRecheckEditorPrivacyAndDeletionOnDelivery",
+      "explicitWebCopyUsesExactTextAndRejectsOversize",
+      "finalPunctuationAndWhitespaceDoNotDuplicateSegments",
+      "groupedCodesAndCommercialReferences",
+      "manyDistinctContextsDoNotHideLaterBucketsOrNewLearning",
+      "onlyLatestLateResultRefreshesTheActiveEditor",
+      "oversizedReopenDuringBacklogAndPrivacyChanges",
+      "recentContextSurvivesAStalledReaderAndForgetting",
+      "translationKeepsHandlesLinksAndOriginalSpacing",
+      "webRoutesAndEscaping"
+    ],
+    "KeyAnt726Test": [
+      "appChanged",
+      "delayedOpenRefreshesOnlyOnce",
+      "editorDismissed",
+      "editorRebound",
+      "erased",
+      "learningDisabled",
+      "newQuery",
+      "noLearning",
+      "password"
+    ],
+    "KeyAnt727Test": [
+      "bothPalettesAndPreviewFollowSliders",
+      "initialOpticsAndReversibleSwitch",
+      "migratePreservesManualControls",
+      "opaqueAndUnrelatedPresets",
+      "renderedComparison",
+      "testTransmissionOnRenderedKeys"
+    ],
+    "KeyAnt728Test": [
+      "actualBackdropAndSettings",
+      "antAndSearch",
+      "localSourceUsesContinuousLens",
+      "opaqueAndSolidOverrideBoth",
+      "renderedComparison",
+      "returnToAuroraRestoresEveryPixel",
+      "separateControlsAndMigration"
+    ],
+    "KeyAnt729Test": [
+      "adaptiveMotionHasNoCatchUpQueue",
+      "burstMotionStaysWithinItsSlot",
+      "defaultsAndOverrides",
+      "glassLayers",
+      "independentGlassBanks",
+      "motionRebindKeepsTextAndTarget",
+      "noSecondaryRidge",
+      "oneAuroraAndOnePrism",
+      "paletteBanksRestoreIndependently",
+      "previewPaletteDoesNotChangeTheKeyboard",
+      "renderedComparison",
+      "stableLegendsAcrossWallpapers"
+    ],
+    "KeyAnt730Test": [
+      "changingWidthHeightAndPressPreservesFaceTone",
+      "noLeakageAfterPresetSwitch",
+      "softContactBelowWithoutUpperHighlight"
+    ],
+    "KeyAntAccess710Test": [
+      "androidEmailAndUsernameRemainAvailableWithoutALocalShortcut",
+      "androidOwnsPasswordSurfaceAndSafeInCloudIsOnlyAFallback",
+      "changingFromLoginToSearchOrChatRetiresTheOldProvider",
+      "commercialAndShippingReferencesCannotBecomeAnOtp",
+      "explicitOtpIsNotAPasswordShortcutAndReceivedCodeNeverAutotypes",
+      "ordinaryEditorsDoNotRequestLoginEvenWhenVisuallyMasked",
+      "simulatedSmsMessagingAndMailPreserveLeadingZeroAndRequireTap"
+    ],
+    "KeyAntAlignment704Test": [
+      "ambiguousDoublesAndMultipleEditsAreNotTrainingEvidence",
+      "exactAndSingleSubstitutionKeepCoordinates",
+      "extraTapIsSkippedWithoutInventingCoordinates",
+      "missingLetterOnlyShiftsObservedCoordinates",
+      "uniqueInsertionAndDeletionAlignAtEveryPosition"
+    ],
+    "KeyAntBackground649Test": [
+      "blurChangesOnlyWallpaperAndZeroMatchesTransparency",
+      "defaultThemeIsRestrainedWithOnlyDeleteCoral",
+      "footerCanBeAdjustedIndependentlyAndLinkedReversibly",
+      "linkingGlassPreservesIndependentKeysAndRestoresSavedBackground",
+      "makerRetainsSatinAndUnifiedAlphaCanBeUndone",
+      "renderFourThemesAndTransparencyComparison",
+      "solidAndTransparentModesDoNotDestroyGlassSettings"
+    ],
+    "KeyAntFlow711Test": [
+      "calendarRangesCoverAllHoursAndQuarterHours",
+      "keyboardBurstsDoNotBlockANewClipboardEvent",
+      "privateCopyStaysMaskedDuringAppSwitchAndNeverWritesHistory",
+      "remindersDoNotPlaceCallsAndPhoneModeRequiresAnAction"
+    ],
+    "KeyAntGlass710Test": [
+      "keyboardLightSpreadsSmoothlyWithoutAnOutline",
+      "longChatAtVariableSpeedsKeepsEveryKeyAndPulse",
+      "oldClearRetiresAndPersonalValueSurvivesAllPresets",
+      "unsupportedWindowSafelyFallsBackAndHonorsSlider",
+      "vendorEffectReusesViewAndReleasesOnMoveAndHide"
+    ],
+    "KeyAntPanels717Test": [
+      "assistantHandsOverToMakerWithoutChangingOtherKeys",
+      "buildFromScratchApplyThenReopen",
+      "colourSourceIsSeparateFromBaseAcrossCommands",
+      "connectionPickerStaysSecureAndCancelPreservesProvider",
+      "dismissKeepsBackground",
+      "legacyListRequiresConfirmationBeforeApplying",
+      "makerScrollsInDarkFoldWindow",
+      "opticalFilterCompilesForBothAspectRatios",
+      "prismAndAuroraRememberTheChoice",
+      "shiftChoiceKeepsLedAndRgb",
+      "spokenBaseAndColoursKeepTheOriginalMaterial",
+      "threeAssistantPalettesStayEditableAndIndependent"
+    ],
+    "KeyAntV610Test": [
+      "actualSegmentCallbacksPreserveSentenceUntilAudioCloses",
+      "cancelledSessionRejectsPendingRetryAndLateAudioCallbacks",
+      "cumulativeFinalWithNewTailDoesNotDuplicateCompletedSpeech",
+      "defaultUsesContinuousAudioAndOldExperimentalFalseDoesNotRestoreBeepingRoute",
+      "failingDirectProviderNeverFallsBackToNativeMicrophoneAndStopsRetrying",
+      "finalEchoDoesNotDuplicateSegmentsButNewTailIsRetained",
+      "indirectQuestionFilterUsesRawPairAndCanBeDisabled",
+      "partialRevisionsReplaceWordsAndEmptyFinalKeepsLastHypothesis",
+      "prematureQuestionMarkFromVideoIsFixedWithoutRestartingAudio",
+      "realAudioSilenceGateAllowsBriefPausesAndUsesSeparateQueryBudget",
+      "repeatedSystemPartialCannotKeepTheMicrophoneAliveAfterEndOfSpeech",
+      "resumedSpeechAfterProviderEndExtendsTheExistingDeadline",
+      "shortPauseAndPrematureProviderFinalContinueTheSameRecording",
+      "silenceFinalTimeoutRetainsTextAndClosesMicrophone",
+      "silenceStopsDirectAudioThenDeliversWholeQueryExactlyOnce",
+      "standaloneQuestionMarkCannotReplaceTheSentenceShownInTheVideo",
+      "strictDeviceModeNeverSwitchesToNetworkProvider",
+      "terminalProviderErrorKeepsAllRecognizedTextWithoutSubmitting",
+      "webMicAutomaticallyOpensSearchWithCompleteQuestionAndNoClickSound"
+    ],
+    "KeyAntV613Test": [
+      "authenticatorCopyIsRecoveredWhenImeRegainsClipboardAccess",
+      "authenticatorSensitiveCodeAppearsInPillAndHistoryWithPasswordSavingOff",
+      "clearUnpinnedReportsCorrectIndicesWithPinnedEntriesAndKeepsMedia",
+      "copiedCodePillCanBeUsedWithoutSavingHistory",
+      "copiedCodeRecognitionDoesNotExtractNumbersFromUnrelatedTextOrMedia",
+      "copiedCodeWorksInNoLearningNumericPasswordFieldAndPrivatePillCanBeDisabled",
+      "copiedCodesOptOutKeepsSensitiveCopiesOutAndPasswordsRemainExcludedFromPill",
+      "copyEmailThenPasswordRetainsBothAndMasksOnlyTheSecret",
+      "deletingCurrentSecretPreventsReimportButKeepsOtherHistory",
+      "deletingOlderCurrentTextDoesNotRetireNewerScreenshotPill",
+      "deletingOlderEntryDoesNotClearUnrelatedCurrentCopy",
+      "dndAllowsTouchButKeepsSoundOffAndExplicitOptOutWorks",
+      "durationLabelAndSmallerEyeAreVisuallySeparated",
+      "expiredCopiedCodeIsNotOfferedAsFresh",
+      "explicitPrivateSessionsNeverSaveEvenAfterOptIn",
+      "fastDoubleLettersAreNotDroppedInPhoneOrSplitKeyboard",
+      "foldedOutDeviceAlsoKeepsRapidDoubleLetters",
+      "groupedAuthenticatorCodeRetainsExactTextAndIsMaskedInNumericEditor",
+      "hapticsUseTouchAttributesAndRespectDuration",
+      "heatmapAsyncFlushPersistsNewestDataAndClearCannotResurrectIt",
+      "imageAndVideoCanBePinnedThroughTheirPreviewAndSelectionDoesNotPaste",
+      "info713MailHistoryRespectsManualAndSourceMasking",
+      "lightCurveHasNoLowEndPlateauAndClassicRemainsAvailable",
+      "nestedPillSurfaceAnimatesOnlyWhileVisibleAndEnabled",
+      "noAmplitudeControlUsesCalibratedTickInsteadOfSubthresholdPulse",
+      "passwordEditorOptInAllowsCopiedSecretWithoutEnablingLearning",
+      "pinMovesKeepStableIdentityAndBulkClearWorksWithPinsAtEitherEnd",
+      "pulseStopsWhenPillLeavesWindowAndCanBeDisabled",
+      "recopyingDismissedCodeOffersItAgainWithoutDuplicatingHistory",
+      "selectedStableIdsDeleteOnlyChosenEntriesAfterNewInsertion",
+      "sensitiveCopyIsOptInAndPreservesTheSystemClipboard",
+      "trashSelectsThenDeletesAndLongPressOnlyOpensConfirmation",
+      "visibleDeletionCreatesBoundedDustAndCleansItOnClose"
+    ],
+    "KeyAntV626Test": [
+      "commaSettingsBoundSizesAndKeepToolActionsWithHiddenToolbar",
+      "compactCopyActionDoesNotStretchItsGlyphOrLoseSentence",
+      "copiedPasswordsSurviveLoginNoLearningAndRemainMasked",
+      "pointerSelectionStartsExtendsAndExits",
+      "sensitivePreferenceMigrationPreservesExplicitOptOut",
+      "webCardBoundsRemainAboveKeyboardForCompactAndOpenFold",
+      "webSelectAllIsConsumedEvenWithoutNativeEditorFlag",
+      "webTypingUsesOneConnectionAndPreservesActionOrder"
+    ],
+    "KeyAntVisual725Test": [
+      "sampleAndTactileControls",
+      "satinKeepsEveryAlphaAndCanBeSwitchedOff",
+      "toolbarAutomaticManualClassicAndMaker"
+    ],
+    "KeyAntVisual726Test": [
+      "emptyAndBlankCompletionsThenRealResult",
+      "formToMoreToInfo",
+      "glassKeepsAlphaAndReusesTexture",
+      "toolbarRebuiltDuringFormTyping"
+    ],
+    "PillProbe718": [
+      "burstAcrossFiveSourcesKeepsOnlyLatestAction",
+      "groupedMailIgnoresOldOtpAndHiddenMessage",
+      "haloRendersOnBothGlassVariantsAndStopsWhenDetached",
+      "switchEditorsWithEffectsAndRedeemOnlyOnTap"
+    ]
+  },
+  "supplemental": {
+    "harness": "tools/Delay734Test.java",
+    "history_words": 50000,
+    "generated_links": 150000,
+    "mode": "Robolectric SDK 35, repeated DB opens in one process",
+    "context_matrix": {
+      "hits": 49152,
+      "wrong": 0,
+      "empty": 0
+    },
+    "control_0_7_33": {
+      "opening": {
+        "n": 300,
+        "immediate": 275,
+        "refreshed": 25,
+        "missed": 0,
+        "p50_ms": 16.97,
+        "p95_ms": 50.5,
+        "max_ms": 94.04
+      },
+      "ready": {
+        "n": 300,
+        "immediate": 300,
+        "refreshed": 0,
+        "missed": 0,
+        "p50_ms": 1.13,
+        "p95_ms": 3.36,
+        "max_ms": 10.62
+      },
+      "open75": {
+        "n": 50,
+        "immediate": 0,
+        "refreshed": 50,
+        "missed": 0,
+        "p50_ms": 41.24,
+        "p95_ms": 54.71,
+        "max_ms": 58.48
+      },
+      "gate": {
+        "n": 100,
+        "immediate": 0,
+        "refreshed": 0,
+        "missed": 100,
+        "p50_ms": 44.35,
+        "p95_ms": 55.09,
+        "max_ms": 55.52
+      },
+      "threshold": {
+        "n": 150,
+        "immediate": 39,
+        "refreshed": 0,
+        "missed": 111,
+        "p50_ms": 41.23,
+        "p95_ms": 54.07,
+        "max_ms": 60.39
+      },
+      "broad": {
+        "n": 100,
+        "immediate": 1,
+        "refreshed": 0,
+        "missed": 99,
+        "p50_ms": 46.96,
+        "p95_ms": 54.76,
+        "max_ms": 56.38
+      }
+    },
+    "release_0_7_34": {
+      "opening": {
+        "n": 300,
+        "immediate": 300,
+        "refreshed": 0,
+        "missed": 0,
+        "p50_ms": 9.38,
+        "p95_ms": 12.45,
+        "max_ms": 24.1
+      },
+      "ready": {
+        "n": 300,
+        "immediate": 300,
+        "refreshed": 0,
+        "missed": 0,
+        "p50_ms": 0.7,
+        "p95_ms": 1.42,
+        "max_ms": 14.71
+      },
+      "open75": {
+        "n": 50,
+        "immediate": 0,
+        "refreshed": 50,
+        "missed": 0,
+        "p50_ms": 40.98,
+        "p95_ms": 44.63,
+        "max_ms": 48.02
+      },
+      "gate": {
+        "n": 100,
+        "immediate": 0,
+        "refreshed": 100,
+        "missed": 0,
+        "p50_ms": 45.33,
+        "p95_ms": 55.23,
+        "max_ms": 55.69
+      },
+      "threshold": {
+        "n": 150,
+        "immediate": 53,
+        "refreshed": 97,
+        "missed": 0,
+        "p50_ms": 40.78,
+        "p95_ms": 51.42,
+        "max_ms": 55.23
+      },
+      "broad": {
+        "n": 100,
+        "immediate": 37,
+        "refreshed": 63,
+        "missed": 0,
+        "p50_ms": 45.3,
+        "p95_ms": 53.61,
+        "max_ms": 54.7
+      }
+    },
+    "concurrent_learning_burst": {
+      "queries": 8192,
+      "observations": 512,
+      "empty": 0,
+      "wrong": 0
+    }
+  }
+}
