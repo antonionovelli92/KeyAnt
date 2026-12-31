@@ -1,0 +1,1014 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 0b8ea74d13756528156e6b6bb21ef2c49d1011f5..7be0e7dc83d9630685f0414b8c660800fc7c5282 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 162
+-        versionName = "0.7.35"
++        versionCode = 163
++        versionName = "0.7.36"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BubbleSurface.java b/app/src/main/java/helium314/keyboard/keyforma/BubbleSurface.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..33c39aa549aa4a4017c8c1ef6efed1204bce9aa7
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/BubbleSurface.java
+@@ -0,0 +1,77 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++
++/** Optical finish inside the existing clipboard capsule. No second blur or frame loop. */
++final class BubbleSurface {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF body = new RectF();
++    private final float d;
++    private Shader edge, reflection, volume;
++    private int width, height;
++
++    BubbleSurface(float density) { d = density; }
++
++    private void resize(int w, int h) {
++        width = w;
++        height = h;
++        body.set(2*d,3*d,w-2*d,h-3*d);
++        edge = new LinearGradient(body.left,body.top,body.right,body.bottom,
++                new int[]{0xeaffffff,0x68ffffff,0x1cffffff,0x37ffffff,0xabffffff},
++                new float[]{0,.17f,.52f,.83f,1}, Shader.TileMode.CLAMP);
++        reflection = new LinearGradient(0,body.top,0,body.bottom,
++                new int[]{0x40ffffff,0x09ffffff,0,0x10000000,0x24ffffff},
++                new float[]{0,.18f,.43f,.85f,1}, Shader.TileMode.CLAMP);
++        volume = new LinearGradient(0,body.top,0,body.bottom,
++                new int[]{0x29ffffff,0x09ffffff,0x00ffffff,0x03ffffff,0x16ffffff},
++                new float[]{0,.10f,.24f,.80f,1}, Shader.TileMode.CLAMP);
++    }
++
++    void draw(Canvas canvas, Rect b, boolean dark, int opacity, Shader tint, float beat, boolean drop, int strength) {
++        if (b.width()<=4*d || b.height()<=6*d) return;
++        if (width!=b.width() || height!=b.height()) resize(b.width(),b.height());
++        int checkpoint=canvas.save();
++        canvas.translate(b.left,b.top);
++        float radius=body.height()*.5f;
++        paint.setStyle(Paint.Style.FILL);
++        paint.setShader(null);
++        paint.setColor(dark ? 0xff13141b : 0xfff8faff);
++        paint.setAlpha(Math.round(2.55f*Math.max(70,Math.min(100,opacity))));
++        canvas.drawRoundRect(body,radius,radius,paint);
++        // A single continuous contour with an inner roll-off. Never moves the label.
++        if(drop){
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setShader(reflection);
++            for(int i=1;i<=5;i++){
++                float gap=(i-.5f)*d;
++                if(gap>=radius || body.width()<=2*gap)break;
++                body.inset(gap,gap);
++                paint.setStrokeWidth(1.05f*d);
++                paint.setAlpha(Math.round((6-i)*(17+strength*.30f)));
++                canvas.drawRoundRect(body,radius-gap,radius-gap,paint);
++                body.set(2*d,3*d,width-2*d,height-3*d);
++            }
++        }
++        // Keep theme accents subtle and away from the label.
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(3.2f*d);
++        paint.setShader(tint);
++        paint.setAlpha(17 + Math.round(12*beat));
++        canvas.drawRoundRect(body,radius,radius,paint);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setShader(volume);
++        paint.setAlpha(228);
++        canvas.drawRoundRect(body,radius,radius,paint);
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setShader(reflection);
++        paint.setStrokeWidth(2.2f*d);
++        paint.setAlpha(190);
++        canvas.drawRoundRect(body,radius,radius,paint);
++        paint.setShader(edge);
++        paint.setStrokeWidth((drop?.60f:.78f)*d);
++        paint.setAlpha((drop?214:190) + Math.round(39*beat));
++        canvas.drawRoundRect(body,radius,radius,paint);
++        canvas.restoreToCount(checkpoint);
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index c25b70f2e8ca0e4b31419c06efeab197fcee80ea..9b044b7c9305c592fd679aa6fad0a0b3c80e4bdc 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -9,6 +9,8 @@ public final class KeyboardBackdrop extends Drawable {
+  private final Satin725 satin=new Satin725();
+  private final Rect keyPlane=new Rect();
+  private boolean blurred,reactive;
++ private boolean pillArtVisible;
++ ThemeBackdrop pillArtwork(){return pillArtVisible?material:null;}
+  private OpticalLayer709 optics;
+  private GlassDiffusion710 diffusion;
+  private static final Rect[] NO_HOLES=new Rect[0];
+@@ -83,6 +85,7 @@ public final class KeyboardBackdrop extends Drawable {
+   }
+  }
+  private void drawBase(Canvas c,int color,MainKeyboardView keys){
++  pillArtVisible=false;
+   Context ctx=frame.getContext();
+   boolean glass=BackgroundMaterial.liquid(ctx,StudioMaterials644.active());
+   boolean crystal=glass&&BackgroundMaterial.crystal(ctx,StudioMaterials644.active());
+@@ -110,6 +113,7 @@ public final class KeyboardBackdrop extends Drawable {
+   Object colors=Settings.getValues().mColors;
+   if(colors instanceof FormaColors f&&((MakeKeyAnt.get(f.getProfile())!=null&&!MakeKeyAnt.get(f.getProfile()).optString("baseImage").isEmpty())||(TranslucentShells.family(MakeKeyAnt.base(f.getProfile()))||XboxAnniversary.supports(MakeKeyAnt.base(f.getProfile())))||MakeKeyAnt.base(f.getProfile()).equals("art_barbie_crystal"))){
+    String key=f.getProfile()+f.getDark();org.json.JSONObject design=MakeKeyAnt.get(f.getProfile());if(!materialKey.equals(key)||materialDesign!=design){materialKey=key;materialDesign=design;material=new ThemeBackdrop(f.getProfile(),f.getDark());}
++   pillArtVisible=Color.alpha(color)>0;
+    if(glass){
+     if(optics==null)optics=new OpticalLayer709();
+     float d=frame.getResources().getDisplayMetrics().density;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java b/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java
+index 822994680104127bce22ca9a5d19c944bf779fdd..2439350bac537d9c47bdb332b479be474bef1148 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java
+@@ -39,14 +39,20 @@ public final class MediaClipboard {
+    boolean video=ext!=null;
+    if(!video){
+     if(temp.length()>20L*1024*1024)throw new IOException("Image exceeds 20 MiB");
+-    BitmapFactory.Options info=new BitmapFactory.Options();info.inJustDecodeBounds=true;BitmapFactory.decodeFile(temp.getPath(),info);if(info.outWidth<=0||info.outHeight<=0)throw new IOException("Not a decodable image or video");String format=info.outMimeType;
++    BitmapFactory.Options info=new BitmapFactory.Options();info.inJustDecodeBounds=true;readBitmap(temp,info);if(info.outWidth<=0||info.outHeight<=0)throw new IOException("Not a decodable image or video");String format=info.outMimeType;
+     ext="image/jpeg".equals(format)?"jpg":"image/gif".equals(format)?"gif":"image/webp".equals(format)?"webp":"image/png".equals(format)?"png":null;
+-    if(ext==null){info.inJustDecodeBounds=false;info.inSampleSize=1;while(info.outWidth/info.inSampleSize>2048||info.outHeight/info.inSampleSize>2048)info.inSampleSize*=2;Bitmap image=BitmapFactory.decodeFile(temp.getPath(),info);if(image==null)throw new IOException("Unsupported image");try(OutputStream out=new FileOutputStream(temp)){if(!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Image conversion failed");}finally{image.recycle();}ext="png";}
++    if(ext==null){info.inJustDecodeBounds=false;info.inSampleSize=1;while(info.outWidth/info.inSampleSize>2048||info.outHeight/info.inSampleSize>2048)info.inSampleSize*=2;Bitmap image=readBitmap(temp,info);if(image==null)throw new IOException("Unsupported image");try(OutputStream out=new FileOutputStream(temp)){if(!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Image conversion failed");}finally{image.recycle();}ext="png";}
+    }
+    MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(temp)){byte[] buf=new byte[16384];int n;while((n=in.read(buf))!=-1)md.update(buf,0,n);}StringBuilder hash=new StringBuilder();for(byte b:md.digest())hash.append(String.format("%02x",b));File target=new File(dir,hash+"."+ext);
+    synchronized(MediaClipboard.class){if(!target.exists()&&!temp.renameTo(target))throw new IOException("Cannot save image");}return (video?"keyant:video:":PREFIX)+target.getName();
+   }finally{if(temp.exists())temp.delete();}
+  }
++ // Close the decoder input before promoting or deleting the file, including bounds-only reads.
++ static Bitmap readBitmap(File file,BitmapFactory.Options info)throws IOException{
++  try(InputStream input=new BufferedInputStream(new FileInputStream(file))){
++   return BitmapFactory.decodeStream(input,null,info);
++  }
++ }
+  static String videoExtension(File file)throws Exception{
+   byte[] header=new byte[12];try(InputStream in=new FileInputStream(file)){if(in.read(header)<12)return null;}
+   boolean mp4=header[4]=='f'&&header[5]=='t'&&header[6]=='y'&&header[7]=='p';
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/MediaPreviewLoader.java b/app/src/main/java/helium314/keyboard/keyforma/MediaPreviewLoader.java
+index 9ce62d61a6b3ad89182f340432cb41cd825aeba3..e301ea5d6f9ac9bd703f8f8ec27b6483a389f7ce 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/MediaPreviewLoader.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/MediaPreviewLoader.java
+@@ -57,13 +57,13 @@ public final class MediaPreviewLoader {
+    if(ready!=null)writeDisk(c,token,hidden,ready);
+   });
+  }
+- private static Bitmap imagePreview(File source,int target){
++ private static Bitmap imagePreview(File source,int target)throws IOException{
+   BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+-  BitmapFactory.decodeFile(source.getPath(),o);int longest=Math.max(o.outWidth,o.outHeight);
++  MediaClipboard.readBitmap(source,o);int longest=Math.max(o.outWidth,o.outHeight);
+   if(longest<=0)return null;
+   o.inSampleSize=1;
+   while(longest/(2*o.inSampleSize)>=target)o.inSampleSize*=2;
+-  o.inJustDecodeBounds=false;Bitmap original=BitmapFactory.decodeFile(source.getPath(),o);
++  o.inJustDecodeBounds=false;Bitmap original=MediaClipboard.readBitmap(source,o);
+   if(original==null)return null;
+   float ratio=target/(float)Math.max(original.getWidth(),original.getHeight());
+   if(ratio>=1)return original;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PasteLens.java b/app/src/main/java/helium314/keyboard/keyforma/PasteLens.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb08ce06d6339c4cfa77eb89297ad8d8bce1f9ce
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/PasteLens.java
+@@ -0,0 +1,129 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.graphics.drawable.Drawable;
++import android.view.View;
++
++/** A stationary capsule. Only a keyboard-owned illustration may be sampled.
++ * No View.draw, editor pixels, toolbar, glyphs, clipboard thumbnails or screenshots. */
++final class PasteLens {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
++    private final RectF rect = new RectF();
++    private final Path clip = new Path();
++    private final Matrix transform = new Matrix();
++    private Drawable source;
++    private Bitmap warped;
++    private int left,top,w,h,blur,power;
++    private final Rect lastBounds = new Rect();
++    private int builds;
++    int builds(){ return builds; }
++
++    // Fixed centre, gentle magnification throughout, progressively stronger at the rim.
++    // The nearest point on the capsule axis makes both end caps meet the sides smoothly.
++    static void map(float x,float y,float width,float height,float strength,float[] result) {
++        float r=Math.min(width,height)*.5f, cx=width*.5f, cy=height*.5f;
++        float dx=x-Math.max(r,Math.min(width-r,x)),dy=y-Math.max(r,Math.min(height-r,y));
++        float u=Math.min(1f,(dx*dx+dy*dy)/Math.max(1f,r*r));
++        float bend=.33f*strength*u*u;
++        float zoom=Math.min(.09f,r/Math.max(1f,width)*.65f)*strength;
++        result[0]=x-(x-cx)*zoom-dx*bend;
++        result[1]=y-(y-cy)*(.12f*strength)-dy*bend;
++    }
++
++    void clear(){ source=null; warped=null; }
++
++    void draw(Canvas out, Drawable.Callback host, Rect bounds, float d, int blurDp, int strength) {
++        if(!(host instanceof View child)) { clear(); return; }
++        int x=bounds.left,y=bounds.top;
++        Drawable found=null;
++        for(View node=child;node.getParent() instanceof View parent;node=parent) {
++            x+=node.getLeft()-parent.getScrollX();y+=node.getTop()-parent.getScrollY();
++            Drawable bg=parent.getBackground();
++            if(bg instanceof Sample || bg instanceof ThemeBackdrop){found=bg;break;}
++            if(bg instanceof KeyboardBackdrop kb){found=kb.pillArtwork();break;}
++        }
++        if(found==null || found.getBounds().isEmpty()){clear();return;}
++        int width=bounds.width(),height=bounds.height();
++        if(width<=4*d || height<=6*d)return;
++        if(source!=found || left!=x || top!=y || width!=w || height!=h || blur!=blurDp ||
++                power!=strength || !lastBounds.equals(found.getBounds())) {
++            source=found;left=x;top=y;w=width;h=height;blur=blurDp;power=strength;
++            lastBounds.set(found.getBounds());
++            rebuild(d);
++        }
++        int save=out.save();
++        out.translate(bounds.left,bounds.top);
++        out.clipPath(clip);
++        out.drawBitmap(warped,transform,paint);
++        out.restoreToCount(save);
++    }
++
++    private void rebuild(float d) {
++        builds++;
++        rect.set(2*d,3*d,w-2*d,h-3*d);
++        clip.rewind();
++        clip.addRoundRect(rect,rect.height()/2,rect.height()/2,Path.Direction.CW);
++        // Pre-filter a bounded, padded patch. Never allocate a full-keyboard bitmap.
++        float scale=Math.min(1f,Math.min(600f/w,80f/h));
++        int cols=Math.max(2,Math.round(w*scale)),rows=Math.max(2,Math.round(h*scale));
++        int step=Math.max(1,Math.round(blur*d*scale*.72f));
++        int bw=4+(cols+step-1)/step,bh=4+(rows+step-1)/step;
++        Bitmap patch=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);
++        Canvas local=new Canvas(patch);
++        local.translate(2,2);
++        local.scale((float)cols/w/step,(float)rows/h/step);
++        local.translate(-left,-top);
++        if(source instanceof ThemeBackdrop art)art.drawSurface(local,true);
++        else source.draw(local);
++        int[] pixels=new int[bw*bh],output=new int[cols*rows];
++        patch.getPixels(pixels,0,bw,0,0,bw,bh);
++        patch.recycle();
++        float[] point=new float[2];
++        for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){
++            map((i+.5f)*w/cols-rect.left,(j+.5f)*h/rows-rect.top,rect.width(),rect.height(),power*.01f,point);
++            float sx=1.5f+(point[0]+rect.left)*cols/w/step,sy=1.5f+(point[1]+rect.top)*rows/h/step;
++            int ix=Math.max(0,Math.min(bw-2,(int)sx)),iy=Math.max(0,Math.min(bh-2,(int)sy));
++            int a=iy*bw+ix,fx=(int)((sx-ix)*256),fy=(int)((sy-iy)*256);
++            output[j*cols+i]=mix(mix(pixels[a],pixels[a+1],fx),mix(pixels[a+bw],pixels[a+bw+1],fx),fy);
++        }
++        warped=Bitmap.createBitmap(output,cols,rows,Bitmap.Config.ARGB_8888);
++        transform.setScale((float)w/cols,(float)h/rows);
++    }
++
++    private static int mix(int a,int b,int f){
++        int g=256-f;
++        return ((((a&0xff00ff)*g+(b&0xff00ff)*f)>>>8)&0xff00ff) |
++            ((((a>>>8&0xff00ff)*g+(b>>>8&0xff00ff)*f))&0xff00ff00);
++    }
++
++    /** Settings only. Fixed streets make the bend at the rim visible at a glance. */
++    static final class Sample extends Drawable {
++        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
++        private Shader sky;
++        private final Path route=new Path();
++        protected void onBoundsChange(Rect b) {
++            if(b.isEmpty())return;
++            sky=new LinearGradient(0,0,b.width(),b.height(),new int[]{0xff234e69,0xff498879,0xff40649a},null,Shader.TileMode.CLAMP);
++            route.reset();
++            route.moveTo(0,b.height()*.48f);
++            route.lineTo(b.width()*.4f,b.height()*.23f);
++            route.lineTo(b.width()*.59f,b.height()*.8f);
++            route.lineTo(b.width(),b.height()*.48f);
++        }
++        public void draw(Canvas c) {
++            Rect b=getBounds();float u=b.height()/52f;
++            int save=c.save();
++            p.setShader(sky);p.setStyle(Paint.Style.FILL);
++            c.drawRoundRect(0,0,b.width(),b.height(),10*u,10*u,p);
++            p.setShader(null);p.setStyle(Paint.Style.STROKE);
++            p.setColor(0xa6c8f4ec);p.setStrokeWidth(1.4f*u);
++            for(float x=b.width()*.5f%Math.max(1,22*u);x<b.width();x+=Math.max(1,22*u))
++                c.drawLine(x,0,x-19*u,b.height(),p);
++            p.setColor(0xffffb557);p.setStrokeWidth(4*u);c.drawPath(route,p);
++            c.restoreToCount(save);
++        }
++        public void setAlpha(int a){} public void setColorFilter(ColorFilter f){}
++        public int getOpacity(){return PixelFormat.TRANSLUCENT;}
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PastePill.java b/app/src/main/java/helium314/keyboard/keyforma/PastePill.java
+index 9063062d06b339c381ee45e2182d660cadf0c5dd..5dd6fd494edfa403488a0822c2762ad9966a4e5b 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PastePill.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PastePill.java
+@@ -11,6 +11,16 @@ import helium314.keyboard.latin.common.ColorType;
+ 
+ /** Full-width candidate surface: one back action, truly centered bounded paste capsule. */
+ public final class PastePill extends LinearLayout {
++ // Resolve on display so existing installations follow the theme without a migration.
++ // A saved choice wins even when it coincides with the current default.
++ static String themeSurface(){
++  var values=Settings.getValues();
++  return values!=null && values.mColors instanceof FormaColors colors &&
++          BackgroundMaterial.CLEAR.equals(colors.getProfile()) ? "drop" : "classic";
++ }
++ static String surface(Context context){
++  return KeyAntPrefs.text(context,"paste_surface",themeSurface());
++ }
+  private boolean entered;
+  public boolean hasEntered(){return entered;}
+  public void skipEntrance(){entered=true;}
+@@ -31,7 +41,7 @@ public final class PastePill extends LinearLayout {
+   addView(close,new LayoutParams(dp(44),-1));TouchFeedback.install(close);
+   FrameLayout holder=new FrameLayout(c);holder.setClipChildren(false);addView(holder,new LayoutParams(0,-1,1));
+   LinearLayout chip=new LinearLayout(c);chip.setGravity(Gravity.CENTER_VERTICAL);chip.setPadding(dp(14),0,dp(16),0);
+-  halo=new Halo(c,ink);chip.setBackground(halo);
++  halo=new Halo(c,ink,true,null);chip.setBackground(halo);
+   ImageView icon=new ClipboardMediaView(c);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+   if(media!=null)MediaClipboard.thumbnail(c,media,icon,ClipPrivacy.hidden(c,media));else icon.setImageDrawable(new ToolbarIcon("clipboard",0xff89a5ff,dp(22)));
+   android.graphics.drawable.GradientDrawable round=new android.graphics.drawable.GradientDrawable();round.setCornerRadius(dp(5));round.setColor(Color.TRANSPARENT);icon.setBackground(round);icon.setClipToOutline(true);
+@@ -61,22 +71,44 @@ public final class PastePill extends LinearLayout {
+   // Only the backing paint changes: thumbnail, glyphs and text remain fully opaque.
+   static int backgroundAlpha(Context c){if(BackgroundMaterial.solid(c))return 255;int base=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);boolean light=androidx.core.graphics.ColorUtils.calculateLuminance(base|0xff000000)>.4;return UnifiedTransparency.surfaceEnabled(c)?Math.round(255*((light?.70f:.84f)+(light?.30f:.16f)*UnifiedTransparency.surfaceOpacity(c)/100f)):255;}
+   private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final RectF r=new RectF();private final float d;private boolean dark;private final Context context;private Integer accentOverride,endAccent;private int accent,back;private Shader rim,fill;private float phase=1;
+-  Halo(Context c,int ink){context=c;d=c.getResources().getDisplayMetrics().density;dark=Color.red(ink)>128;accent=ThemeAccent.color(c);back=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);}
++  private final boolean clipboard;
++  private final String preview;
++  private BubbleSurface bubble;
++  private PasteLens lens;
++  Halo(Context c,int ink){this(c,ink,false,null);}
++  Halo(Context c,int ink,boolean clipboard,String preview){this.clipboard=clipboard;this.preview=preview;context=c;d=c.getResources().getDisplayMetrics().density;dark=Color.red(ink)>128;accent=ThemeAccent.color(c);back=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);}
+   void accent(int value,int end){accentOverride=value;endAccent=end;accent=value;onBoundsChange(getBounds());invalidateSelf();}
+   void theme(){accentOverride=null;endAccent=null;accent=ThemeAccent.color(context);onBoundsChange(getBounds());invalidateSelf();}
+   @Override protected void onBoundsChange(Rect b){int end=endAccent==null?accent:endAccent;rim=new LinearGradient(b.left,b.top,b.right,b.bottom,new int[]{ToolSurface.mix(accent,Color.WHITE,.3f),accent,ToolSurface.mix(end,back,.25f)},null,Shader.TileMode.CLAMP);fill=new LinearGradient(b.left,b.top,end==accent?b.left:b.right,b.bottom,new int[]{ToolSurface.mix(back,accent,dark?.14f:.06f),ToolSurface.mix(back,end,dark?.06f:.025f)},null,Shader.TileMode.CLAMP);}
+   public void draw(Canvas c){int next=accentOverride==null?ThemeAccent.color(context):accentOverride,background=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);boolean nextDark=Color.red(Settings.getValues().mColors.get(ColorType.KEY_TEXT))>128;if(next!=accent||background!=back||nextDark!=dark){dark=nextDark;accent=next;back=background;onBoundsChange(getBounds());}boolean pulse=visibleHost()&&android.animation.ValueAnimator.areAnimatorsEnabled()&&KeyAntPrefs.bool(context,"pill_pulse",true)&&KeyAntPrefs.bool(context,"pill_motion",true);float beat=pulse?beat((android.os.SystemClock.uptimeMillis()%2800)/2800f):0;if(pulse&&!scheduled){scheduled=true;scheduleSelf(this,android.os.SystemClock.uptimeMillis()+33);}
+    Rect b=getBounds();
++   String style=clipboard?(preview!=null?preview:surface(context)):"classic";
++   boolean drop="drop".equals(style),glass=drop || "bubble".equals(style);
++   boolean lensOn=drop && !BackgroundMaterial.solid(context);
++   if(lens!=null && !lensOn)lens.clear();
+    if(!dark&&KeyAntPrefs.bool(context,"pill_shadow711",true)){
+     // Feather the shadow inside the capsule's existing padding. No software layer,
+     // extra animation or change to the tap and swipe regions.
+-    p.setShader(null);p.setStyle(Paint.Style.FILL);
++    p.setShader(null);p.setStyle(glass ? Paint.Style.STROKE : Paint.Style.FILL);
++    if(glass)p.setStrokeWidth(1.6f*d);
+     for(int i=3;i>0;i--){
+      float spread=i*.52f*d;
+      r.set(b.left+2*d-spread,b.top+4*d-spread,b.right-2*d+spread,b.bottom-2*d+spread);
+      p.setColor(0xff172236);p.setAlpha(24-i*5);c.drawRoundRect(r,24*d+spread,24*d+spread,p);
+     }
+    }
++   if(glass){
++    if(bubble==null)bubble=new BubbleSurface(d);
++    int opacity=BackgroundMaterial.solid(context)?100:KeyAntPrefs.number(context,"paste_opacity",74);
++    int refraction=drop?Math.max(0,Math.min(100,KeyAntPrefs.number(context,"paste_refraction",78))):0;
++    if(lensOn && opacity<100){
++     if(lens==null)lens=new PasteLens();
++     int blur=Math.max(0,Math.min(8,KeyAntPrefs.number(context,"paste_blur",2)));
++     lens.draw(c,getCallback(),b,d,blur,refraction);
++    }
++    bubble.draw(c,b,dark,opacity,rim,beat,drop,refraction);
++    return;
++   }
+    p.setShader(rim);p.setStyle(Paint.Style.STROKE);
+    for(int i=4;i>=1;i--){float spread=i*d*.65f;r.set(b.left+2*d-spread,b.top+3*d-spread,b.right-2*d+spread,b.bottom-3*d+spread);p.setStrokeWidth((i+1)*d);p.setAlpha(7+i*2+(int)(18*Math.sin(phase*Math.PI)+13*beat));c.drawRoundRect(r,24*d,24*d,p);}
+    r.set(b.left+2*d,b.top+3*d,b.right-2*d,b.bottom-3*d);p.setStyle(Paint.Style.FILL);p.setShader(fill);p.setAlpha(backgroundAlpha(context));c.drawRoundRect(r,24*d,24*d,p);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index 266bc6313b7a4eea1f03231e2c037c7797a32e77..90d2620933442dd58958e7a48e08f98944ea7c9c 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -71,6 +71,7 @@ SettingResult("transparency","Usa area del foro fotocamera"),
+ SettingResult("transparency","Centro e margini trasparenti"),
+ SettingResult("info","Info","pillola info scheda info card info voci personali dati copia nome email gmail hotmail iban codice fiscale appunti tre puntini"),
+ SettingResult("transparency","Trasparenza del menu ⋯ e di Info","fondo pannello tre puntini impostazioni barra icone liquid glass"),
++SettingResult("bars","Pillola degli appunti","incolla stile bolla vetro goccia lente sfocatura rifrazione liquid glass pillola video foto opacità trasparenza"),
+ SettingResult("bars","Ombra sulle pillole chiare","ombra pillole chiare contrasto otp video immagine"),
+ SettingResult("assistant","Correggi prima di tradurre","traduzione refusi traduttore italiano"),
+ SettingResult("transparency","Sfocatura One UI","samsung liquid glass vetro"),
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index 78410754a367e3dd9c4484b3495f2599e0a31262..9181c0f38ad12aabf4f1b2ea0efecbbb117de348 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -624,8 +624,14 @@ private fun configureBilingual(c:android.content.Context){
+  Note("Muove il cursore del campo attivo. Non controlla un puntatore globale del telefono.")
+ }}
+ 
++@Composable private fun PasteBubblePreview(revision:Int){
++ AndroidView(factory={android.widget.FrameLayout(it).apply{
++  background=PasteLens.Sample()
++  addView(PastePill(it,"Incolla video",null,{},{}),android.widget.FrameLayout.LayoutParams(-1,-1))
++ }},update={frame->revision; (frame.getChildAt(0) as PastePill).prepareForDisplay()},modifier=Modifier.fillMaxWidth().height(52.dp))
++}
+ @Composable private fun ToolbarSettingsPreview(){val c=LocalContext.current;val p=c.prefs();var revision by remember{mutableIntStateOf(0)}
+- DisposableEffect(p){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k?.startsWith("ka_tool")==true||k=="ka_rgb_color"||k=="ka_pill_pulse"||k=="ka_pill_shadow711")revision++};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}}
++ DisposableEffect(p){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k?.startsWith("ka_tool")==true||k=="ka_rgb_color"||k=="ka_pill_pulse"||k=="ka_pill_shadow711"||k?.startsWith("ka_paste_")==true)revision++};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}}
+  ToolbarCoordinationControls693(false)
+  StudioCard{Text("Anteprima completa",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge);ToolbarSample(false,revision)
+  Choice("Tema delle icone","toolbar_look","current",toolbarThemes647){ToolbarCoordination693.manual(c,it)}
+@@ -633,9 +639,30 @@ private fun configureBilingual(c:android.content.Context){
+  Toggle("Animazioni al tocco","toolbar_animation",true)
+  Range("Dimensione icone · dp","toolbar_icon_size",22,18,26){ToolbarSample(true,revision)}
+  Range("Opacità icone · %","toolbar_opacity",100,15,100){ToolbarSample(true,revision)}
++  val themeSurface=PastePill.themeSurface()
++  val surface=remember(revision,themeSurface){PastePill.surface(c)}
++  key(themeSurface){
++   Choice("Pillola degli appunti","paste_surface",themeSurface,listOf("classic" to "Classica","bubble" to "Vetro","drop" to "Goccia"))
++  }
++  if(p.contains("ka_paste_surface")){
++   TextButton(onClick={p.edit().remove("ka_paste_surface").apply()}){
++    Text("Ripristina stile del tema")
++   }
++  }else Note("Segue il tema. Goccia con iOS Liquid Glass, Classica con gli altri temi.")
+   Toggle("Ombra sulle pillole chiare","pill_shadow711",true,"Separa la pillola dallo sfondo chiaro. Disattiva per ripristinare l’aspetto precedente.")
+   Toggle("Pulse delle pillole","pill_pulse",true,"Un leggero battito della luce, nel colore del tema. Si ferma quando la pillola non è visibile.")
+-  AndroidView(factory={android.widget.FrameLayout(it).apply{val sample=PastePill(it,"Anteprima",null,{},{});addView(sample,android.widget.FrameLayout.LayoutParams(-1,-1))}},update={frame->revision; (frame.getChildAt(0) as PastePill).prepareForDisplay()},modifier=Modifier.fillMaxWidth().height(52.dp))
++  if(surface=="bubble" || surface=="drop"){
++   val solid=BackgroundMaterial.solid(c)
++   Note(if(solid)"Le trasparenze sono disattivate. Il valore salvato si applica quando le riattivi." else "Regola solo lo sfondo della pillola Incolla. Vale per tutti i temi.")
++   Range("Opacità della bolla · %","paste_opacity",74,70,100,enabled=!solid,live=true)
++   if(surface=="drop"){
++    Note("La lente è fissa. Sfocatura e rifrazione agiscono sul disegno di prova e sulle immagini dei temi compatibili. Sulle altre app resta il vetro di sistema con il bordo della lente.")
++    val optical=!solid && p.getInt("ka_paste_opacity",74)<100
++    Range("Sfocatura della lente · dp","paste_blur",2,0,8,enabled=optical,live=true)
++    Range("Rifrazione della lente · %","paste_refraction",78,0,100,enabled=optical,live=true)
++   }
++   PasteBubblePreview(revision)
++  }else PasteBubblePreview(revision)
+  val detailTarget=LocalSettingTarget.current
+  var details by remember(detailTarget){mutableStateOf(detailTarget.isNotEmpty())}
+  OutlinedButton(onClick={details=!details},modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp)){Text(if(details)"Chiudi dettagli dello stile" else "Personalizza disegno, superfici e luci")}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt
+index ba6b361b660a28bf64f4273889c5c4b97a6e3719..3e46e1446703fc9ec94ab89e23221874cb081154 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt
+@@ -27,6 +27,17 @@ import androidx.compose.ui.viewinterop.AndroidView
+  FilledTonalButton(onClick=onClick,shape=RoundedCornerShape(16.dp),contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) {StudioIcon(icon);Spacer(Modifier.width(8.dp));Text(label)}
+ }
+ @Composable internal fun OptionSample(key:String,id:String){
++ if(key=="paste_surface"){
++  val ink=helium314.keyboard.latin.settings.Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.KEY_TEXT)
++  key(id,ink){AndroidView(factory={android.widget.FrameLayout(it).apply{
++   background=PasteLens.Sample()
++   addView(android.widget.TextView(it).apply{
++    text="Aa";gravity=android.view.Gravity.CENTER;setTextColor(ink)
++    background=PastePill.Halo(it,ink,true,id)
++   },android.widget.FrameLayout.LayoutParams(-1,-1))
++  }},modifier=Modifier.size(68.dp,38.dp))}
++  Spacer(Modifier.width(12.dp));return
++ }
+  if(key=="rgb_contour" && id!="inherit"){
+   key(id){AndroidView(factory={RgbBench646(it).passive().apply{contour(id)}},modifier=Modifier.size(116.dp,56.dp))}
+   Spacer(Modifier.width(12.dp));return
+diff --git a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+index e70a7cf88dc3b0ccd5cf0f1feaffd2c7335debc7..76750e7e7f5bbb2bf0f9596ae307e9b0002eae97 100644
+--- a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
++++ b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+@@ -85,7 +85,16 @@ class ClipboardHistoryManager(
+         override fun run() {
+             if (destroyed || !latinIME.isInputViewShown || !latinIME.mSettings.current.mSuggestClipboardContent
+                 || latinIME.hasKeyAntPanel()) return
+-            if (latinIME.currentInputConnection != null && latinIME.tryShowClipboardSuggestion()) return
++            // Some providers make the clip readable only after the focus notification.
++            // Reuse the normal import path and its privacy and in-flight checks.
++            if (latinIME.currentInputConnection != null) {
++                if (latinIME.mSettings.current.mClipboardHistoryEnabled && publicSession() && !manualIncognito711()) {
++                    val clip = try { clipboardManager.primaryClip } catch (_: SecurityException) { null }
++                    if (clip != null && clipStamp(clip) > lastClipStamp &&
++                        helium314.keyboard.keyforma.MediaClipboard.imageUris(clip).isNotEmpty()) fetchPrimaryClip()
++                }
++                if (latinIME.tryShowClipboardSuggestion()) return
++            }
+             if (!secondProbe714) {
+                 secondProbe714 = true
+                 retryHandler.postDelayed(this, 320)
+@@ -448,6 +457,21 @@ class ClipboardHistoryManager(
+     private var publicConnection714: android.view.inputmethod.InputConnection? = null
+     private var publicGeneration714 = 0L
+ 
++    // A provider can grant the receiver direct paste before our thumbnail exists.
++    // Only the single, explicit Android image item is eligible for this shortcut.
++    private fun directPhoto(clip: android.content.ClipData?): android.net.Uri? {
++        if (clip == null || clip.itemCount != 1 || !clip.description.hasMimeType("image/*") ||
++            ClipboardManagerCompat.getClipSensitivity(clip.description) == true) return null
++        val item = clip.getItemAt(0)
++        if (item.intent != null || !item.text.isNullOrEmpty() || item.htmlText != null) return null
++        return item.uri?.takeIf { it.scheme == "content" && !it.authority.isNullOrEmpty() }
++    }
++
++    private fun currentPhotoTime(stamp: Long): Boolean {
++        val duration = helium314.keyboard.keyforma.KeyAntPrefs.number(latinIME,"image_pill_minutes",60).coerceIn(5,120)
++        return System.currentTimeMillis() - stamp in -60000L..duration * 60000L
++    }
++
+     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
+ 
+         // get the content, or return null
+@@ -482,15 +506,20 @@ class ClipboardHistoryManager(
+             if (sensitive711) return privateSuggestion669(editorInfo,validClip)
+         }
+         if (validClip != null && !copiedCode && sensitive711 && (media == null || timeStamp >= MediaSuggestionStore.timestamp(latinIME))) return null
+-        if (media == null && (validClip == null || System.currentTimeMillis() - timeStamp > RECENT_TIME_MILLIS)) return null
+         val hasMedia = validClip != null && helium314.keyboard.keyforma.MediaClipboard.imageUris(validClip).isNotEmpty()
+-        if (hasMedia && media == null) return null
+-        val raw = if(media != null) "" else validClip?.getItemAt(0)?.coerceToText(latinIME)?.toString() ?: return null
++        val direct = if (hasMedia && media == null && timeStamp > MediaSuggestionStore.timestamp(latinIME) &&
++            currentPhotoTime(timeStamp) && editorInfo != null && (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
++            latinIME.currentInputConnection != null && helium314.keyboard.keyforma.AuthenticatorBridge700.unlocked(latinIME))
++            directPhoto(validClip) else null
++        if (hasMedia && media == null && direct == null) return null
++        if (media == null && direct == null && (validClip == null || System.currentTimeMillis() - timeStamp > RECENT_TIME_MILLIS)) return null
++        val raw = if(media != null || direct != null) "" else validClip?.getItemAt(0)?.coerceToText(latinIME)?.toString() ?: return null
+         val content = voucher ?: helium314.keyboard.keyforma.CopiedCode.forEditor(raw, editorInfo)
+-        if(media == null && content.isEmpty()) return null
++        if(media == null && direct == null && content.isEmpty()) return null
+         if(InputTypeUtils.isNumberInputType(inputType) && (media != null || (!content.isValidNumber() && !copiedCode))) return null
+         val offerStamp = if (media != null) MediaSuggestionStore.timestamp(latinIME) else timeStamp
+-        val offerToken = if (media != null) "image:$offerStamp:$media" else "text:$timeStamp:${if (voucher != null) raw else content}"
++        val offerToken = if (direct != null) "image:$offerStamp:direct:${MediaSuggestionStore.fingerprint(direct.toString())}"
++            else if (media != null) "image:$offerStamp:$media" else "text:$timeStamp:${if (voucher != null) raw else content}"
+         if (offerToken != lastOfferToken) {
+             if (!latinIME.shouldOfferKeyAntClipboard(offerStamp)) return null
+             if (helium314.keyboard.keyforma.ClipboardOffer.observe(latinIME, offerToken, offerStamp)) dontShowCurrentSuggestion = false
+@@ -498,7 +527,7 @@ class ClipboardHistoryManager(
+         }
+         if (dontShowCurrentSuggestion || !helium314.keyboard.keyforma.ClipboardOffer.eligible(latinIME, offerToken)) return null
+         val previewText = if(sensitive711 || helium314.keyboard.keyforma.ClipPrivacy.hidden(latinIME,content)) helium314.keyboard.keyforma.ClipPrivacy.mask(latinIME,content) else content.take(200)
+-        val preview = if (voucher != null) "Incolla codice · 12 caratteri" else if (copiedCode) "Codice · $previewText" else previewText
++        val preview = if (direct != null) "Incolla immagine" else if (voucher != null) "Incolla codice · 12 caratteri" else if (copiedCode) "Codice · $previewText" else previewText
+         val videoAction = if (media!=null && helium314.keyboard.keyforma.MediaClipboard.isVideo(media))
+             helium314.keyboard.keyforma.MediaClipboard.videoAction(latinIME,media) else ""
+         val renderToken = "$offerToken:$preview:$videoAction:${latinIME.mSettings.current.mColors}"
+@@ -521,6 +550,27 @@ class ClipboardHistoryManager(
+                 }
+             }
+             if (!target()) latinIME.refreshKeyAntExternalSuggestions()
++            else if (direct != null) {
++                val current = try { clipboardManager.primaryClip } catch (_: SecurityException) { null }
++                if (current == null || clipStamp(current) != offerStamp || directPhoto(current) != direct ||
++                    !currentPhotoTime(offerStamp) || !publicSession() || manualIncognito711() ||
++                    !latinIME.mSettings.current.mSuggestClipboardContent ||
++                    !helium314.keyboard.keyforma.AuthenticatorBridge700.unlocked(latinIME) ||
++                    !helium314.keyboard.keyforma.ClipboardOffer.eligible(latinIME,offerToken) ||
++                    MediaSuggestionStore.latestEvent(latinIME) > offerStamp ||
++                    MediaSuggestionStore.timestamp(latinIME) > offerStamp) {
++                    latinIME.refreshKeyAntExternalSuggestions()
++                    return@PastePill
++                }
++                val ready = currentMedia(current,offerStamp)
++                if (ready != null) helium314.keyboard.keyforma.MediaClipboard.deliver(latinIME,ready) { completed(it) }
++                else if (MediaSuggestionStore.timestamp(latinIME) == offerStamp) latinIME.refreshKeyAntExternalSuggestions()
++                else {
++                    val accepted = try { connection?.performContextMenuAction(android.R.id.paste) == true }
++                        catch (_: RuntimeException) { false }
++                    if (accepted) completed(true) else latinIME.refreshKeyAntExternalSuggestions()
++                }
++            }
+             else if (media != null) {
+                 val current = try { clipboardManager.primaryClip } catch (_: SecurityException) {
+                     latinIME.refreshKeyAntExternalSuggestions()
+@@ -562,7 +612,7 @@ class ClipboardHistoryManager(
+         }, { if (mounted()) removeClipboardSuggestion() })
+         renderedOffer = renderToken
+         renderedMedia = media
+-        return mountPill(pill,if (media != null) "media" else "text",offerStamp)
++        return mountPill(pill,if (media != null || direct != null) "media" else "text",offerStamp)
+     }
+ 
+     // Private offers retain only timestamps and editor identity in memory. No preview or disk token.
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/BubbleSurfaceTest.java b/app/src/test/java/helium314/keyboard/keyforma/BubbleSurfaceTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..10e5d17c8365a51bac655754bc4a38c9a55ce687
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/BubbleSurfaceTest.java
+@@ -0,0 +1,209 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.view.*;
++import android.content.Context;
++import helium314.keyboard.latin.settings.Settings;
++import helium314.keyboard.latin.common.ColorType;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-port-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class BubbleSurfaceTest {
++    Context c;
++    @Before public void setup(){
++        c=RuntimeEnvironment.getApplication();
++        KeyAntPrefs.get(c).edit().clear().putBoolean("ka_053_defaults",true)
++                .putBoolean("ka_pill_motion",false).putString("ka_background_preset707","glass").apply();
++        MakeKeyAnt.init(c);
++        LiquidMaterial.init(c);
++        Settings.init(c);
++        theme(true);
++    }
++    void theme(boolean dark){
++        KeyAntPrefs.get(c).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("iosglass718",dark)).apply();
++        Settings.getInstance().loadSettings(c);
++    }
++    Bitmap render(boolean clipboard,String preview,int width) {
++        int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT);
++        var h=new PastePill.Halo(c,ink,clipboard,preview);
++        h.setBounds(0,0,width,40);
++        var b=Bitmap.createBitmap(width*3,120,Bitmap.Config.ARGB_8888);
++        var canvas=new Canvas(b);
++        canvas.scale(3,3);
++        h.draw(canvas);
++        assertEquals(0,Color.alpha(b.getPixel(0,0)));
++        return b;
++    }
++    @Test public void defaultAndRestoredAreIdenticalAndOtherCapsulesStayClassic(){
++        for(boolean dark:new boolean[]{true,false}){
++            theme(dark);
++            var p=KeyAntPrefs.get(c);
++            p.edit().remove("ka_paste_surface").apply();
++            var a=render(true,null,136);
++            assertTrue(a.sameAs(render(true,"drop",136)));
++            var classic=render(false,null,136);
++            assertFalse(a.sameAs(classic));
++            p.edit().putString("ka_paste_surface","bubble").apply();
++            assertFalse(a.sameAs(render(true,null,136)));
++            assertTrue(classic.sameAs(render(false,null,136)));
++            assertTrue(classic.sameAs(render(true,"classic",136)));
++            p.edit().putString("ka_paste_surface","classic").apply();
++            assertTrue(classic.sameAs(render(true,null,136)));
++            p.edit().remove("ka_paste_surface").apply();
++            assertTrue(a.sameAs(render(true,null,136)));
++        }
++    }
++    @Test public void themeFollowsWithoutWritingOrResettingTheManualChoice(){
++        var p=KeyAntPrefs.get(c);
++        p.edit().remove("ka_paste_surface").putInt("ka_paste_opacity",81)
++                .putInt("ka_paste_refraction",63).putInt("ka_paste_blur",4).apply();
++        for(boolean dark:new boolean[]{false,true}){
++            for(String material:new String[]{"theme","frost732","prism728","iosglass718","solid"}){
++                p.edit().putString("ka_background_preset707",material).apply();
++                for(String profile:new String[]{"ios26","iosglass718","nova","iosglass718"}){
++                    p.edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(profile,dark)).apply();
++                    Settings.getInstance().loadSettings(c);
++                    String automatic=profile.equals("iosglass718")?"drop":"classic";
++                    assertEquals(profile,automatic,PastePill.surface(c));
++                    assertFalse(p.contains("ka_paste_surface"));
++                    for(String style:new String[]{"bubble","classic","drop"}){
++                        p.edit().putString("ka_paste_surface",style).apply();
++                        assertEquals(style,PastePill.surface(c));
++                        assertTrue(render(true,null,136).sameAs(render(true,style,136)));
++                    }
++                    p.edit().remove("ka_paste_surface").apply();
++                    assertEquals(automatic,PastePill.surface(c));
++                    assertEquals(81,p.getInt("ka_paste_opacity",0));
++                    assertEquals(63,p.getInt("ka_paste_refraction",0));
++                    assertEquals(4,p.getInt("ka_paste_blur",0));
++                    assertEquals(material,p.getString("ka_background_preset707",""));
++                }
++            }
++        }
++    }
++    @Test public void bothPalettesAndSolidOverride(){
++        for(boolean dark:new boolean[]{true,false}){
++            theme(dark);
++            var p=KeyAntPrefs.get(c);
++            p.edit().putString("ka_paste_surface","bubble").putString("ka_background_preset707","glass").apply();
++            for(int w:new int[]{50,136,250}){
++                int previous=0;
++                for(int a=70;a<=100;a++){
++                    p.edit().putInt("ka_paste_opacity",a).apply();
++                    var b=render(true,null,w);
++                    int alpha=Color.alpha(b.getPixel(w*3/2,60));
++                    assertEquals(Math.round(a*2.55f),alpha);
++                    assertTrue(alpha>previous);
++                    previous=alpha;
++                    b.recycle();
++                }
++            }
++            p.edit().putInt("ka_paste_opacity",74).putString("ka_background_preset707","solid").apply();
++            assertEquals(255,Color.alpha(render(true,null,136).getPixel(204,60)));
++            assertEquals(74,p.getInt("ka_paste_opacity",0));
++        }
++    }
++    @Test public void lightShadowIsReversibleAndOnlyChangesTheBubbleEdge(){
++        theme(false);
++        var p=KeyAntPrefs.get(c);
++        for(String style:new String[]{"classic","bubble"}){
++            p.edit().putString("ka_paste_surface",style).putBoolean("ka_pill_shadow711",false).apply();
++            var plain=render(true,null,136);
++            p.edit().putBoolean("ka_pill_shadow711",true).apply();
++            var shaded=render(true,null,136);
++            assertFalse(plain.sameAs(shaded));
++            if(style.equals("bubble"))assertEquals(plain.getPixel(204,60),shaded.getPixel(204,60));
++            else assertTrue(Color.alpha(shaded.getPixel(204,60))>Color.alpha(plain.getPixel(204,60)));
++            p.edit().putBoolean("ka_pill_shadow711",false).apply();
++            assertTrue(plain.sameAs(render(true,null,136)));
++        }
++    }
++    @Test public void fixedCentreAndSmoothJoin(){
++        float[] p=new float[2];
++        for(int w:new int[]{50,136,250})for(int strength:new int[]{0,25,78,100}){
++            PasteLens.map(w*.5f,17,w,34,strength*.01f,p);
++            assertEquals(w*.5f,p[0],.0001f);assertEquals(17,p[1],.0001f);
++            float prev=-1;
++            for(int i=0;i<=w*8;i++){
++                float x=i/8f;
++                PasteLens.map(x,4,w,34,strength*.01f,p);
++                assertTrue(p[0]>=0 && p[0]<=w && p[1]>=4 && p[1]<17);
++                assertTrue(Math.abs(p[0]-prev)<.2f || i==0);
++                if(strength==0){assertEquals(x,p[0],0);assertEquals(4,p[1],0);}
++                if(strength>0 && i==w*4)assertTrue(p[1]>4);
++                prev=p[0];
++            }
++        }
++    }
++
++    @Test public void onlyArtworkIsRefractedAndTheCacheTracksChanges(){
++        var frame=new android.widget.FrameLayout(c);
++        frame.setBackground(new PasteLens.Sample());
++        var child=new View(c);
++        frame.addView(child,new android.widget.FrameLayout.LayoutParams(136,40));
++        KeyAntV42Test.layout(frame,240,52);
++        var base=Bitmap.createBitmap(240,52,Bitmap.Config.ARGB_8888);
++        frame.draw(new Canvas(base));
++        var b=Bitmap.createBitmap(136,40,Bitmap.Config.ARGB_8888);
++        var out=new Canvas(b);var lens=new PasteLens();var bounds=new Rect(0,0,136,40);
++        lens.draw(out,child,bounds,1,0,0);
++        assertEquals(0,b.getPixel(0,0));
++        assertEquals(base.getPixel(70,20),b.getPixel(70,20));
++        var flat=b.copy(Bitmap.Config.ARGB_8888,false);
++        for(int i=0;i<200;i++)lens.draw(out,child,bounds,1,0,78);
++        assertEquals(2,lens.builds());
++        assertFalse(flat.sameAs(b));
++        var curved=b.copy(Bitmap.Config.ARGB_8888,false);
++        lens.draw(out,child,bounds,1,6,78);
++        assertFalse(curved.sameAs(b));
++        child.offsetLeftAndRight(10);
++        lens.draw(out,child,bounds,1,6,78);assertEquals(4,lens.builds());
++        frame.setBackgroundColor(Color.RED);
++        b.eraseColor(0);lens.draw(out,child,bounds,1,6,78);
++        assertEquals(0,b.getPixel(70,20));
++    }
++
++    @Test public void lensDoesNotChangeOtherPillsOrExposeArtworkWhenSolid(){
++        for(boolean dark:new boolean[]{true,false}){
++            theme(dark);
++            var p=KeyAntPrefs.get(c);
++            p.edit().putString("ka_paste_surface","drop").putString("ka_background_preset707","glass").apply();
++            var lens=render(true,null,136);
++            assertTrue(lens.sameAs(render(true,"drop",136)));
++            assertFalse(lens.sameAs(render(true,"bubble",136)));
++            assertTrue(render(false,null,136).sameAs(render(true,"classic",136)));
++            p.edit().putString("ka_background_preset707","solid").apply();
++            assertEquals(255,Color.alpha(render(true,null,136).getPixel(204,60)));
++        }
++    }
++
++    @Test public void switchingPreservesTapAreaContentAndDismissal(){
++        for(int w:new int[]{240,360,600}){
++            int[] taps={0};
++            var p=new PastePill(c,"Incolla video",null,()->taps[0]++,()->{});
++            var chip=((ViewGroup)p.getChildAt(1)).getChildAt(0);
++            KeyAntV42Test.layout(p,w,52);
++            int left=chip.getLeft(),width=chip.getWidth();
++            for(int i=0;i<100;i++){
++                KeyAntPrefs.get(c).edit().putString("ka_paste_surface",i%3==0?"bubble":i%3==1?"drop":"classic").apply();
++                p.prepareForDisplay();
++                KeyAntV42Test.layout(p,w,52);
++                assertEquals(left,chip.getLeft());
++                assertEquals(width,chip.getWidth());
++                assertEquals("Incolla: Incolla video",chip.getContentDescription());
++                assertEquals(1f,chip.getAlpha(),0);
++            }
++            chip.performClick();
++            p.beginExit();
++            chip.performClick();
++            assertEquals(1,taps[0]);
++        }
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/CopiedPhotoTest.java b/app/src/test/java/helium314/keyboard/keyforma/CopiedPhotoTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7848217da090d221a7d0eb4c54a6b37e400e6151
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/CopiedPhotoTest.java
+@@ -0,0 +1,172 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.*;
++import android.net.Uri;
++import android.os.*;
++import android.view.*;
++import android.view.inputmethod.*;
++import android.text.InputType;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class CopiedPhotoTest {
++    KeyAntV612Test f;
++    ClipboardManager provider;
++    InputConnection ic;
++    long clock;
++    @Before public void setup(){
++        f=new KeyAntV612Test(); f.setup();
++        provider=mock(ClipboardManager.class);
++        ReflectionHelpers.setField(f.history,"clipboardManager",provider);
++        clock=System.currentTimeMillis();
++        ic=f.ime.getCurrentInputConnection();
++        when(ic.performContextMenuAction(android.R.id.paste)).thenReturn(true);
++    }
++    @After public void close(){
++        ReflectionHelpers.setField(f.history,"clipboardManager",f.clipboard);
++        f.close();
++    }
++    ClipData photo(String name,String mime){
++        ClipData c=new ClipData("photo",new String[]{mime},new ClipData.Item(Uri.parse("content://"+name+"/photo")));
++        ReflectionHelpers.setField(c.getDescription(),"mTimeStamp",++clock);
++        doReturn(c).when(provider).getPrimaryClip();
++        return c;
++    }
++    @Test public void delayedReadAndExplicitPaste(){
++        doReturn(true).when(f.ime).isInputViewShown();
++        f.history.onPrimaryClipChanged();
++        photo("com.twitter.android.provider","image/jpeg");
++        f.history.pasteClipboardContent();
++        verify(ic).performContextMenuAction(android.R.id.paste);
++        View v=f.offer();
++        assertTrue("No image pill while provider is pending",v instanceof PastePill);
++        assertEquals("Incolla: Incolla immagine",f.chip(v).getContentDescription());
++        f.chip(v).performClick();
++        verify(ic,times(2)).performContextMenuAction(android.R.id.paste);
++        assertNull(f.offer());
++    }
++    @Test public void sixSourcesEightDestinationsAndBothSurfaces(){
++        String[] senders={"com.twitter.android","com.instagram.android","com.android.chrome","com.google.android.apps.photos","com.sec.android.gallery3d","org.telegram.messenger"};
++        String[] targets={"com.whatsapp","com.twitter.android","org.telegram.messenger","com.openai.chatgpt","com.google.android.gm","com.sec.android.app.notes","com.android.chrome","com.instagram.android"};
++        int n=0;
++        for(String style:new String[]{"classic","bubble","drop"}){
++            KeyAntPrefs.get(f.c).edit().putString("ka_paste_surface",style).apply();
++            for(String src:senders)for(String pkg:targets)for(String mime:new String[]{"image/jpeg","image/png","image/webp","image/gif"}){
++                f.editor=new EditorInfo();f.editor.inputType=InputType.TYPE_CLASS_TEXT;f.editor.packageName=pkg;
++                doReturn(f.editor).when(f.ime).getCurrentInputEditorInfo();
++                photo(src+".provider",mime);
++                View v=f.offer();
++                assertNotNull(src+" to "+pkg+" "+mime,v);
++                assertSame(v,f.offer());
++                f.chip(v).performClick();n++;
++                assertNull(f.offer());
++            }
++        }
++        assertEquals(576,n);
++        verify(ic,times(n)).performContextMenuAction(android.R.id.paste);
++        verify(f.ime,never()).onTextInput(anyString());
++    }
++    @Test public void dismissAndTypeBeforePreviewArrives()throws Exception{
++        for(boolean typed:new boolean[]{false,true}){
++            photo("com.twitter.android.provider","image/png");
++            View early=f.offer();assertNotNull(early);
++            if(typed)ClipboardOffer.typed(f.c,1);
++            else ((ViewGroup)early).getChildAt(0).performClick();
++            MediaSuggestionStore.save(f.c,f.image(typed?102:101,"png"),clock,"clipboard","photo");
++            assertNull(f.offer());
++        }
++    }
++    @Test public void staleTapAndNewEditorNeverPasteSomethingElse(){
++        photo("first","image/png");
++        View first=f.offer();assertNotNull(first);
++        photo("second","image/png");
++        f.chip(first).performClick();
++        View second=f.offer();assertNotNull(second);
++        doReturn(mock(InputConnection.class)).when(f.ime).getCurrentInputConnection();
++        f.chip(second).performClick();
++        verify(ic,never()).performContextMenuAction(anyInt());
++    }
++    @Test public void respectPrivacyExpiryMimeAndNumericFields(){
++        ClipData c=photo("test","image/jpeg");
++        ReflectionHelpers.setField(c.getDescription(),"mTimeStamp",clock-7200000);
++        assertNull(f.offer());
++        c=photo("test","image/jpeg");
++        PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
++        c.getDescription().setExtras(extras); assertNull(f.offer());
++        photo("test","application/pdf");assertNull(f.offer());
++        photo("test","image/png");
++        f.editor.inputType=InputType.TYPE_CLASS_NUMBER;assertNull(f.offer());
++        f.editor.inputType=InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD;
++        KeyAntPrefs.get(f.c).edit().putBoolean("ka_private_paste_pill",false).apply();
++        assertNull(f.offer());
++        f.editor.inputType=InputType.TYPE_CLASS_TEXT;
++        KeyAntPrefs.get(f.c).edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,true).apply();
++        assertNull(f.offer());
++        verify(ic,never()).performContextMenuAction(anyInt());
++    }
++    @Test public void rejectionKeepsOfferAndPromotionUsesThumbnail()throws Exception{
++        photo("test","image/png");
++        when(ic.performContextMenuAction(android.R.id.paste)).thenReturn(false);
++        View early=f.offer();assertNotNull(early);f.chip(early).performClick();
++        assertNotNull(f.offer());
++        MediaSuggestionStore.save(f.c,f.image(99,"png"),clock,"clipboard","photo");
++        View promoted=f.offer();
++        assertNotNull(promoted);assertNotSame(early,promoted);
++        f.chip(early).performClick();
++        verify(ic,times(1)).performContextMenuAction(anyInt());
++    }
++    @Test public void delayedFocusProbeImportsThePhotoEvenWithoutAnotherCallback() throws Exception {
++        var fake=new KeyAntMediaReliabilityTest.Provider();
++        var info=new android.content.pm.ProviderInfo();
++        info.authority="com.twitter.android.provider";
++        fake.attachInfo(f.c,info);
++        fake.red=MediaClipboard.file(f.c,f.image(203,"png"));
++        android.graphics.BitmapFactory.decodeFile(fake.red.getPath());
++        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(info.authority,fake);
++        doReturn(true).when(f.ime).isInputViewShown();
++        doReturn(false).when(f.ime).hasKeyAntPanel();
++        doAnswer(call -> f.offer()!=null).when(f.ime).tryShowClipboardSuggestion();
++        doThrow(new SecurityException("not yet readable")).when(provider).getPrimaryClip();
++        f.history.onPrimaryClipChanged();
++        photo(info.authority,"image/png");
++        var looper=Shadows.shadowOf(Looper.getMainLooper());
++        looper.idleFor(java.time.Duration.ofMillis(170));
++        for(int i=0;i<200 && MediaSuggestionStore.candidate(f.c,clock)==null;i++){
++            Thread.sleep(10);
++            looper.idleFor(java.time.Duration.ofMillis(20));
++        }
++        String owned=MediaSuggestionStore.candidate(f.c,clock);
++        assertNotNull(owned);
++        assertTrue(fake.opens>0);
++        assertNotNull(f.offer());
++        boolean found=false;
++        for(int i=0;i<f.history.getHistorySize();i++)
++            if(owned.equals(f.history.getHistoryEntry(i).getText()))found=true;
++        assertTrue(found);
++        verify(ic,never()).performContextMenuAction(anyInt());
++    }
++    @Test public void copiedWhileHiddenCannotReopenAfterRetirementOrWhenSuggestionsOff(){
++        photo("test","image/png");
++        var v=f.offer();assertNotNull(v);
++        f.chip(v).performClick();
++        assertNull(f.offer());
++        f.editor=new EditorInfo(); f.editor.inputType=1; f.editor.packageName="org.telegram.messenger";
++        doReturn(f.editor).when(f.ime).getCurrentInputEditorInfo();
++        assertNull(f.offer());
++        photo("test","image/png");
++        assertNotNull(f.offer());
++        KeyAntPrefs.get(f.c).edit().putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT,false).apply();
++        Settings.getInstance().loadSettings(f.c);
++        assertNull(f.offer());
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV612Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV612Test.java
+index 93746a4be9e56bb6655f9eb0d63fdbf870f9e598..ff60f4d8dd69dcc41c50a74b6f853309c7c95be8 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV612Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV612Test.java
+@@ -54,11 +54,13 @@ public class KeyAntV612Test {
+   ((LinearLayout)pill).getChildAt(0).performClick();assertNull(offer());history.refreshPrimaryClip();assertNull(offer());primary(ClipData.newPlainText("next","Copia successiva"),now+10);View fresh=offer();assertNotNull(fresh);Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(220));assertSame("A late closing animation must not hide a newer copy",fresh,offer());
+  }
+  @Test public void gifInsertionUsesGifMimeAndOnlyRetiresOnAcceptance()throws Exception{
++  try(var provider=WindowsMedia711.provider()){
+   String value=image(8,"gif");MediaSuggestionStore.save(c,value,System.currentTimeMillis(),"clipboard","gif");androidx.core.view.inputmethod.EditorInfoCompat.setContentMimeTypes(editor,new String[]{"image/gif"});InputConnection ic=ime.getCurrentInputConnection();doNothing().when(ime).prepareKeyAntGesture();
+   View pill=offer();assertEquals("Inserisci GIF",((TextView)((LinearLayout)chip(pill)).getChildAt(1)).getText().toString());
+   when(ic.commitContent(any(),anyInt(),any())).thenReturn(false);chip(pill).performClick();assertNotNull(offer());
+   when(ic.commitContent(any(),anyInt(),any())).thenReturn(true);chip(offer()).performClick();assertNull(offer());
+   var captor=org.mockito.ArgumentCaptor.forClass(InputContentInfo.class);verify(ic,times(2)).commitContent(captor.capture(),eq(1),isNull());assertTrue(captor.getValue().getDescription().hasMimeType("image/gif"));
++  }
+  }
+  @Test public void videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo()throws Exception{
+   // Compatibility mode must preserve the previous behaviour, even if a target claims support.
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV622Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV622Test.java
+index df1cb8ed78037ac533717f0809f09f120cc7ce56..029cac3f32c0c5adfe1f2c8da14d02af40cc0035 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV622Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV622Test.java
+@@ -21,7 +21,8 @@ public class KeyAntV622Test {
+   }
+   assertEquals(255,previous);
+  }
+- @Test public void actualPillDrawableUsesAlphaOnlyOnBacking(){KeyAntPrefs.get(c).edit().putBoolean("ka_unified_transparency",true).putInt("ka_unified_opacity",35).apply();PastePill.Halo h=new PastePill.Halo(c,Color.WHITE);h.setBounds(0,0,240,48);Bitmap b=Bitmap.createBitmap(240,48,Bitmap.Config.ARGB_8888);h.draw(new Canvas(b));assertEquals(PastePill.Halo.backgroundAlpha(c),Color.alpha(b.getPixel(120,24)));}
++ // Isolate the backing paint. The optional light shadow is a separate layer.
++ @Test public void actualPillDrawableUsesAlphaOnlyOnBacking(){KeyAntPrefs.get(c).edit().putBoolean("ka_pill_shadow711",false).putBoolean("ka_unified_transparency",true).putInt("ka_unified_opacity",35).apply();PastePill.Halo h=new PastePill.Halo(c,Color.WHITE);h.setBounds(0,0,240,48);Bitmap b=Bitmap.createBitmap(240,48,Bitmap.Config.ARGB_8888);h.draw(new Canvas(b));assertEquals(PastePill.Halo.backgroundAlpha(c),Color.alpha(b.getPixel(120,24)));}
+  @Test public void iphoneHasActualDistinctLetterAndSpacePcm()throws Exception{int a=c.getResources().getIdentifier("keyant_iphone_key_press","raw",c.getPackageName()),b=c.getResources().getIdentifier("keyant_iphone_space_press","raw",c.getPackageName());assertTrue(a!=0&&b!=0);byte[] key=c.getResources().openRawResource(a).readAllBytes(),space=c.getResources().openRawResource(b).readAllBytes();assertFalse(java.util.Arrays.equals(key,space));assertEquals("RIFF",new String(key,0,4));assertEquals("iphone_key",KeySounds.sampleKey("iphone",97));assertEquals("iphone_space",KeySounds.sampleKey("iphone",32));assertEquals("iphone_backspace",KeySounds.sampleKey("iphone",-7));assertEquals("Essenziali",SoundCatalog.group("iphone"));}
+  @Test public void webClipsThePageAndCopiesSnapshotToSystemClipboard(){ResearchPane pane=new ResearchPane(c);KeyAntV42Test.layout(pane,380,400);assertTrue(pane.getClipToOutline());Outline o=new Outline();pane.getOutlineProvider().getOutline(pane,o);assertTrue(o.getRadius()>0);WebClipboard.copySelected(pane.web,"et voilà");assertEquals("et voilà",c.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText().toString());pane.dispose();}
+  @Test public void plainTextLongPressIsConsumedInsteadOfFallingIntoBrokenNativeSelection(){WebView w=new WebView(c);KeyAntV42Test.layout(w,380,400);WebPress press=new WebPress(w);long t=android.os.SystemClock.uptimeMillis();MotionEvent down=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,100,60,0);assertFalse(press.onTouch(w,down));press.beginHold();MotionEvent up=MotionEvent.obtain(t,t+600,MotionEvent.ACTION_UP,100,60,0);assertTrue(press.onTouch(w,up));press.close();down.recycle();up.recycle();w.destroy();}

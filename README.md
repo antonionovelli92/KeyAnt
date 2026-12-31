@@ -1,3 +1,17 @@
+# KeyAnt 0.7.36
+
+**[Scarica KeyAnt 0.7.36 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.36/KeyAnt-0.7.36.apk)**
+
+Installa sopra la versione precedente. Il disegno dei tasti e le regolazioni dello sfondo restano invariati.
+
+- In **Aspetto → Barra delle icone → Pillola degli appunti** puoi scegliere **Classica** (lo stile precedente), **Vetro** o **Goccia**. Con iOS Liquid Glass la scelta automatica è Goccia, negli altri temi è Classica. «Ripristina stile del tema» annulla la scelta manuale e conserva i cursori.
+- Per una singola immagine copiata, KeyAnt può mostrare «Incolla immagine» mentre prepara la miniatura. Se il primo accesso agli appunti arriva troppo presto, riprova al ritorno del focus. La destinazione deve accettare il contenuto.
+- Goccia mantiene fermi icona e testo. La rifrazione agisce sul disegno di anteprima e sulle immagini di sfondo compatibili di KeyAnt. Sopra altre app restano il bordo e la sfocatura disponibile sul dispositivo.
+
+[Prove e continuità](docs/CONTINUITA-0.7.36.md) · [Test](docs/TEST-0.7.36.json) · [Firma e integrità](releases/KeyAnt-0.7.36.json) · [Patch dalla 0.7.35](patches/KeyAnt-0.7.36-da-0.7.35.patch)
+
+---
+
 # KeyAnt 0.7.35
 
 **[Scarica KeyAnt 0.7.35 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.35/KeyAnt-0.7.35.apk)**
