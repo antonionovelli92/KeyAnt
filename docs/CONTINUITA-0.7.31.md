@@ -43,3 +43,7 @@ Aurora a sinistra e Prisma a destra, chiaro sopra e scuro sotto. Tutte le otto v
 Applicare la [patch](../patches/KeyAnt-0.7.31-da-0.7.30.patch) alla 0.7.30 pulita o eseguire `python tools/restore_0731.py KeyAnt-0.6.97-sorgenti.zip ricostruzione` con [l’archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Ripristino verificato fino all’albero `d51cda86212b20827d1659e58062d2b8d58e5060`. Seguire le [istruzioni di build](CONTINUITA-0.7.19.md), con gradle/keyant-0730.gradle e il parametro -PkeyantTestClasses del rapporto. La chiave di firma resta esterna.
 
 Pacchetto it.keyant.keyboard 0.7.31 (158), 229331638 byte. SHA-256 `dbb2aee2a4deab19791c0d6c3e6f3897483c80e0a0dc3778a78eba9d00d8a597`. [Metadati e firma](../releases/KeyAnt-0.7.31.json).
+
+## Distribuzione verificata
+
+Pubblicata su GitHub Releases con tag v0.7.31 e APK firmato. Download integrale dal link diretto in apertura con curl senza credenziali né cookie, seguendo solo redirect HTTPS. HTTP 200, 229.331.638 byte e SHA-256 identici al file locale. Verificati allineamento a 16 KB, pacchetto, versione, firma v2/v3 e stesso certificato della 0.7.30. Prova fisica sul Fold ancora da eseguire. Controllare in particolare la resa di Prisma nelle applicazioni e la prima apertura di Altri suggerimenti.
