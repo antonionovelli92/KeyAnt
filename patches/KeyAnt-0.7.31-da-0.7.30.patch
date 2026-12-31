@@ -1,0 +1,526 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 887b03e8b4a15a1c69df32b1724e53aa0893cfed..2188689b36d721c1fa5a1e0da15197a56ad75b84 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 157
+-        versionName = "0.7.30"
++        versionCode = 158
++        versionName = "0.7.31"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java
+index eccd8072955c80d143eb7dfe4962de0ba17283e0..e6972d057212fad02831bb0c038cf72429674685 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java
+@@ -47,6 +47,55 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+ 
+     private int mActivePointerId;
+ 
++    // A docked Prisma window stops at the toolbar. Keep the existing popup
++    // coordinates and touch translation even when a panel extends above it.
++    private android.widget.PopupWindow overflow;
++    private final OnAttachStateChangeListener detachOverflow = new OnAttachStateChangeListener() {
++        @Override public void onViewAttachedToWindow(View view) {}
++        @Override public void onViewDetachedFromWindow(View view) { removeFromParent(); }
++    };
++
++    @Override public void showInParent(android.view.ViewGroup host) {
++        final View panel = getContainerView();
++        if (panel.getY() >= 0 || !host.isAttachedToWindow()
++                || !helium314.keyboard.keyforma.KeyboardBackdrop.boundedPrism(host)) {
++            PopupKeysPanel.super.showInParent(host);
++            return;
++        }
++        removeFromParent();
++        final int[] origin = new int[2];
++        host.getLocationOnScreen(origin);
++        final int x = origin[0] + Math.round(panel.getX());
++        final int y = Math.max(0, origin[1] + Math.round(panel.getY()));
++        panel.setX(0);
++        panel.setY(0);
++        final android.widget.PopupWindow popup = new android.widget.PopupWindow(
++                panel, panel.getMeasuredWidth(), panel.getMeasuredHeight(), false);
++        popup.setAnimationStyle(0);
++        popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
++        if (android.os.Build.VERSION.SDK_INT >= 29) popup.setIsLaidOutInScreen(true);
++        popup.setOnDismissListener(() -> {
++            host.removeOnAttachStateChangeListener(detachOverflow);
++            if (overflow == popup) overflow = null;
++        });
++        try {
++            popup.showAtLocation(host, Gravity.TOP | Gravity.LEFT, x, y);
++            overflow = popup;
++            host.addOnAttachStateChangeListener(detachOverflow);
++        } catch (android.view.WindowManager.BadTokenException gone) {
++            // The editor disappeared during a long press.
++            popup.dismiss();
++        }
++    }
++
++    @Override public void removeFromParent() {
++        if (overflow != null) {
++            overflow.dismiss();
++        } else {
++            PopupKeysPanel.super.removeFromParent();
++        }
++    }
++
+     protected PopupKeysKeyboardAccessibilityDelegate mAccessibilityDelegate;
+ 
+     public PopupKeysKeyboardView(final Context context, final AttributeSet attrs) {
+@@ -303,6 +352,11 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+     @Override
+     public boolean onTouchEvent(final MotionEvent me) {
+         final int action = me.getActionMasked();
++        // Direct taps in the separate panel are already local. Only a slide
++        // originating on the strip needs the fingertip offset.
++        if (action == MotionEvent.ACTION_DOWN && overflow != null && getKeyboard() != null) {
++            mKeyDetector.setKeyboard(getKeyboard(), -getPaddingLeft(), -getPaddingTop());
++        }
+         final long eventTime = me.getEventTime();
+         final int index = me.getActionIndex();
+         final int x = (int)me.getX(index);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index f26ac0b58935148ca2f874b4a8ab955c64c5ee3e..9f3ab20e88a794f52fcda2768ee6e05e002edcf1 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -10,7 +10,7 @@ public final class BackgroundMaterial {
+  public static final String CLEAR="iosglass718";
+  public static final String PRISM="prism728";
+  // Shared day/night controls. Existing overrides have precedence, including 0.7.28 values.
+- static final int PRISM_DENSITY=62,PRISM_FACE=76,PRISM_DIFFUSION=22;
++ static final int PRISM_DENSITY=55,PRISM_FACE=76,PRISM_DIFFUSION=29;
+  static final String PRISM_BASE="prism_base728",PRISM_CAP="prism_cap728",PRISM_BLUR="prism_blur728";
+  static boolean glassPreset(String name){return CLEAR.equals(name)||PRISM.equals(name);}
+  static boolean prism(android.content.SharedPreferences p){return PRISM.equals(p.getString("ka_background_preset707","theme"));}
+@@ -68,7 +68,7 @@ public final class BackgroundMaterial {
+  static int lightGlass(Context c,int argb){
+   int pigment=argb&0xffffff;
+   if(pigment!=0xe6e9f4&&pigment!=0x101122)return argb;
+-  if(prism(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xcbd0dc:0x141419;
++  if(prism(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xd9deea:0x1c1d26;
+   else if(KeyAntPrefs.bool(c,"crystal_milk720",true))
+    pigment=pigment==0xe6e9f4?0xbac2dc:0x151624;
+   return (crystalOpacity(c)*255/100<<24)|pigment;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index 73f8d5732e0a71801fd3f151b86bf2e6c27425db..26353b6a58324036cab139a5ed48fb73621a0962 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -140,6 +140,25 @@ public final class KeyboardBackdrop extends Drawable {
+  private static final ViewOutlineProvider ROUNDED=new ViewOutlineProvider(){@Override public void getOutline(View v,Outline o){float r=18*v.getResources().getDisplayMetrics().density;o.setRoundRect(0,0,v.getWidth(),v.getHeight()+Math.round(r),r);}};
+  private static final java.util.WeakHashMap<Window,WindowState> windows=new java.util.WeakHashMap<>();
+  private static final class WindowState{final GlassEngine710 vendor=new GlassEngine710();boolean applied;java.util.function.Consumer<Boolean> listener;View input;Drawable original;String signature="";int format,top,bottom;ViewTreeObserver.OnPreDrawListener blurClip;java.util.IdentityHashMap<View,Drawable> backgrounds=new java.util.IdentityHashMap<>();WindowState(Drawable original){this.original=original;}}
++ // Some compositors apply the blur to the whole IME regardless of the drawable insets.
++ // With system blur keep docked Prisma bounded to its content. One UI's separate
++ // view effect and the other presets keep their existing full-height popup host.
++ public static boolean fitPrismWindow(Context c){
++  return BackgroundMaterial.prism(KeyAntPrefs.get(c))&&BackgroundMaterial.glass(c)
++      &&!FloatingKeyboard.enabled(c)&&Lens708.available(c);
++ }
++ public static boolean boundedPrism(View view){
++  return view.getRootView().getLayoutParams() instanceof WindowManager.LayoutParams p
++      &&p.type==WindowManager.LayoutParams.TYPE_INPUT_METHOD&&p.height==ViewGroup.LayoutParams.WRAP_CONTENT
++      &&BackgroundMaterial.prism(KeyAntPrefs.get(view.getContext()));
++ }
++ // The IME root can still be MATCH_PARENT while switching editors or blur modes.
++ // Prisma must start at the actual toolbar, not at the top of the editor.
++ static int joinedBlurTop(View input,View frame,int keyTop,boolean prism){
++  if(prism&&(frame==null||frame.getHeight()<=0))return keyTop;
++  View start=prism?frame:input;
++  return Math.min(keyTop,KeyboardGeometry.windowBounds(start).top);
++ }
+  public static void window(InputMethodService ime,View input){
+   Window w=ime.getWindow().getWindow();if(w==null)return;OpticalHdr692.window(w,ime);boolean enabled=enabled(ime)||NavigationSurface.enabled(ime);
+   WindowState state=windows.get(w);
+@@ -165,21 +184,29 @@ public final class KeyboardBackdrop extends Drawable {
+   int requested=wantsBlur&&keys!=null&&state.vendor.allowed(ime)?Lens708.radius(true,split,
+     openingsEnabled(ime),BackgroundMaterial.effectiveBlur(ime,StudioMaterials644.active()),ime.getResources().getDisplayMetrics().density):0;
+   int radius=requested>0&&Lens708.available(ime)?requested:0;
++  if(radius>0&&BackgroundMaterial.prism(KeyAntPrefs.get(ime))
++      &&w.getAttributes().height==ViewGroup.LayoutParams.MATCH_PARENT)radius=0;
++  View body=input.findViewById(R.id.main_keyboard_frame);
++  boolean joined=UnifiedTransparency.joined(ime);
+   int top=keys==null?w.getDecorView().getHeight():KeyboardGeometry.windowBounds(keys).top;
+-  if(keys!=null&&UnifiedTransparency.joined(ime)){int[] xy=new int[2];input.getLocationInWindow(xy);top=Math.min(top,xy[1]);}
+-  int bottom=keys==null?0:Math.max(0,w.getDecorView().getHeight()-KeyboardGeometry.windowBounds(keys).bottom);
+-  if(UnifiedTransparency.joined(ime))bottom=0;
+-  state.top=Math.max(0,top);state.bottom=bottom;String signature=top+":"+bottom+":"+radius+":"+NavigationSurface.opacity(ime);
++  if(keys!=null&&joined){
++   top=joinedBlurTop(input,body,top,BackgroundMaterial.prism(KeyAntPrefs.get(ime)));
++  }
++  int bottom=joined||keys==null?0:Math.max(0,w.getDecorView().getHeight()-KeyboardGeometry.windowBounds(keys).bottom);
++  state.top=Math.max(0,top);state.bottom=bottom;String signature=top+":"+bottom+":"+radius+":"+NavigationSurface.opacity(ime)+":"+BackgroundMaterial.prism(KeyAntPrefs.get(ime));
+   if(!state.signature.equals(signature)){
+-   w.setBackgroundDrawable(radius>0||NavigationSurface.enabled(ime)?new BlurWindowBackground(Math.max(0,top),bottom,w):new ColorDrawable(Color.TRANSPARENT));
++   boolean prism=radius>0&&BackgroundMaterial.prism(KeyAntPrefs.get(ime));
++   if(!prism)w.setBackgroundDrawable(radius>0||NavigationSurface.enabled(ime)?new BlurWindowBackground(Math.max(0,top),bottom,w):new ColorDrawable(Color.TRANSPARENT));
+    if(Build.VERSION.SDK_INT>=31){
+     try{w.setBackgroundBlurRadius(radius);}
+     catch(RuntimeException unavailable){radius=0;}
+    }
++   // Install a fresh foreground *after* DecorView creates its blur layer.
++   // Reusing the previous background can detach its LayerDrawable callback.
++   if(prism)w.setBackgroundDrawable(new BlurWindowBackground(Math.max(0,top),bottom,w,true));
+    state.signature=signature;
+    state.applied=radius>0;
+   }
+-  View body=input.findViewById(R.id.main_keyboard_frame);
+   int samsungRadius=!state.applied&&requested>0&&body!=null&&body.isShown()&&body.isHardwareAccelerated()
+       &&BackgroundMaterial.liquid(ime,StudioMaterials644.active())?requested:0;
+   // A Samsung window blur may install its own background. Never give it the
+@@ -215,7 +242,24 @@ public final class KeyboardBackdrop extends Drawable {
+   // Its callback can be the two-layer container assembled by DecorView.
+   if(drawable instanceof BlurWindowBackground && drawable.getCallback() instanceof LayerDrawable parent
+      && parent.getNumberOfLayers()==2 && parent.getDrawable(1)==drawable) drawable=parent;
+-  if(!(drawable instanceof LayerDrawable layers)||layers.getNumberOfLayers()!=2||!(layers.getDrawable(1) instanceof BlurWindowBackground))return;if(layers.getLayerInsetTop(0)==top&&layers.getLayerInsetBottom(0)==bottom)return;layers.setPadding(0,0,0,0);layers.setLayerInset(0,0,Math.max(0,top),0,Math.max(0,bottom));Rect b=layers.getBounds();int t=Math.min(b.bottom,b.top+Math.max(0,top));layers.getDrawable(0).setBounds(b.left,t,b.right,Math.max(t,b.bottom-Math.max(0,bottom)));layers.invalidateSelf();}
++  if(!(drawable instanceof LayerDrawable layers)||layers.getNumberOfLayers()!=2||
++     !(layers.getDrawable(1) instanceof BlurWindowBackground))return;
++  boolean changed=layers.getLayerInsetTop(0)!=top||layers.getLayerInsetBottom(0)!=bottom;
++  if(!changed&&!((BlurWindowBackground)layers.getDrawable(1)).prism)return;
++  if(changed){
++   layers.setPadding(0,0,0,0);
++   layers.setLayerInset(0,0,Math.max(0,top),0,Math.max(0,bottom));
++  }
++  // The runtime can lay out the blur drawable again while keeping its insets.
++  Rect b=layers.getBounds();
++  int t=Math.min(b.bottom,b.top+Math.max(0,top)),end=Math.max(t,b.bottom-Math.max(0,bottom));
++  Drawable blur=layers.getDrawable(0);
++  Rect current=blur.getBounds();
++  if(current.left!=b.left||current.top!=t||current.right!=b.right||current.bottom!=end){
++   blur.setBounds(b.left,t,b.right,end);
++   layers.invalidateSelf();
++  }
++ }
+  public static void hidden(InputMethodService ime){
+   WindowState state=windows.get(ime.getWindow().getWindow());
+   if(state!=null)state.vendor.clear();
+@@ -238,9 +282,12 @@ public final class KeyboardBackdrop extends Drawable {
+  public static void release(InputMethodService ime){hidden(ime);Window w=ime.getWindow().getWindow();WindowState state=windows.remove(w);if(state!=null)unlisten(w,state);if(state!=null&&state.blurClip!=null&&w.getDecorView().getViewTreeObserver().isAlive())w.getDecorView().getViewTreeObserver().removeOnPreDrawListener(state.blurClip);}
+  /** The blur outline must never become DecorView content padding (InsetDrawable does that). */
+  static final class BlurWindowBackground extends Drawable {
+-  private final int top,bottom;private final Window window;
++  private final int top,bottom;private final Window window;private final boolean prism;
+   BlurWindowBackground(int top,int bottom){this(top,bottom,null);}
+-  BlurWindowBackground(int top,int bottom,Window window){this.top=top;this.bottom=bottom;this.window=window;}
++  BlurWindowBackground(int top,int bottom,Window window){this(top,bottom,window,false);}
++  BlurWindowBackground(int top,int bottom,Window window,boolean prism){
++   this.top=top;this.bottom=bottom;this.window=window;this.prism=prism;
++  }
+   @Override public boolean getPadding(Rect padding){padding.setEmpty();return false;}
+   @Override public void getOutline(Outline outline){
+    Rect b=getBounds();
+@@ -252,7 +299,10 @@ public final class KeyboardBackdrop extends Drawable {
+    else{int t=Math.min(b.bottom,b.top+top),end=Math.max(t,b.bottom-bottom);if(end>t)outline.setRect(b.left,t,b.right,end);else outline.setEmpty();}
+    outline.setAlpha(0);
+   }
+-  @Override public void draw(Canvas canvas){NavigationSurface.draw(window,canvas,getBounds());}
++  @Override public void draw(Canvas canvas){
++   if(prism)clipBlurLayer(this,top,bottom);
++   NavigationSurface.draw(window,canvas,getBounds());
++  }
+   @Override public int getMinimumHeight(){return 0;}
+   @Override public int getMinimumWidth(){return 0;}
+   @Override public void setAlpha(int alpha){}@Override public void setColorFilter(ColorFilter filter){}@Override public int getOpacity(){return window!=null&&NavigationSurface.enabled(window.getContext())?PixelFormat.TRANSLUCENT:PixelFormat.TRANSPARENT;}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java b/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java
+index 06b04e12d241a81e38cc46fadc88f7e6d6dbf3b7..6a33721c344e186faa19990f499e35a50afaba66 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PrismEdge730.java
+@@ -1,49 +1,34 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ package helium314.keyboard.keyforma;
+ 
+-import android.graphics.*;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.RectF;
+ 
+-/** Two opposing light cues keep the edge visible even on a matching grey.
+- * The clear middle transmits the unchanged face. Never read the editor surface.
+- */
++/** Prisma B. Soft contact behind the cap, with no stroke or highlight on its face. */
+ final class PrismEdge730 {
+     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+-    private final Matrix transform = new Matrix();
+-    private final RectF inset = new RectF();
+-    private final LinearGradient roll = new LinearGradient(0,0,0,1,
+-            new int[]{0x39ffffff,0x12ffffff,0x00ffffff,0x000a0b16,0x190a0b16,0x390a0b16},
+-            new float[]{0,.085f,.28f,.61f,.90f,1}, Shader.TileMode.CLAMP);
+-    private final LinearGradient rim = new LinearGradient(0,0,0,1,
+-            new int[]{0x99ffffff,0x52ffffff,0x24ffffff,0x16ffffff,0x36070b18,0x75070b18},
+-            new float[]{0,.07f,.27f,.52f,.8f,1}, Shader.TileMode.CLAMP);
+-    private float top, height;
++    private final RectF shade = new RectF();
++
++    // Approximate the prototype's blurred silhouette with symmetric falloff.
++    // Works on accelerated Canvas without a mask filter, bitmap or saveLayer per tap.
++    private static final float[] WEIGHTS = {.07f, .24f, .38f, .24f, .07f};
+ 
+     void draw(Canvas canvas, RectF face, float radius, float unit, boolean night,
+               int capAlpha, int relief, float down) {
+-        if (face.width()<4 || face.height()<4) return;
+-        // Reuse the same vertical falloff on letters, Shift and the space bar.
+-        if (top!=face.top || height!=face.height()) {
+-            top=face.top;
+-            height=face.height();
+-            transform.setScale(1,height);
+-            transform.postTranslate(0,top);
+-            roll.setLocalMatrix(transform);
+-            rim.setLocalMatrix(transform);
++        if (face.width() < 4 || face.height() < 4) return;
++        float strength = 45f * (relief / 75f) * (capAlpha / 255f) * (1f - .48f * down);
++        float offset = 1.25f * unit * (1f - .65f * down);
++        brush.setColor(night ? 0xff070811 : 0xff2e3343);
++        for (int i = 0; i < WEIGHTS.length; i++) {
++            int alpha = Math.round(strength * WEIGHTS[i]);
++            if (alpha == 0) continue;
++            float spread = (2 - i) * 1.6f * unit;
++            shade.set(face);
++            shade.inset(-spread, -spread);
++            shade.offset(0, offset);
++            brush.setAlpha(alpha);
++            canvas.drawRoundRect(shade, radius + spread, radius + spread, brush);
+         }
+-        float weight=relief*.01f*Math.min(1f,capAlpha/160f)*(1f-.48f*down);
+-        brush.setStyle(Paint.Style.FILL);
+-        brush.setShader(roll);
+-        brush.setAlpha(Math.round(weight*(night?255:168)));
+-        canvas.drawRoundRect(face,radius,radius,brush);
+-        // Straddle the silhouette slightly for contact against light surfaces.
+-        float width=Math.max(1f,unit*.85f);
+-        float shift=width*.20f;
+-        inset.set(face);
+-        inset.inset(shift,shift);
+-        brush.setStyle(Paint.Style.STROKE);
+-        brush.setStrokeWidth(width);
+-        brush.setShader(rim);
+-        brush.setAlpha(Math.round(weight*(night?255:205)));
+-        canvas.drawRoundRect(inset,radius-shift,radius-shift,brush);
+     }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+index d04c7428fcf7dad51c0df88e0959adfb9bf96dee..07fe9da2988dc3baa731a85269f783093c3b1b9a 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ReferenceCollection691.java
+@@ -158,14 +158,14 @@ public final class ReferenceCollection691 {
+     if(original&&night&&LiquidMaterial.lightCaps())base=LiquidMaterial.prismCaps()?0xff606064:0xff787b88;
+     int alpha=LiquidMaterial.crystalCap(night);
+     if(kind==3){base=original?(night?0xff979ecb:0xff007aff):color;alpha=Math.max(192,alpha);}
+-    p.setColor(ToolSurface.mix(base,night?0xff9297b6:0xffced6e3,.48f*down));
+-    p.setAlpha(alpha+Math.round((255-alpha)*.42f*down));
+-    c.drawRoundRect(r,radius,radius,p);p.setAlpha(255);
+     int light=LiquidMaterial.prismRelief();
+     if(light>0){
+      if(prismEdge==null)prismEdge=new PrismEdge730();
+      prismEdge.draw(c,r,radius,u,night,alpha,light,down);
+     }
++    p.setColor(ToolSurface.mix(base,night?0xff9297b6:0xffced6e3,.48f*down));
++    p.setAlpha(alpha+Math.round((255-alpha)*.42f*down));
++    c.drawRoundRect(r,radius,radius,p);p.setAlpha(255);
+     return;
+    }
+    if(BackgroundMaterial.ios(id)){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+index 45ee1f5df11a1ed96c3ac82efd20f25e1b60621d..d24fe770c4a9bb9ceb68f21438509d08446dd725 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/TransparencySettings.kt
+@@ -50,7 +50,7 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+    "solid" -> "Il fondo è completamente opaco. I tasti mantengono lo stile del tema."
+    "saved" -> "Regola il materiale e le singole zone qui sotto. Puoi cambiare livello senza perdere i tuoi valori."
+    BackgroundMaterial.CLEAR -> "Aurora è il vetro originale del tema iOS Liquid Glass. Conserva le tue regolazioni."
+-   BackgroundMaterial.PRISM -> "Prisma attenua i contrasti dietro le lettere. La lente curva le immagini del Maker. Sulle altre app la sfocatura dipende dal sistema."
++   BackgroundMaterial.PRISM -> "Prisma combina vetro leggero e ombre morbide sotto i tasti. La lente curva le immagini del Maker. Sulle altre app la sfocatura dipende dal sistema."
+    "glass" -> "Sfocatura dello sfondo e una luce delicata al tocco, senza cornice. La lente ingrandisce solo gli sfondi disegnati da KeyAnt."
+    else -> "Segue il tema che scegli. Con iPhone · Vetro ottieni il vetro, con Xbox Anniversary il fondo al 28%."
+   })
+@@ -61,7 +61,7 @@ internal fun backgroundOptions(ios:Boolean,selected:String)=buildList {
+    val clear=remember(revision){BackgroundMaterial.clearProfile(profilePrefs)}
+    val light=prism || (crystal && BackgroundMaterial.light(profilePrefs))
+    if(prism){
+-    Range("Riflessi di Prisma · %","prism_relief728",75,0,100,live=true)
++    Range("Riflessi e ombre di Prisma · %","prism_relief728",75,0,100,live=true)
+     Range("Opacità del fondo iOS · %",BackgroundMaterial.PRISM_BASE,BackgroundMaterial.PRISM_DENSITY,10,85,live=true)
+     Range("Opacità dei tasti iOS · %",BackgroundMaterial.PRISM_CAP,BackgroundMaterial.PRISM_FACE,15,100,live=true)
+    }else if(crystal){
+diff --git a/app/src/main/java/helium314/keyboard/latin/LatinIME.java b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+index c5e3b5d7a60dcaad8ccb8b3054bc6de7769ff53e..5a970770f1beaa731c0a80c1ab0e70e774b8aef4 100644
+--- a/app/src/main/java/helium314/keyboard/latin/LatinIME.java
++++ b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+@@ -1295,7 +1295,14 @@ public class LatinIME extends InputMethodService implements
+         final int visibleTopY = bounds.top;
+ 
+         if (hasSuggestionStripView()) {
+-            mSuggestionStripView.setMoreSuggestionsHeight(visibleTopY);
++            int availableAbove = visibleTopY;
++            if (frame != null && helium314.keyboard.keyforma.KeyboardBackdrop.boundedPrism(frame)) {
++                // Extra candidates use an attached panel above the bounded IME.
++                final int[] location = new int[2];
++                frame.getLocationOnScreen(location);
++                availableAbove = Math.max(availableAbove, location[1]);
++            }
++            mSuggestionStripView.setMoreSuggestionsHeight(availableAbove);
+         }
+ 
+         // Need to set expanded touchable region only if a keyboard view is being shown.
+diff --git a/app/src/main/java/helium314/keyboard/latin/utils/Ktx.kt b/app/src/main/java/helium314/keyboard/latin/utils/Ktx.kt
+index 4906edd4af6369f82915f6674d7a95b5e808aa58..3e8fc886af49f948b4f87795c4e7cd7f9c40c013 100644
+--- a/app/src/main/java/helium314/keyboard/latin/utils/Ktx.kt
++++ b/app/src/main/java/helium314/keyboard/latin/utils/Ktx.kt
+@@ -122,14 +122,15 @@ fun Context.getDisplayContext(): Context {
+ fun InputMethodService.updateSoftInputWindowLayoutParameters(inputView: View?) {
+     val window = window.window ?: return
+     helium314.keyboard.keyforma.CutoutSpace.window(this, window)
+-    ViewLayoutUtils.updateLayoutHeightOf(window, ViewGroup.LayoutParams.MATCH_PARENT)
++    val fitGlass = !isFullscreenMode && helium314.keyboard.keyforma.KeyboardBackdrop.fitPrismWindow(this)
++    ViewLayoutUtils.updateLayoutHeightOf(window, if (fitGlass) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT)
+ 
+     if (inputView == null) return
+     // In non-fullscreen mode, InputView and its parent inputArea should expand to the entire screen
+     // and be placed at the bottom of SoftInputWindow. In fullscreen mode, these shouldn't
+     // expand to the entire screen and should be coexistent with mExtractedArea above.
+     // See setInputView and com.android.internal.R.layout.input_method.xml.
+-    val layoutHeight = if (isFullscreenMode)
++    val layoutHeight = if (isFullscreenMode || fitGlass)
+         ViewGroup.LayoutParams.WRAP_CONTENT
+     else
+         ViewGroup.LayoutParams.MATCH_PARENT
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java b/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java
+index 2f05ddaeb24fb2a6b71bfc1db3fd873788b49627..cf1cd8a54abe22fddfc6de045647b6e272880aaf 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/GlassEditors729Test.java
+@@ -48,7 +48,7 @@ public class GlassEditors729Test {
+        for(boolean blurred:new boolean[]{true,false,true}){
+         org.robolectric.util.ReflectionHelpers.setField(bg,"blurred",blurred);
+         image.eraseColor(0);bg.draw(out);
+-        int target=!blurred?216:mode.equals(BackgroundMaterial.PRISM)?158:96;
++        int target=!blurred?216:mode.equals(BackgroundMaterial.PRISM)?140:96;
+         assertEquals(hosts[i]+" "+mode,target,Color.alpha(image.getPixel(width/2,125)));
+         n++;
+        }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
+index e1c855e78b55ff37bf7b8e41b86782f0a5c0907f..cbdbb4501b7adc855afca5aa84ee69d313bf7b1b 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
+@@ -32,14 +32,41 @@ public class KeyAnt718Test {
+   KeyAntPrefs.get(f.c).edit().putBoolean("ka_crystal_focus727",false).apply();
+  }
+  @After public void close(){f.close();}
++ @Test public void prismStartsAtToolbarEvenWithFullHeightImeRoot(){
++   var prefs=KeyAntPrefs.get(f.c);
++   prefs.edit().putString("ka_background_preset707",BackgroundMaterial.CLEAR).apply();
++   assertFalse(KeyboardBackdrop.fitPrismWindow(f.c));
++   prefs.edit().putString("ka_background_preset707",BackgroundMaterial.PRISM).apply();
++   assertEquals(Lens708.available(f.c),KeyboardBackdrop.fitPrismWindow(f.c));
++   try(var controller=Robolectric.buildActivity(android.app.Activity.class).setup()){
++    FrameLayout root=new FrameLayout(controller.get());
++    View frame=new View(controller.get());
++    root.addView(frame);
++    controller.get().setContentView(root);
++    for(int width:new int[]{620,858,1280}){
++     root.layout(0,0,width,1120);
++     int origin=KeyboardGeometry.windowBounds(root).top;
++     for(int top:new int[]{634,402,780,634}){
++      frame.layout(0,top,width,1120);
++      int keyTop=origin+top+80;
++      assertEquals(origin+top,KeyboardBackdrop.joinedBlurTop(root,frame,keyTop,true));
++      assertEquals(origin,KeyboardBackdrop.joinedBlurTop(root,frame,keyTop,false));
++      assertEquals(keyTop,KeyboardBackdrop.joinedBlurTop(root,null,keyTop,true));
++     }
++    }
++   }
++ }
+  @Test public void actualDecorCallbackClipsWithoutChangingTheEditor(){
+-   Drawable original=new KeyboardBackdrop.BlurWindowBackground(640,20);
++   Drawable original=new KeyboardBackdrop.BlurWindowBackground(640,20,null,true);
+    Drawable blur=new ColorDrawable(Color.RED);
+    LayerDrawable both=new LayerDrawable(new Drawable[]{blur,original});
+    both.setBounds(0,0,800,1024);
+    KeyboardBackdrop.clipBlurLayer(original,640,20);
+    assertEquals(new Rect(0,640,800,1004),blur.getBounds());
+    assertEquals(new Rect(0,0,800,1024),original.getBounds());
++   blur.setBounds(0,0,800,1024);
++   KeyboardBackdrop.clipBlurLayer(original,640,20);
++   assertEquals(new Rect(0,640,800,1004),blur.getBounds());
+    KeyboardBackdrop.clipBlurLayer(original,380,0);
+    assertEquals(new Rect(0,380,800,1024),blur.getBounds());
+    Drawable unrelated=new ColorDrawable(Color.BLUE);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
+index ebd526cb87f0f2a3d8b62f2df403506c75b00cd7..acc088598ce1a02a1ddf9ca1a5b3e0596fdcf0d5 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt729Test.java
+@@ -46,12 +46,12 @@ public class KeyAnt729Test {
+   light(true);
+   for(int i=0;i<20;i++){
+    choose(PRISM);
+-   assertEquals(62,UnifiedTransparency.surfaceOpacity(f.c));
+-   assertEquals(62,UnifiedTransparency.navigationOpacity(f.c));
+-   assertEquals(22,BackgroundMaterial.effectiveBlur(f.c,ID));
++   assertEquals(55,UnifiedTransparency.surfaceOpacity(f.c));
++   assertEquals(55,UnifiedTransparency.navigationOpacity(f.c));
++   assertEquals(29,BackgroundMaterial.effectiveBlur(f.c,ID));
+    for(boolean dark:new boolean[]{false,true}){
+     assertEquals(194,LiquidMaterial.crystalCap(dark));
+-    assertEquals(158,Color.alpha(BackgroundMaterial.lightGlass(f.c,ThemeCatalog.background(ID,dark))));
++    assertEquals(dark?0x8c1c1d26:0x8cd9deea,BackgroundMaterial.lightGlass(f.c,ThemeCatalog.background(ID,dark)));
+    }
+    choose(ID);assertEquals(38,UnifiedTransparency.surfaceOpacity(f.c));
+    assertEquals(102,LiquidMaterial.crystalCap(true));assertEquals(8,BackgroundMaterial.effectiveBlur(f.c,ID));
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java
+index 3ccecad2a4c30ec62b5027fb501de4eccfa582d1..e2298e696f8f32eb5baa8cd51a53a0aada43934b 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt730Test.java
+@@ -42,15 +42,20 @@ public class KeyAnt730Test {
+   return b;
+  }
+ 
+- @Test public void twoSidedContrastOnMatchedGreys(){
++ @Test public void softContactBelowWithoutUpperHighlight(){
+   choose(PRISM);
+   for(boolean dark:new boolean[]{true,false}){
+    int gray=dark?0xff6a6a6c:0xffdcdee3;
+    Bitmap flat=key(84,84,dark,0,0,0,gray);
+    Bitmap glass=key(84,84,dark,0,0,75,gray);
+-   assertEquals(flat.getPixel(42,42),glass.getPixel(42,42));
+-   assertTrue(Color.green(flat.getPixel(42,77))-Color.green(glass.getPixel(42,77))>=6);
+-   if(dark)assertTrue(Color.green(glass.getPixel(42,4))-Color.green(flat.getPixel(42,4))>=10);
++   int lower=Color.green(flat.getPixel(42,80))-Color.green(glass.getPixel(42,80));
++   int upper=Color.green(flat.getPixel(42,3))-Color.green(glass.getPixel(42,3));
++   assertTrue(lower>upper && upper>=0);
++   for(int y=0;y<40;y++)
++    assertTrue(Color.green(glass.getPixel(42,y))<=Color.green(flat.getPixel(42,y)));
++   Bitmap pressed=key(84,84,dark,0,1,75,gray);
++   assertTrue(Color.green(pressed.getPixel(42,81))>Color.green(glass.getPixel(42,81)));
++   assertTrue(flat.sameAs(key(84,84,dark,0,0,0,gray)));
+   }
+  }
+ 
+@@ -66,7 +71,7 @@ public class KeyAnt730Test {
+   }
+  }
+ 
+- @Test public void changingWidthHeightAndPressRetainsCentre(){
++ @Test public void changingWidthHeightAndPressPreservesFaceTone(){
+   choose(PRISM);
+   int count=0;
+   for(boolean dark:new boolean[]{true,false})for(int kind:new int[]{0,1,2,3,5})
+@@ -75,8 +80,14 @@ public class KeyAnt730Test {
+      for(float down:new float[]{0,.5f,1}){
+       Bitmap old=key(w,h,dark,kind,down,0,background);
+       Bitmap now=key(w,h,dark,kind,down,75,background);
+-      assertEquals(old.getPixel(w/2,h/2),now.getPixel(w/2,h/2));
+-      assertEquals(old.getPixel(0,0),now.getPixel(0,0));
++      // Contact is behind a translucent cap. Even on white the transmitted
++      // shadow must remain subtle. A transparent surface also gains some alpha.
++      if(background!=0){
++       int before=Color.green(old.getPixel(w/2,h/2)),after=Color.green(now.getPixel(w/2,h/2));
++       assertTrue(Math.abs(before-after)<=9);
++       for(int y=0;y<h/3;y++)
++        assertTrue(Color.green(now.getPixel(w/2,y))<=Color.green(old.getPixel(w/2,y))+1);
++      }
+       assertFalse(old.sameAs(now));
+       old.recycle();now.recycle();count++;
+      }

@@ -1,3 +1,17 @@
+# KeyAnt 0.7.31
+
+**[Scarica KeyAnt 0.7.31 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.31/KeyAnt-0.7.31.apk)**
+
+Installa l’aggiornamento sopra la versione precedente. Con il tema **iOS Liquid Glass** scegli **Sfondo e trasparenza → Livello del fondo → Liquid Glass · Prisma**. Se Prisma è già selezionato, la nuova resa è attiva. **Aurora resta invariata**.
+
+Prisma usa il vetro leggero della prova B. Il colore dello sfondo filtra attraverso il vetro più diffuso. Una piccola ombra sotto i tasti si attenua alla pressione. Il bordo luminoso sopra le lettere è stato eliminato.
+
+Le regolazioni personali vengono conservate. Per riprodurre la prova B, i valori iniziali sono **55%** per il fondo, **76%** per i tasti, **29 dp** di sfocatura e **75%** per riflessi e ombre, sia in chiaro sia in scuro. La sfocatura delle altre finestre dipende da Android e dall’app aperta.
+
+[Prove e continuità](docs/CONTINUITA-0.7.31.md) · [Test](docs/TEST-0.7.31.json) · [Firma e integrità](releases/KeyAnt-0.7.31.json) · [Patch dalla 0.7.30](patches/KeyAnt-0.7.31-da-0.7.30.patch)
+
+---
+
 # KeyAnt 0.7.30
 
 **[Scarica KeyAnt 0.7.30 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.30/KeyAnt-0.7.30.apk)**
