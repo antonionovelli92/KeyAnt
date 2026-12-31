@@ -1,3 +1,18 @@
+# KeyAnt 0.7.37
+
+**[Scarica KeyAnt 0.7.37 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.37/KeyAnt-0.7.37.apk)**
+
+In **Aspetto → Barra e pillole** trovi due schede distinte. L’aggiornamento mantiene il tema, il fondo, le luci dei tasti e lo stile già scelto per Incolla.
+
+- **Pillole** raccoglie Classica, Vetro e Goccia, più luce e Pulse. Originale conserva il bordo precedente. Segui la tastiera riprende le regolazioni RGB dei tasti. Per una luce indipendente scegli Luce fissa, Luce densa, RGB, Flash o Flash RGB. Puoi regolare Pulse anche a parte.
+- **Barra delle icone** conserva i suoi comandi e le regolazioni dei pulsanti. Tocca l’anteprima della barra o della pillola per provare le due viste a larghezza piena. Cambia sfondo con ↻ tra Mappa, Tramonto e Notte. Il laboratorio usa dati di esempio.
+- **Scrittura e voce → Dettatura → Ascolto → Microfono · aspetto** contiene Goccia vocale. Diciannove punti azzurri si allungano in base al volume. È disponibile anche in MakerAnt. Vetro arcobaleno e le altre scelte esistenti restano selezionate finché non le cambi.
+- **ANT** riconosce richieste come «Metti flash RGB sulle pillole», «Porta la velocità del Pulse al 65%», «Metti luce fissa blu sulla bolla», «Abbina le luci delle pillole alla tastiera» e «Metti Goccia vocale sul microfono».
+
+[Prove e continuità](docs/CONTINUITA-0.7.37.md) · [Test](docs/TEST-0.7.37.json) · [Firma e integrità](releases/KeyAnt-0.7.37.json) · [Patch dalla 0.7.36](patches/KeyAnt-0.7.37-da-0.7.36.patch)
+
+---
+
 # KeyAnt 0.7.36
 
 **[Scarica KeyAnt 0.7.36 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.36/KeyAnt-0.7.36.apk)**
