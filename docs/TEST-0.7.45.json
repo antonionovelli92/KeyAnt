@@ -1,0 +1,178 @@
+{
+  "version": "0.7.45",
+  "source_tree": "377f66a88515ce2b65a8bf8b307c3401f28372da",
+  "task": ":app:testReleaseUnitTest",
+  "selection": "tools/tests_0744.gradle",
+  "keyantTestClasses": "KeyboardEdgesTest,FoldMotion739Test,Pond742Test,AnimatedThemes738Test,KeyAnt682Test,KeyAntMediaReliabilityTest,KeyAntV615Test,KeyAntV621Test,KeyAntV635Test,KeyAntAppearance660Test,KeyAntLayout673Test,ResumedCursorTest,CompositionAcksTest,KeyAntV628Test,KeyAntSuggestion705Test",
+  "classes": 15,
+  "tests": 133,
+  "failures": 0,
+  "skipped": 0,
+  "errors": 0,
+  "physical_device": false,
+  "methods": {
+    "AnimatedThemes738Test": [
+      "actualGalleryAndModes",
+      "actualKeyboardHasNoCellSeams",
+      "burstsRotationAndStop",
+      "coordinatedToolbarHonorsExplicitChoice",
+      "nativeMotionSequence",
+      "pillUsesSceneWithoutReplacingLightOrLens",
+      "sameFishAfterOneSecondAt60_90_120Hz",
+      "steeringDependsOnTouchAfterRipplesFade",
+      "surfaceLeavesNoTrailAfterRelease"
+    ],
+    "FoldMotion739Test": [
+      "burstAtThreeRatesAndTwoDeckWidths",
+      "captionCompensatesOnlyTheMissingHeight",
+      "foldPinchNeverPunchesThroughTheScene",
+      "groupMetricsExpireAtEveryFrame",
+      "hiddenNavigationDoesNotPaintAndOverlappingInsetsAreNotAdded",
+      "idleImeDoesNotResubmitTheSameHdrSettings",
+      "independentGlassAndColors",
+      "independentLightAndAssistant",
+      "lowerStripFollowsTheThemeWithoutChangingTheUsersSeparateOpacity",
+      "materialCannotFillEditorOrRepaintSystemStrip",
+      "observedMetricsStayLocalAndRefreshWhenSettingsOrLayerChanges",
+      "oldPaletteAndDisabledSwitch",
+      "pondContinuesOnlyWhereTheSceneOwnsTheBackground",
+      "pondFooterClipsToTheSystemStripAndDoesNotAdvanceTheScene",
+      "pressMatchesOriginalCurvesDuringRapidReversalsAndLongRest"
+    ],
+    "KeyAnt682Test": [
+      "calculatorActionsAndAllKeysFitACompactPane",
+      "calibrationSurvivesImeRecreation",
+      "everyCategoryHasNewSelectableSkins",
+      "localContinuationUsesAnEarlierPhraseInLongDraft",
+      "mediaAndDrawerHaveSeparateHitAreasOnBothSides",
+      "sparseTypingUsesRealCompletionsFromThisDraft"
+    ],
+    "KeyAntAppearance660Test": [
+      "allSculptedMaterialsHaveMatchingBarsAndSpheres",
+      "glassXboxAndMakerBecomeOpaqueWithoutChangingTheirDesign",
+      "iconsOnlyHidesPlateButRetainsThemedGlyphAndTouchBounds",
+      "opaqueSwitchRestoresAllSavedValuesAndRenderedGlass",
+      "renderCoordinatedMaterialsAndIconsOnlyComparison",
+      "sphereMaterialRotatesAndOpaqueOverrideIsReversible"
+    ],
+    "KeyAntLayout673Test": [
+      "fullWidthPaletteAndOverflowUseTheDisplayedTheme",
+      "materialsAndTouchModesPaintDifferentImages",
+      "narrowingSectionsChangesRealKeysAndRestoresBothProfiles",
+      "paletteKeepsTheColorOfEachStroke",
+      "spreadingAndJoiningKeepsBothPagesOfSymbols"
+    ],
+    "KeyAntMediaReliabilityTest": [
+      "firstFailureDoesNotMarkImageAsAlreadyCaptured",
+      "galleryIsNotQueriedWithoutOptInOrDuringPrivateSession",
+      "galleryScreenshotPersistsWithoutCopyAndDoesNotReimportOnReopen",
+      "missingMimeAndMultipleItemsAreCapturedFromActualBytes",
+      "newerClipboardDoesNotDiscardEarlierSuccessfulCapture",
+      "sensitiveImageIsNeverReadOrPersisted",
+      "shareTargetImportsScreenshotWithoutClipboardCopy"
+    ],
+    "KeyAntSuggestion705Test": [
+      "actualPipelineKeepsGrammarAnchorAndReplacesOnlyOriginalSuffix",
+      "completedWordNeverExpandsJustBecauseAnotherFormStartsWithIt",
+      "conjunctionDoesNotGainForcedGrammar",
+      "grammarRetainsCaseOfEachWordNotCaseOfLastWord",
+      "grammaticalCompletionOutranksIrrelevantNativeLongWordsWithoutAutocommit",
+      "questionInitialShowsAccentAndPreservesLiteral",
+      "repeatedPersonalPhraseStaysAheadOfGenericGrammar",
+      "staleGrammarCannotEditChangedText"
+    ],
+    "KeyAntV615Test": [
+      "calibratedClickHasGradualScaleAndTickIsFallback",
+      "categoryMatchesMaterialAndCatalogRetainsEverything",
+      "clipboardMediaFillsCardAndTextRemainsReadable",
+      "disabledFeedbackAndDndOptOutStaySilent",
+      "eachNormalPressUsesFeedbackWithoutLongPress",
+      "liquidBaselinesAreSharedByLettersAndWideKeys",
+      "liquidReflectionsAreHorizontallyBalanced",
+      "pinVisibilityFollowsRecycledEntryAndSelection",
+      "renderGlassAndClipboardDetails",
+      "renderOrganizedSettingsAtPhoneWidth",
+      "settingsHaveConsistentParentsAndSearchPaths",
+      "systemClickDoesNotDoubleFireAndHasFallback"
+    ],
+    "KeyAntV621Test": [
+      "assemblyRendersDistinctLevelsWithoutMutatingDesign",
+      "customBackdropPreservesBothThemeAndUnifiedAlpha",
+      "customBackgroundAlphaIsScopedAndNotMultiplied",
+      "draftEditsNeverOverwriteAppliedSnapshot",
+      "draftsAreIndependentAndKeepEveryLayerAfterRestart",
+      "previewInstancesKeepTheirOwnPalette",
+      "recoverySurvivesAndDiscardDoesNotDeleteAnOlderSavedDraft",
+      "switchVisibilityChangesOnlyCustomCaps",
+      "updatingDraftReplacesOnlyItAndRejectsInvalidIdentity",
+      "whiteThemeIsStableLightAndLegible"
+    ],
+    "KeyAntV628Test": [
+      "clickMovesOnlyVisualSurface",
+      "commaWithoutNamesIsCenteredAndCompactAtBothExtremes",
+      "customArtworkRendersOnBaseAndKeyFaces",
+      "effectsAndRgbStayWithDesignAndDoNotRewriteGlobalRgb",
+      "galleryImageIsBoundedAndIndependentOfOriginal",
+      "groupDimensionsDoNotAlterHitAreasOrOtherGroups",
+      "iconOnlyPopupPreviewUsesProductionView",
+      "imageCropCoversFrameAndHonorsPosition",
+      "imagesAndGroupsSurviveDraftCloneAndApply",
+      "installedBackdropUsesPersonalImageAndSelectedAlpha",
+      "invalidImageDoesNotCreateSavedAsset",
+      "legacyHeightAndDimensionBoundsRemainCompatible",
+      "previewInheritsGlobalRgbWithoutChangingTheDraft",
+      "previewShowsNumbersAndBackdropsAndRespectsTouchCancellation",
+      "punctuationCanRemainNormalWhenLettersAreNarrowed",
+      "tallerRowsReachProductionGeometry"
+    ],
+    "KeyAntV635Test": [
+      "actualBackdropAndToolbarKeepTrueAlphaAndHitTargets",
+      "actualKeyboardPreservesCellsAndRendersBothThemesAcrossFoldSizes",
+      "galleryAndLedPaletteRenderWithProductionMaterials",
+      "ledAndBacklitAreDistinctCachedAndCanBeUsedOnAnyTheme",
+      "ledIntensityColorAndOpacityChangeWithoutReplacingGeometry",
+      "makerCopyRetainsCurrentTransparencyAndFunctionColors",
+      "makerPersistsAnniversaryMaterialAndIndependentOpacity",
+      "nativeRgbAndAbxyMappingPreserveExistingTouchLayout",
+      "nativeRgbVisibleAtFullPowerAndOffHasNoLight",
+      "surfaceDefaultIsLocalAndUserOverridesAreHonored",
+      "themeLedDefaultsDoNotWriteOrReplaceToolbarPreferences",
+      "themesAreAddedToExistingXboxCollectionAndRoundTrip",
+      "transparentMaterialReallyPassesBackgroundAndRetainsReadableLegends"
+    ],
+    "KeyboardEdgesTest": [
+      "cover",
+      "emojiPagesAndBottomRowUseThePanelColorAndLeaveTypingAnimated",
+      "opaquePondHidesContrastingBackdropsEvenAtTheSeam",
+      "split",
+      "unfolded"
+    ],
+    "Pond742Test": [
+      "mixedThemePolicy",
+      "noJumpOnHeightChange",
+      "recognizerRestartsDoNotBlink",
+      "stillWhenDisabled",
+      "toolbarPolicy",
+      "wavePolicy",
+      "wavesAcrossSeam"
+    ],
+    "CompositionAcksTest": [
+      "coalescedCallbacksAndUnicode",
+      "deferOptionalReadsOnlyWhileTheEditorIsCatchingUp",
+      "delayedBeforeBackspaceAndAfterTypingAgain",
+      "delayedReversalAtArbitraryOffsets",
+      "dropsExpiredDiscontinuousAndCrossEditorState",
+      "fastProducerDoesNotLosePendingReversalsAtThirtyTwo",
+      "longBurstsEvictOldOffsetsAndAcceptLatest",
+      "newKeysNeverExtendAStalledQueueOrMaskAnotherCursor",
+      "progressingQueueMayOutliveOneEditButNotAStall",
+      "unknownRangeDoesNotSwallowRealMovements"
+    ],
+    "ResumedCursorTest": [
+      "delayedCallbackCannotMoveAResumedWordPastItsSuffix",
+      "delayedDeleteNeverReplacesTheWrongRange",
+      "offsetMustMatchEvenWithAWindowOntoLongText",
+      "recorrectionWaitsOnlyInsideTheWordAndCancelsOnFinish"
+    ]
+  }
+}

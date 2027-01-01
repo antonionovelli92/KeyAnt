@@ -1,3 +1,13 @@
+# KeyAnt 0.7.45
+
+**[Scarica KeyAnt 0.7.45 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.45/KeyAnt-0.7.45.apk)**
+
+**Emoji e GIF.** Con i temi animati il pannello usa un fondo uniforme dello stesso colore della sezione GIF. La riga dei Recenti, lo spazio vuoto e i comandi in basso rimangono coordinati anche quando c’è una sola emoji. Tornando ad ABC riappare il tema animato della tastiera.
+
+La 0.7.45 include le correzioni di scrittura, animazione e navigazione della [0.7.44](docs/CONTINUITA-0.7.44.md). Si può installare direttamente sopra la versione precedente.
+
+[Prove e continuità](docs/CONTINUITA-0.7.45.md) · [Test](docs/TEST-0.7.45.json) · [Firma e integrità](releases/KeyAnt-0.7.45.json) · [Patch dalla 0.7.44](patches/KeyAnt-0.7.45-da-0.7.44.patch)
+
 # KeyAnt 0.7.44
 
 **[Scarica KeyAnt 0.7.44 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.44/KeyAnt-0.7.44.apk)**

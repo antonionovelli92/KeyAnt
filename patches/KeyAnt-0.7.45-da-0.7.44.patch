@@ -1,0 +1,130 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 1936eda83b7df36c17a3aa9a22d2a9a1895bd6bc..da60f4b09a4d97329c472852782e0aa752359b7d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 171
+-        versionName = "0.7.44"
++        versionCode = 172
++        versionName = "0.7.45"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index f41216e62cb4f33303ac6737a4a2e2ee32710120..2ea20abefabff186a8e2f94ebc5deddf14861e7f 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -273,17 +273,31 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+         mKeyEffects.reload(getContext(),mColors);
+         glassCorner=helium314.keyboard.keyforma.Original743.number(getContext(),"corner",8)*getResources().getDisplayMetrics().density;
+         glassOpacity=helium314.keyboard.keyforma.Original743.number(getContext(),"glass_opacity",85)*255/100;
++        // Emoji pages are recycled, and their ABC row is a separate keyboard.
++        // Neither one is a second canvas for the animated typing theme.
++        final boolean mediaPanel = (this instanceof helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView
++                || keyboard.mId.isEmojiKeyboard()
++                || keyboard.mId.mElementId == KeyboardId.ELEMENT_EMOJI_BOTTOM_ROW)
++                && mColors instanceof helium314.keyboard.keyforma.FormaColors theme
++                && helium314.keyboard.keyforma.AnimatedThemes.supports(
++                        helium314.keyboard.keyforma.AnimatedThemes.source(theme.getProfile()));
+         if (keyboard instanceof MoreSuggestions) {
+             mColors.setBackground(this, ColorType.MORE_SUGGESTIONS_BACKGROUND);
+         } else if (keyboard instanceof PopupKeysKeyboard) {
+             mColors.setBackground(this, ColorType.POPUP_KEYS_BACKGROUND);
++        } else if (mediaPanel) {
++            setBackgroundColor(mColors.get(ColorType.MAIN_BACKGROUND));
+         } else {
+             // actual background color/drawable is applied to main_keyboard_frame
+             setBackgroundColor(Color.TRANSPARENT);
+         }
+ 
+         mKeyboard = keyboard;
+-        String previousProfile=kineticProfile;kineticProfile=!(keyboard instanceof PopupKeysKeyboard)&&!(keyboard instanceof MoreSuggestions)&&mColors instanceof helium314.keyboard.keyforma.FormaColors f?f.getProfile():"";kineticDark=mColors instanceof helium314.keyboard.keyforma.FormaColors f&&f.getDark();
++        String previousProfile=kineticProfile;
++        kineticProfile=!mediaPanel && !(keyboard instanceof PopupKeysKeyboard)
++                && !(keyboard instanceof MoreSuggestions)
++                && mColors instanceof helium314.keyboard.keyforma.FormaColors f ? f.getProfile() : "";
++        kineticDark=mColors instanceof helium314.keyboard.keyforma.FormaColors f&&f.getDark();
+         if (!kineticProfile.equals(previousProfile) || keyboard instanceof PopupKeysKeyboard)
+             kinetic.stop();
+         if(pondFrame742!=null){pondFrame742.requestLayout();pondFrame742.invalidate();}
+@@ -592,6 +606,9 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+     }
+ 
+     private int materialKind(Key key,String profile){
++        // The wide Koi space cap carries a miniature fish even without the scene.
++        if (key.getCode()==32 && mKeyboard.mId.mElementId==KeyboardId.ELEMENT_EMOJI_BOTTOM_ROW
++                && "motion_koi".equals(helium314.keyboard.keyforma.AnimatedThemes.source(profile))) return 0;
+         if(mKeyboard instanceof PopupKeysKeyboard popup&&popup.mCommaShortcuts&&helium314.keyboard.keyforma.SmokeGlassCaps.supports(profile))return 5;
+         var design=helium314.keyboard.keyforma.MakeKeyAnt.get(profile);
+         if(design!=null&&formaKind(key)==1&&design.optString("left").matches("[A-Fa-f0-9]{6}"))return 1;
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java
+index bc2422079ebac147a912ec2228dca53cccc2a190..cf62734633fa926479bd51767010282acaa58636 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java
+@@ -219,6 +219,13 @@ public final class EmojiPalettesView extends LinearLayout
+         super(context, attrs, defStyle);
+         mColors = Settings.getValues().mColors;
+         final KeyboardLayoutSet.Builder builder = new KeyboardLayoutSet.Builder(context, null);
++        // A short Recents page does not fill the pager. Give the empty space
++        // the same solid surface as the GIF panel, even over a glass preset.
++        if (mColors instanceof helium314.keyboard.keyforma.FormaColors theme
++                && helium314.keyboard.keyforma.AnimatedThemes.supports(
++                        helium314.keyboard.keyforma.AnimatedThemes.source(theme.getProfile()))) {
++            setBackgroundColor(mColors.get(ColorType.MAIN_BACKGROUND));
++        }
+         final Resources res = context.getResources();
+         mEmojiLayoutParams = new EmojiLayoutParams(res);
+         builder.setSubtype(RichInputMethodSubtype.Companion.getEmojiSubtype());
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java b/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
+index 90e1fd8541d9026105137de4fc61e136b0304663..4f3918b129d055c8f64c4e370a067c79beea56fe 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
+@@ -25,6 +25,45 @@ public class KeyboardEdgesTest {
+     @Test @Config(qualifiers="w760dp-h900dp-mdpi")
+     public void split(){ check(true); }
+ 
++    @Test public void emojiPagesAndBottomRowUseThePanelColorAndLeaveTypingAnimated(){
++        var ime=fixture.ime;
++        for(boolean dark:new boolean[]{false,true}){
++            String name=ThemeCatalog.preference(KoiPond.ID,dark);
++            KeyAntPrefs.get(ime).edit().putString(Settings.PREF_THEME_COLORS,name)
++                    .putString(Settings.PREF_THEME_COLORS_NIGHT,name).apply();
++            Settings.getInstance().loadSettings(ime);
++            KeyboardLayoutSet.onKeyboardThemeChanged();
++            View input=ime.onCreateInputView();
++            ime.setInputView(input);
++            KeyboardSwitcher.getInstance().loadKeyboard(fixture.editor,Settings.getValues(),0,-1,null);
++            MainKeyboardView typing=input.findViewById(R.id.keyboard_view);
++            assertTrue(typing.usesPond742());
++            int panel=Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND);
++            View palette=input.findViewById(R.id.emoji_palettes_view);
++            assertEquals(panel,((android.graphics.drawable.ColorDrawable)palette.getBackground()).getColor());
++            MainKeyboardView bottom=input.findViewById(R.id.bottom_row_keyboard);
++            var row=KeyboardLayoutSet.Builder.buildEmojiClipBottomRow(ime,fixture.editor,400)
++                    .getKeyboard(KeyboardId.ELEMENT_EMOJI_BOTTOM_ROW);
++            var page=new helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView(ime,null);
++            var builder=new KeyboardLayoutSet.Builder(ime,null);
++            builder.setSubtype(helium314.keyboard.latin.RichInputMethodSubtype.Companion.getEmojiSubtype());
++            builder.setKeyboardGeometry(400,200);
++            var pages=builder.build();
++            for(int id:new int[]{KeyboardId.ELEMENT_EMOJI_RECENTS,KeyboardId.ELEMENT_EMOJI_CATEGORY1,
++                    KeyboardId.ELEMENT_EMOJI_RECENTS}){
++                page.setKeyboard(pages.getKeyboard(id));
++                bottom.setKeyboard(row);
++                for(KeyboardView v:new KeyboardView[]{page,bottom}){
++                    assertFalse(v.usesPond742());
++                    assertEquals(panel,((android.graphics.drawable.ColorDrawable)v.getBackground()).getColor());
++                }
++                assertTrue(typing.usesPond742());
++            }
++            typing.cancelAllOngoingEvents();
++            bottom.cancelAllOngoingEvents();
++        }
++    }
++
+     @Test public void opaquePondHidesContrastingBackdropsEvenAtTheSeam(){
+         for(boolean dark:new boolean[]{false,true})for(int width:new int[]{620,859,1420}){
+             for(int inset:new int[]{0,36,72}){
