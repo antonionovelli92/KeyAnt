@@ -1,3 +1,17 @@
+# KeyAnt 0.7.50
+
+**[Scarica KeyAnt 0.7.50 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.50/KeyAnt-0.7.50.apk)**
+
+**Impostazioni.** La pagina iniziale riunisce logo e ricerca, due pulsanti rapidi e una scheda dedicata ad ANT. I colori delle icone distinguono le sezioni. La lente cerca anche le impostazioni di KeyAnt, per esempio «mosaico». Anche ANT usa schede in vetro per i suggerimenti e pulsanti disegnati per invio e collegamenti. Quando premi una scheda, questa si comprime leggermente. Al rilascio, la vibrazione segue le impostazioni del dispositivo. Il riflesso segue il punto di contatto. Il numero di colonne si adatta allo spazio e alla dimensione del testo.
+
+**GIF.** In Gesti e strumenti → Emoji e GIF trovi due selettori con anteprime. Per le categorie puoi scegliere Icona e nome, Scritte allineate, Solo icone o Attuale. Il primo stile mostra il nome della categoria attiva. Griglia resta la disposizione predefinita. Mosaico avvicina le miniature adattando la larghezza ai formati, senza deformarle. La sezione Recenti vuota lascia libero lo spazio per le immagini.
+
+**Immagini.** Se il campo rifiuta l'immagine, la tastiera propone una scheda compatta. Incolla riprova tramite Android e può sostituire gli appunti. L'icona di download salva una copia in Galleria solo su richiesta, se disponibile. La ricezione dipende dal campo di destinazione.
+
+**Vetro.** Su Android 12 e successivi è stata stabilizzata l'altezza della tastiera agganciata quando la sfocatura di sistema cambia stato.
+
+Si installa sopra la 0.7.49. [Verifiche e continuità](docs/CONTINUITA-0.7.50.md) · [Test](docs/TEST-0.7.50.json) · [Firma e integrità](releases/KeyAnt-0.7.50.json) · [Patch](patches/KeyAnt-0.7.50-da-0.7.49.patch)
+
 # KeyAnt 0.7.49
 
 **[Scarica KeyAnt 0.7.49 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.49/KeyAnt-0.7.49.apk)**

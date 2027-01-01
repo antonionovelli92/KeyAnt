@@ -1,0 +1,2012 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 2777e7dd326c31c73f5b621877e5d1e0e6c894ee..71d96aecfe9e728f900e4beae4940f3ecc3eaa1f 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 176
+-        versionName = "0.7.49"
++        versionCode = 177
++        versionName = "0.7.50"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntConversation.kt b/app/src/main/java/helium314/keyboard/keyforma/AntConversation.kt
+index 1da58d2b3b52a657a8bcf18c397f448784de424c..f0653f8e431883e1dabf9225597558e8662367d4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntConversation.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntConversation.kt
+@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
+  val prefs=KeyAntPrefs.get(context)
+  val visit=rememberSaveable{prefs.getInt("ka_ant_prompt_visit",0)}
+  LaunchedEffect(Unit){prefs.edit().putInt("ka_ant_prompt_visit",(visit+1)%10000).apply()}
++ val typing=WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
+  val suggestions=AntSuggestions698.choose(context,history,visit)
+  var draft by rememberSaveable{mutableStateOf(initialComposer)}
+  val list=rememberLazyListState()
+@@ -51,13 +52,14 @@ import kotlinx.coroutines.withContext
+  LaunchedEffect(history){if(history.isNotEmpty())list.animateScrollToItem(history.lastIndex)}
+  Column(Modifier.fillMaxSize().imePadding().padding(horizontal=14.dp,vertical=8.dp)){
+   LazyColumn(state=list,modifier=Modifier.fillMaxWidth().weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(vertical=12.dp)){
+-   if(history.isEmpty())item{
+-    Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surfaceContainer){
+-     Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+-      Text("ANT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+-      Text("Quale funzione stai cercando?",style=MaterialTheme.typography.titleMedium)
+-      Text("Puoi continuare il discorso, attivare una funzione o aprire la sua impostazione.",style=MaterialTheme.typography.bodyMedium)
+-     }
++   if(history.isEmpty()&&!typing)item{
++    val tint=studioInk("ant")
++    Column(Modifier.fillMaxWidth().lensSurface717(panel=true)
++       .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(studioInk("tools").copy(alpha=.13f),tint.copy(alpha=.12f),studioInk("pills").copy(alpha=.06f))))
++       .padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
++      LensBadge("ant")
++      Text("Cosa vuoi personalizzare?",style=MaterialTheme.typography.titleLarge)
++      Text("Chiedimi di trovare una funzione, regolare la tastiera o creare un tema.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    itemsIndexed(history){i,raw->
+@@ -76,7 +78,10 @@ import kotlinx.coroutines.withContext
+     }
+     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+      Surface(modifier=Modifier.align(Alignment.End).widthIn(max=430.dp),shape=RoundedCornerShape(18.dp,18.dp,5.dp,18.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(question,Modifier.padding(horizontal=14.dp,vertical=10.dp))}
+-     Text("ANT",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
++     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
++      LensGlyph("ant",Modifier.size(18.dp),studioInk("ant"))
++      Text("ANT",style=MaterialTheme.typography.labelLarge,color=studioInk("ant"))
++     }
+      Surface(modifier=Modifier.antGlow698(MaterialTheme.colorScheme.primary,18f),shape=RoundedCornerShape(5.dp,18.dp,18.dp,18.dp),color=MaterialTheme.colorScheme.surfaceContainer){
+       Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        val reply=answer
+@@ -95,7 +100,7 @@ import kotlinx.coroutines.withContext
+         }
+         if(turn.recommendation.isNotEmpty())TextButton(onClick={send("Un altro")}){Text("Consigliami un altro tema")}
+         reply.links.forEach{e->
+-         ListItem(headlineContent={Text(e.title)},supportingContent={Text(e.path)},trailingContent={Text("›")},modifier=Modifier.clickable{keyboard?.hide();open(e)},colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh))
++         ListItem(headlineContent={Text(e.title)},supportingContent={Text(e.path)},trailingContent={LensDisclosure(false,true)},modifier=Modifier.lensSurface717().glint717().clickable(onClick=menuTap{keyboard?.hide();open(e)}),colors=ListItemDefaults.colors(containerColor=androidx.compose.ui.graphics.Color.Transparent))
+          if(e.title in AntSwitches.keys)Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+           AssistChip(onClick={send("Attiva "+e.title)},label={Text("Attiva")},modifier=Modifier.semantics{contentDescription="Attiva "+e.title})
+           AssistChip(onClick={send("Disattiva "+e.title)},label={Text("Disattiva")},modifier=Modifier.semantics{contentDescription="Disattiva "+e.title})
+@@ -121,19 +126,28 @@ import kotlinx.coroutines.withContext
+     }
+    }
+   }
+-  LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp)){
++  LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(horizontal=4.dp,vertical=if(typing)4.dp else 8.dp)){
+    items(suggestions,key={it.question}){suggestion->
+-    Surface(onClick={send(suggestion.question)},shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=.2f))){
+-     Column(Modifier.widthIn(min=160.dp,max=230.dp).padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+-      Text(suggestion.title+"  ↗",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+-      Text(suggestion.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+-     }
++    Column(Modifier.widthIn(min=if(typing)92.dp else 160.dp,max=230.dp).heightIn(min=44.dp).lensSurface717().glint717()
++        .clickable(onClick=menuTap{send(suggestion.question)}).padding(horizontal=14.dp,vertical=12.dp),
++        verticalArrangement=Arrangement.spacedBy(4.dp)){
++      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
++       LensGlyph("ant",Modifier.size(15.dp),studioInk("ant"))
++       Text(suggestion.title,style=MaterialTheme.typography.labelLarge,color=studioInk("ant"))
++      }
++      if(!typing)Text(suggestion.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+   }
+   Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+-   OutlinedTextField(draft,{draft=it.take(400)},maxLines=4,shape=RoundedCornerShape(24.dp),placeholder={Text("Scrivi ad ANT…")},modifier=Modifier.weight(1f).antGlow698(MaterialTheme.colorScheme.primary),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send(draft)}))
+-   FilledTonalIconButton(onClick={send(draft)},enabled=draft.isNotBlank(),shape=CircleShape,modifier=Modifier.semantics{contentDescription="Invia messaggio"}){Text("↑",style=MaterialTheme.typography.titleLarge)}
++   OutlinedTextField(draft,{draft=it.take(400)},maxLines=4,shape=RoundedCornerShape(24.dp),
++       colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=studioInk("ant"),
++           unfocusedBorderColor=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.4f)),
++       placeholder={Text("Scrivi ad ANT…")},modifier=Modifier.weight(1f).lensSurface717(),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send(draft)}))
++   FilledIconButton(onClick=menuTap{send(draft)},enabled=draft.isNotBlank(),shape=CircleShape,
++       modifier=Modifier.size(48.dp).semantics{contentDescription="Invia messaggio"}){
++       LensGlyph("send",Modifier.size(23.dp),LocalContentColor.current)
++   }
+   }
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GifCategories.java b/app/src/main/java/helium314/keyboard/keyforma/GifCategories.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..5f85a9a117fb1013b5a0b9d47485da6c3840f3f6
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/GifCategories.java
+@@ -0,0 +1,165 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.graphics.*;
++import android.util.TypedValue;
++import android.view.*;
++import android.view.animation.PathInterpolator;
++import android.widget.HorizontalScrollView;
++import androidx.core.graphics.PathParser;
++import java.util.function.Consumer;
++
++/** Same touch targets, type measurement and motion in Studio and the IME. */
++final class GifCategories extends HorizontalScrollView {
++    static final String[] NAMES={"Recenti","Popolari","Felice","Grazie","Risate","Amore","Wow"};
++    private static final String[] GLYPHS={
++        "M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M12 6.5 V12 L16 14.5",
++        "M2 17.5 L8.6 10.8 L13 14.7 L21.5 5.5 M14.5 5.5 H21.5 V12.5",
++        "M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M8.7 9 V10 M15.3 9 V10 M7.7 14 Q12 20 16.3 14",
++        "M10 4 Q10.8 12 18 13 Q11 14 10 22 Q9 14 2 13 Q9 12 10 4 Z M18 2 V8 M15 5 H21",
++        "M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M6.5 10 Q8.4 7 10 10 M14 10 Q15.6 7 17.5 10 M7.5 13.5 H16.5 C16 19.5 8 19.5 7.5 13.5 Z",
++        "M12 20.5 C9 18 2 13 2 8.5 C2 2.8 9 2 12 6.5 C15 2 22 2.8 22 8.5 C22 13 15 18 12 20.5 Z",
++        "M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M8.7 8.6 V9.6 M15.3 8.6 V9.6 M14.2 15 A2.2 2.6 0 1 1 9.8 15 A2.2 2.6 0 1 1 14.2 15"
++    };
++    private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final int color;
++    private final boolean classic,text,mixed;
++    private final Strip strip;
++    private final float[] weights=new float[NAMES.length], start=new float[NAMES.length];
++    private final ValueAnimator motion=ValueAnimator.ofFloat(0,1);
++    private int selected=0,extra;
++    private int dp(float d){return Math.round(d*getResources().getDisplayMetrics().density);}
++
++    GifCategories(Context context,String mode,int color,Consumer<String> pick){
++        super(context);
++        this.color=color;
++        classic="classic".equals(mode);
++        text=classic||"text".equals(mode);
++        mixed=!text&&!"icons".equals(mode);
++        setFillViewport(true);
++        setHorizontalScrollBarEnabled(false);
++        ink.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,13,getResources().getDisplayMetrics()));
++        ink.setStrokeCap(Paint.Cap.ROUND);
++        ink.setStrokeJoin(Paint.Join.ROUND);
++        ink.setTypeface(Typeface.DEFAULT_BOLD);
++        weights[0]=1;
++        strip=new Strip(context);
++        for(int i=0;i<NAMES.length;i++){
++            int index=i;
++            Chip chip=new Chip(context,i);
++            chip.setSelected(i==0);
++            chip.setOnClickListener(v->{select(NAMES[index]);pick.accept(NAMES[index]);});
++            strip.addView(chip);
++            extra=Math.max(extra,chip.labelWidth+dp(6));
++        }
++        addView(strip,new LayoutParams(-2,-1));
++        motion.setDuration(195);
++        motion.setInterpolator(new PathInterpolator(.2f,0f,.1f,1f));
++        motion.addUpdateListener(a->blend(a.getAnimatedFraction()));
++    }
++
++    void select(String name){
++        int next=java.util.Arrays.asList(NAMES).indexOf(name);
++        if(next==selected)return;
++        motion.cancel();
++        selected=next;
++        for(int i=0;i<weights.length;i++){
++            start[i]=weights[i];
++            strip.getChildAt(i).setSelected(i==selected);
++        }
++        if(isShown()&&isLaidOut()&&ValueAnimator.areAnimatorsEnabled())motion.start();
++        else blend(1);
++    }
++
++    private void blend(float t){
++        for(int i=0;i<weights.length;i++)weights[i]=start[i]*(1-t)+(selected==i?t:0);
++        if(strip.getWidth()>0)strip.position();
++        if(t==1&&selected>=0&&isLaidOut()){
++            View v=strip.getChildAt(selected);
++            if(v.getLeft()<getScrollX()||v.getRight()>getScrollX()+getWidth())
++                smoothScrollTo(v.getLeft()-(getWidth()-v.getWidth())/2,0);
++        }
++    }
++
++    @Override protected void onDetachedFromWindow(){
++        motion.cancel();
++        super.onDetachedFromWindow();
++        blend(1);
++    }
++
++    private final class Strip extends ViewGroup {
++        int base;
++        Strip(Context c){super(c);}
++        @Override protected void onMeasure(int w,int h){
++            base=mixed?extra:0;
++            for(int i=0;i<getChildCount();i++){
++                Chip chip=(Chip)getChildAt(i);
++                base+=chip.minimum;
++                chip.measure(MeasureSpec.makeMeasureSpec(chip.minimum,MeasureSpec.EXACTLY),h);
++            }
++            setMeasuredDimension(resolveSize(base,w),resolveSize(dp(44),h));
++        }
++        @Override protected void onLayout(boolean changed,int l,int t,int r,int b){position();}
++        void position(){
++            boolean rtl=getLayoutDirection()==LAYOUT_DIRECTION_RTL;
++            int edge=0;
++            float x=0,bonus=classic?0:Math.max(0,getWidth()-base)/(float)getChildCount();
++            // The selected caption trades space with the previous one, never moving the grid.
++            for(int i=0;i<getChildCount();i++){
++                Chip chip=(Chip)getChildAt(i);
++                x+=chip.minimum+bonus+(mixed?weights[i]*extra:0);
++                int end=Math.round(x);
++                chip.layout(rtl?getWidth()-end:edge,0,rtl?getWidth()-edge:end,getHeight());
++                chip.invalidate();
++                edge=end;
++            }
++        }
++    }
++
++    private final class Chip extends View {
++        final int index,labelWidth,minimum;
++        final Path icon;
++        Chip(Context c,int i){
++            super(c);
++            index=i;
++            icon=text?null:PathParser.createPathFromPathData(GLYPHS[i]);
++            labelWidth=(int)Math.ceil(ink.measureText(NAMES[i]));
++            minimum=text?Math.max(dp(44),labelWidth+dp(classic?26:14)):dp(40);
++            setContentDescription(NAMES[i]);
++            setFocusable(true);
++        }
++        @Override public CharSequence getAccessibilityClassName(){return "android.widget.Button";}
++        @Override protected void onDraw(Canvas canvas){
++            float f=weights[index],cx=getWidth()/2f,cy=getHeight()/2f;
++            float radius=Math.min(dp(17),cy);
++            float reveal=mixed?f:0;
++            float span=Math.min(cx-dp(2),text?labelWidth/2f+dp(11):dp(19)+reveal*extra/2);
++            ink.setStyle(Paint.Style.FILL);
++            ink.setColor(color);
++            ink.setAlpha(Math.round(35*f)+(isPressed()||isFocused()?18:0));
++            canvas.drawRoundRect(cx-span,cy-radius,cx+span,cy+radius,radius,radius,ink);
++            ink.setColor(color);
++            ink.setAlpha(Math.round(205+50*f));
++            if(!text){
++                float scale=dp(21)/24f;
++                canvas.save();
++                canvas.translate(cx-reveal*(labelWidth+dp(5))/2f,cy);
++                canvas.scale(scale,scale);
++                canvas.translate(-12,-12);
++                ink.setStyle(Paint.Style.STROKE);
++                ink.setStrokeWidth(1.75f+.25f*f);
++                canvas.drawPath(icon,ink);
++                canvas.restore();
++            }
++            if(text||reveal>.76f){
++                ink.setStyle(Paint.Style.FILL);
++                ink.setTypeface(f>.5f?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
++                if(!text)ink.setAlpha(Math.round(255*(reveal-.76f)/.24f));
++                ink.setTextAlign(Paint.Align.CENTER);
++                canvas.drawText(NAMES[index],cx+(text?0:dp(13)+(1-reveal)*labelWidth/2),cy-(ink.ascent()+ink.descent())*.5f,ink);
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GifCategoryStudio.kt b/app/src/main/java/helium314/keyboard/keyforma/GifCategoryStudio.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..89a1965adbd5e68b8482138568b38514f34cea50
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/GifCategoryStudio.kt
+@@ -0,0 +1,125 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma
++
++import androidx.compose.foundation.*
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.*
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.geometry.*
++import androidx.compose.ui.graphics.*
++import androidx.compose.ui.graphics.drawscope.clipRect
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.viewinterop.AndroidView
++
++private val bars=listOf("mixed" to "Icona e nome","text" to "Scritte allineate",
++    "icons" to "Solo icone","classic" to "Attuale")
++private val layouts=listOf("grid" to "Griglia","mosaic" to "Mosaico")
++
++@Composable internal fun GifCategoryStudio(){
++    GifChoice("Categorie GIF","gif_categories",bars)
++    GifChoice("Disposizione GIF","gif_layout",layouts)
++}
++
++@Composable private fun GifChoice(title:String,pref:String,items:List<Pair<String,String>>){
++    val c=LocalContext.current
++    val colors=MaterialTheme.colorScheme
++    val gallery=items===layouts
++    var value by remember(pref){mutableStateOf(KeyAntPrefs.text(c,pref,items.first().first))}
++    var open by remember{mutableStateOf(false)}
++    val current=items.firstOrNull{it.first==value}?:items.first()
++    Row(Modifier.fillMaxWidth().settingAnchor(title).lensSurface717().glint717()
++        .clickable(onClick=menuTap{open=true}).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
++        LensBadge(pref)
++        Spacer(Modifier.width(10.dp))
++        Column(Modifier.weight(1f)){
++            Text(title,style=MaterialTheme.typography.titleSmall)
++            Text(current.second,color=colors.primary,style=MaterialTheme.typography.bodyMedium)
++        }
++        LensArrow737(open)
++    }
++    GifPreview(current.first,gallery)
++    if(open){
++        val motion=panelMotion737{open=false}
++        GlassPanel717(title,{open=false},transition737=motion){
++            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())){
++                Text(if(gallery)"Stesse immagini, due disposizioni. Le GIF restano intere."
++                    else "Prova le categorie nelle anteprime. Tocca il nome dello stile per sceglierlo.",
++                    Modifier.padding(horizontal=12.dp,vertical=6.dp),style=MaterialTheme.typography.bodyMedium)
++                items.forEach{(id,label)->
++                    val active=id==current.first
++                    val shape=RoundedCornerShape(20.dp)
++                    val select=Modifier.selectable(active,role=Role.RadioButton){
++                        if(!motion.leaving){
++                            KeyAntPrefs.get(c).edit().putString("ka_"+pref,id).apply()
++                            value=id
++                            motion.dismiss()
++                        }
++                    }
++                    Column(Modifier.fillMaxWidth().padding(vertical=4.dp).clip(shape)
++                        .then(if(gallery)select else Modifier)
++                        .background(if(active)colors.primary.copy(alpha=.12f) else colors.onSurface.copy(alpha=.035f))
++                        .border(1.dp,if(active)colors.primary.copy(alpha=.65f) else colors.outline.copy(alpha=.18f),shape)){
++                        Row(Modifier.fillMaxWidth().then(if(gallery)Modifier else select).heightIn(min=48.dp).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
++                            Text(label,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
++                            RadioButton(active,onClick=null)
++                        }
++                        GifPreview(id,gallery)
++                    }
++                }
++            }
++        }
++    }
++}
++
++@Composable private fun GifPreview(id:String,gallery:Boolean){
++    val colors=MaterialTheme.colorScheme
++    val frame=Modifier.fillMaxWidth().padding(start=6.dp,end=6.dp,bottom=8.dp)
++        .clip(RoundedCornerShape(15.dp)).background(colors.surface.copy(alpha=.74f))
++    if(!gallery){
++        val ink=colors.onSurface.toArgb()
++        key(id,ink){
++            AndroidView(factory={GifCategories(it,id,ink){}},modifier=frame.height(44.dp))
++        }
++        return
++    }
++    // Local illustrations only. No account, history or network access from settings.
++    val ratios=remember{floatArrayOf(.62f,1.56f,1.05f,1.35f,.7f,1.17f)}
++    val hues=remember{listOf(0xff6564bc,0xffd96b54,0xff16847f,0xff3769aa,0xffa45680,0xffb7753c).map{Color(it)}}
++    val matte=colors.onSurface.copy(alpha=.08f)
++    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
++        Canvas(Modifier.widthIn(max=248.dp).then(frame).aspectRatio(1.55f)){
++            val mosaic=id=="mosaic"
++            val gap=if(mosaic)2.dp.roundToPx() else 4.dp.roundToPx()
++            val rows=if(mosaic)GifMosaic.rows(ratios,size.width.toInt(),gap,(size.width/3.2f).toInt())
++                else List(2){GifMosaic.Row(3,((size.height-3*gap)/2).toInt())
++                    .apply{widths.fill(((size.width-4*gap)/3).toInt())}}
++            var i=0
++            var y=gap.toFloat()
++            for(row in rows){
++                var x=gap.toFloat()
++                for(width in row.widths){
++                    val h=minOf(row.height.toFloat(),width/ratios[i])
++                    val w=h*ratios[i]
++                    val l=x+(width-w)/2
++                    val top=y+(row.height-h)/2
++                    drawRoundRect(matte,Offset(x,y),Size(width.toFloat(),row.height.toFloat()),CornerRadius(5f))
++                    clipRect(l,top,l+w,top+h){
++                        drawRect(Brush.verticalGradient(listOf(hues[i],Color(0xffffd6a8)),top,top+h))
++                        drawCircle(Color(0xfffff1cb),minOf(w,h)*.15f,Offset(l+w*(if(i%2==0).32f else .68f),top+h*.35f))
++                        drawOval(hues[i],Offset(l-w*.25f,top+h*.59f),Size(w*1.25f,h))
++                        drawOval(Color(0xff171732).copy(alpha=.54f),Offset(l+w*.21f,top+h*.68f),Size(w*1.26f,h))
++                    }
++                    x+=width+gap
++                    i++
++                }
++                y+=row.height+gap
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GifMosaic.java b/app/src/main/java/helium314/keyboard/keyforma/GifMosaic.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a0c031f919095c8b2a698a979849f1990121b15
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/GifMosaic.java
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/** Justified rows in source order. The same geometry drives the live panel and Studio. */
++final class GifMosaic {
++    static float aspect(int w,int h){
++        return w>0&&h>0?Math.max(.35f,Math.min(3f,(float)w/h)):1f;
++    }
++
++    static final class Row {
++        final int height;
++        final int[] widths;
++        Row(int count,int h){height=h;widths=new int[count];}
++    }
++
++    static List<Row> rows(float[] ratios,int width,int gap,int target){
++        List<Row> rows=new ArrayList<>();
++        int first=0;
++        while(first<ratios.length){
++            int end=first;
++            float total=0;
++            while(end<ratios.length){
++                float next=total+ratios[end];
++                int remaining=width-(end-first+2)*gap;
++                if(end>first&&(remaining<end-first+1||
++                    Math.abs(remaining/next-target)>=Math.abs((remaining+gap)/total-target)))break;
++                total=next;
++                end++;
++                if(remaining/total<=target)break;
++            }
++            int count=end-first;
++            int available=Math.max(count,width-gap*(count+1));
++            // Avoid stretching a lone portrait to the height of the whole keyboard.
++            float height=Math.min(available/total,target*1.38f);
++            Row row=new Row(count,Math.max(1,Math.round(height)));
++            float edge=0;
++            int left=0;
++            for(int i=0;i<count;i++){
++                edge+=ratios[first+i]*height;
++                int right=Math.min(available-(count-i-1),Math.max(left+1,Math.round(edge)));
++                row.widths[i]=right-left;
++                left=right;
++            }
++            rows.add(row);
++            first=end;
++        }
++        return rows;
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java b/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java
+index 0d4e2a31fda3d8dc5f194c5f9c644b948081b96d..22df8371f4bc583bc73b704c26a71b1dc9d452dc 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java
+@@ -11,7 +11,10 @@ public final class GifPanel extends LinearLayout {
+  private final LatinIME ime;private final KeyAntBar bar;private final View keyboard;private final TextView query,status;private final LinearLayout results;private final ScrollView scroll;private final LinearLayout header;
+  private android.app.AlertDialog historyDialog; private final ImageButton back;
+  private TextView moreRecent;private java.util.List<File> recentFiles=java.util.Collections.emptyList();private int recentShown;
+- private String category="Recenti";private final java.util.ArrayList<TextView> categoryButtons=new java.util.ArrayList<>();
++ private String category="Recenti";private final GifCategories categories;
++ private final boolean mosaic;
++ private final Runnable pendingSearch=this::search,animateVisible=this::updateAnimations;
++ private boolean scheduled;
+  private final boolean fromEmoji;
+  private final int panelInk;
+  private final ImageView credit;
+@@ -25,6 +28,9 @@ public final class GifPanel extends LinearLayout {
+   if(palette!=null)setBackground(MediaSurface749.surface(ime,palette,false));
+   int ink=palette==null?Settings.getValues().mColors.get(ColorType.KEY_TEXT):palette.ink;
+   panelInk=ink;
++  String mode=KeyAntPrefs.text(ime,"gif_categories","mixed");
++  boolean compact=!"classic".equals(mode);
++  mosaic="mosaic".equals(KeyAntPrefs.text(ime,"gif_layout","grid"));
+   header=new LinearLayout(ime);if(palette!=null)header.setBackground(MediaSurface749.surface(ime,palette,true));header.setGravity(Gravity.CENTER_VERTICAL);
+   back=new ImageButton(ime);back.setImageDrawable(new ToolbarIcon("back",ink,dp(22)));back.setContentDescription(fromEmoji?"Torna alle emoji":"Torna alla tastiera");back.setBackgroundColor(Color.TRANSPARENT);back.setOnClickListener(v->{if(searching){searchMode(false);return;}if(showingResults){text="";showRecent();searchMode(false);return;}bar.closeGifs();if(fromEmoji){
+    ime.onCodeInput(KeyCode.EMOJI,-1,-1,false);
+@@ -38,6 +44,17 @@ public final class GifPanel extends LinearLayout {
+   });
+   ImageButton searchButton=new ImageButton(ime);searchButton.setImageDrawable(new ToolbarIcon("search",ink,dp(22)));searchButton.setBackgroundColor(Color.TRANSPARENT);searchButton.setContentDescription("Cerca GIF");searchButton.setOnClickListener(v->{if(searching)search();else searchMode(true);});TouchFeedback.install(searchButton);pill.addView(searchButton,new LayoutParams(dp(44),dp(44)));
+   ImageButton close=new ImageButton(ime);close.setImageDrawable(new ToolbarIcon("close",ink,dp(20)));close.setBackgroundColor(Color.TRANSPARENT);close.setContentDescription("Chiudi GIF");close.setOnClickListener(v->bar.closeGifs());TouchFeedback.install(close);pill.addView(close,new LayoutParams(dp(44),dp(44)));
++  if(compact){
++   // Compact silhouette, full touch areas.
++   boolean rtl=getResources().getConfiguration().getLayoutDirection()==LAYOUT_DIRECTION_RTL;
++   pill.setBackground(new InsetDrawable(pill.getBackground(),rtl?dp(44):0,dp(4),rtl?0:dp(44),dp(4)));
++   pill.setPadding(0,0,0,0);
++   query.setPaddingRelative(0,0,dp(5),0);
++   pill.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
++    query.setTranslationX((rtl?-1:1)*searchButton.getWidth());
++    searchButton.setTranslationX((rtl?1:-1)*query.getWidth());
++   });
++  }
+   header.addView(pill,new LayoutParams(0,dp(44),1));
+   // Static, monochrome GIPHY attribution. Local history never calls the API.
+   credit=new ImageView(ime);
+@@ -49,8 +66,10 @@ public final class GifPanel extends LinearLayout {
+   credit.setContentDescription("Powered by GIPHY");
+   header.addView(credit,new LayoutParams(dp(62),dp(44)));
+   bar.showPanelHeader(header);
+-  status=button("",()->{});status.setTextSize(11);status.setMinHeight(dp(24));addView(status,new LayoutParams(-1,dp(24)));status.setVisibility(GONE);columns=columnsForWidth(getResources().getConfiguration().screenWidthDp);
+-  HorizontalScrollView categories=new HorizontalScrollView(ime);categories.setHorizontalScrollBarEnabled(false);LinearLayout chips=new LinearLayout(ime);for(String name:new String[]{"Recenti","Popolari","Felice","Grazie","Risate","Amore","Wow"}){TextView chip=button(name,()->{category=name;styleCategories();if(name.equals("Recenti")){generation++;searchMode(false);showRecent();return;}text=name.equals("Popolari")?"":name;updateQuery();search();});categoryButtons.add(chip);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(34));cp.setMargins(dp(3),dp(3),dp(3),dp(3));chips.addView(chip,cp);}styleCategories();categories.addView(chips);addView(categories,new LayoutParams(-1,dp(40)));
++  status=button("",()->{});status.setTextSize(11);status.setMinHeight(dp(24));status.setVisibility(GONE);columns=columnsForWidth(getResources().getConfiguration().screenWidthDp);
++  categories=new GifCategories(ime,mode,ink,this::pickCategory);
++  addView(categories,new LayoutParams(-1,dp(compact?44:40)));
++  addView(status,new LayoutParams(-1,dp(24)));
+   scroll=new ScrollView(ime);results=new LinearLayout(ime);results.setOrientation(VERTICAL);scroll.addView(results);addView(scroll,new LayoutParams(-1,0,1));
+   moreRecent=button("Altre GIF recenti",this::appendRecent);moreRecent.setVisibility(GONE);addView(moreRecent,new LayoutParams(-1,dp(40)));
+   searchMode(false);showRecent();
+@@ -58,9 +77,27 @@ public final class GifPanel extends LinearLayout {
+    MediaSurface749.enter(categories,true);
+    MediaSurface749.enter(scroll,true);
+   }
+-  scroll.setOnScrollChangeListener((v,x,y,ox,oy)->updateAnimations());
++  scroll.setOnScrollChangeListener((v,x,y,ox,oy)->scheduleAnimations());
++ }
++ private void pickCategory(String name){
++  if(closed)return;
++  removeCallbacks(pendingSearch);
++  text=name.equals("Popolari")||name.equals("Recenti")?"":name;
++  if(name.equals("Recenti")){showRecent();searchMode(false);return;}
++  category=name;
++  generation++;
++  stopAnimations();
++  results.removeAllViews();
++  scroll.scrollTo(0,0);
++  moreRecent.setVisibility(GONE);
++  showingResults=true;
++  syncCredit();
++  back.setContentDescription("Torna alle GIF");
++  updateQuery();
++  showStatus("");
++  // Coalesce consecutive taps before touching storage or firing a web request.
++  postDelayed(pendingSearch,100);
+  }
+- private void styleCategories(){int ink=panelInk;for(TextView chip:categoryButtons){boolean selected=chip.getText().toString().equals(category);GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(17));bg.setColor(selected?(ink&0xffffff)|0x23000000:Color.TRANSPARENT);chip.setBackground(bg);chip.setTypeface(null,selected?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);chip.setTextSize(13);}}
+  public boolean isSearching(){return searching&&!closed;}
+  public boolean input(int code){if(!isSearching())return false;if(code==10){search();return true;}if(code==KeyCode.DELETE){if(!text.isEmpty())text=text.substring(0,text.offsetByCodePoints(text.length(),-1));}else if(code>0&&Character.isValidCodePoint(code)&&!Character.isISOControl(code)){if(text.length()<80)text+=new String(Character.toChars(code));}else return true;updateQuery();return true;}
+  public boolean inputText(String value){if(!isSearching())return false;for(int cp:value.codePoints().toArray())input(cp);return true;}
+@@ -72,35 +109,108 @@ public final class GifPanel extends LinearLayout {
+    query.setText("GIF");
+   query.setActivated(searching);
+  }
+- private void searchMode(boolean value){searching=value;syncCredit();back.setContentDescription(value||showingResults?"Torna alle GIF":fromEmoji?"Torna alle emoji":"Torna alla tastiera");updateAnimations();setVisibility(value?GONE:VISIBLE);keyboard.setVisibility(value?VISIBLE:INVISIBLE);if(keyboard instanceof helium314.keyboard.keyboard.MainKeyboardView main)main.syncMediaPanel();updateQuery();}
++ private void searchMode(boolean value){if(value)removeCallbacks(pendingSearch);searching=value;syncCredit();back.setContentDescription(value||showingResults?"Torna alle GIF":fromEmoji?"Torna alle emoji":"Torna alla tastiera");updateAnimations();setVisibility(value?GONE:VISIBLE);keyboard.setVisibility(value?VISIBLE:INVISIBLE);if(keyboard instanceof helium314.keyboard.keyboard.MainKeyboardView main)main.syncMediaPanel();updateQuery();}
+  private void syncCredit(){
+   credit.setVisibility(searching||showingResults ? VISIBLE : GONE);
+  }
+- private void showRecent(){showingResults=false;syncCredit();category="Recenti";styleCategories();int ticket=++generation;showStatus("Carico i recenti…");stopAnimations();results.removeAllViews();moreRecent.setVisibility(GONE);recentShown=0;
+-  historyWorker.execute(()->{try{java.util.List<File> files=GifHistory.recent(ime);post(()->{if(closed||ticket!=generation)return;recentFiles=files;showStatus(files.isEmpty()?"Le GIF che scegli rimangono qui":"");appendRecent();});}catch(Exception e){post(()->{if(!closed&&ticket==generation)showStatus("Impossibile leggere lo storico GIF");});}});
++ private void showRecent(){showingResults=false;syncCredit();category="Recenti";categories.select(category);removeCallbacks(pendingSearch);scroll.scrollTo(0,0);int ticket=++generation;showStatus("");stopAnimations();results.removeAllViews();moreRecent.setVisibility(GONE);recentShown=0;
++  historyWorker.execute(()->{if(closed||ticket!=generation)return;try{java.util.List<File> files=GifHistory.recent(ime);post(()->{if(closed||ticket!=generation)return;recentFiles=files;showStatus("");appendRecent();});}catch(Exception e){post(()->{if(!closed&&ticket==generation)showStatus("Impossibile leggere lo storico GIF");});}});
+  }
+- private void appendRecent(){int end=Math.min(recentShown+30,recentFiles.size());LinearLayout row=null;
+-  for(int i=recentShown;i<end;i++){if((i-recentShown)%columns==0){row=new LinearLayout(ime);results.addView(row);}File f=recentFiles.get(i);ImageView tile=tile(row,"GIF recente · tieni premuto per rimuovere");tile.setOnClickListener(v->{if(!f.isFile()){showRecent();return;}GifSelection.select(ime,f);bar.sendGifFromPanel();});tile.setOnLongClickListener(v->{confirmRemoval(f);return true;});load(tile,null,f,generation);}
+-  recentShown=end;moreRecent.setVisibility(end<recentFiles.size()?VISIBLE:GONE);post(this::updateAnimations);
++ private void appendRecent(){
++  int first=recentShown,end=Math.min(first+30,recentFiles.size()),ticket=generation;
++  if(first==end)return;
++  moreRecent.setVisibility(GONE);
++  if(!mosaic){displayRecent(first,end,ticket,null);return;}
++  java.util.List<File> files=recentFiles;
++  historyWorker.execute(()->{
++   float[] ratios=new float[end-first];
++   BitmapFactory.Options opts=new BitmapFactory.Options();
++   opts.inJustDecodeBounds=true;
++   for(int i=first;i<end;i++){
++    if(closed||ticket!=generation)return;
++    BitmapFactory.decodeFile(files.get(i).getPath(),opts);
++    ratios[i-first]=GifMosaic.aspect(opts.outWidth,opts.outHeight);
++   }
++   post(()->{if(!closed&&ticket==generation)displayRecent(first,end,ticket,ratios);});
++  });
++ }
++ private void displayRecent(int first,int end,int ticket,float[] ratios){
++  java.util.List<ImageView> tiles=new java.util.ArrayList<>();
++  for(int i=first;i<end;i++){
++   File f=recentFiles.get(i);
++   ImageView tile=tile("GIF recente · tieni premuto per rimuovere",ratios==null?1:ratios[i-first]);
++   tiles.add(tile);
++   tile.setOnClickListener(v->{if(!f.isFile()){showRecent();return;}GifSelection.select(ime,f);bar.sendGifFromPanel();});
++   tile.setOnLongClickListener(v->{confirmRemoval(f);return true;});
++   load(tile,null,f,ticket);
++  }
++  addRows(tiles);
++  recentShown=end;
++  moreRecent.setVisibility(end<recentFiles.size()?VISIBLE:GONE);
++  scheduleAnimations();
+  }
+  private void confirmRemoval(File file){
+   android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(ime).setTitle("Rimuovi questa GIF dai recenti?").setNegativeButton("Annulla",null).setPositiveButton("Rimuovi",(d,w)->historyWorker.execute(()->{GifHistory.remove(ime,file);post(()->{if(!closed&&category.equals("Recenti"))showRecent();});})).create();
+   if(getWindowToken()==null)return;if(historyDialog!=null)historyDialog.dismiss();android.view.Window window=dialog.getWindow();window.setType(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG);window.setAttributes(attachedAttributes(window));window.addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);historyDialog=dialog;dialog.show();
+  }
+  private android.view.WindowManager.LayoutParams attachedAttributes(android.view.Window window){android.view.WindowManager.LayoutParams p=window.getAttributes();p.token=getWindowToken();return p;}
+- private void search(){showingResults=true;category=text.isEmpty()?"Popolari":text;styleCategories();moreRecent.setVisibility(GONE);searchMode(false);int ticket=++generation;stopAnimations();results.removeAllViews();String key;try{key=SecretStore.get(ime,"giphy");}catch(Exception e){showStatus("Configurazione non disponibile");return;}
+-  if(key.isEmpty()){showStatus("Configura GIPHY in Impostazioni → AI e GIF");showRecent();showStatus("GIF recenti · configura GIPHY per cercare online");return;}
+-  showStatus("Ricerca…");String q=text;String language=GifSearch.mode(ime);worker.execute(()->{if(closed||ticket!=generation)return;try{JSONArray data=GifSearch.search(ime,key,q,language,36);post(()->{if(closed||ticket!=generation)return;showStatus(data.length()==0?"Nessun risultato":"");try{for(int i=0;i<data.length();i+=columns){LinearLayout row=new LinearLayout(ime);results.addView(row);for(int j=i;j<Math.min(i+columns,data.length());j++){JSONObject gif=data.getJSONObject(j),images=gif.getJSONObject("images");String urlGif=images.getJSONObject("fixed_height").getString("url");ImageView tile=tile(row,gif.optString("title","GIF"));tile.setOnClickListener(v->choose(urlGif,ticket));load(tile,images.getJSONObject("fixed_width_small").getString("url"),null,ticket);}}}catch(Exception e){showStatus("Risposta GIF non valida");}});}catch(Exception e){post(()->{if(ticket==generation&&!closed)showStatus("Ricerca non riuscita: controlla chiave e connessione");});}});
++ private void search(){if(closed)return;showingResults=true;category=text.isEmpty()?"Popolari":text;categories.select(category);removeCallbacks(pendingSearch);scroll.scrollTo(0,0);moreRecent.setVisibility(GONE);searchMode(false);int ticket=++generation;stopAnimations();results.removeAllViews();String key;try{key=SecretStore.get(ime,"giphy");}catch(Exception e){showStatus("Configurazione non disponibile");return;}
++  if(key.isEmpty()){showStatus("Configura GIPHY in Impostazioni → AI e GIF");return;}
++  showStatus("Ricerca…");String q=text;String language=GifSearch.mode(ime);worker.execute(()->{if(closed||ticket!=generation)return;try{JSONArray data=GifSearch.search(ime,key,q,language,36);post(()->{if(closed||ticket!=generation)return;showStatus(data.length()==0?"Nessun risultato":"");try{
++   java.util.List<ImageView> tiles=new java.util.ArrayList<>();
++   for(int i=0;i<data.length();i++){
++    JSONObject gif=data.getJSONObject(i),images=gif.getJSONObject("images");
++    JSONObject full=images.getJSONObject("fixed_height"),small=images.getJSONObject("fixed_width_small");
++    String urlGif=full.getString("url");
++    int w=small.optInt("width"),h=small.optInt("height");
++    if(w<=0||h<=0){w=full.optInt("width");h=full.optInt("height");}
++    ImageView tile=tile(gif.optString("title","GIF"),GifMosaic.aspect(w,h));
++    tile.setOnClickListener(v->choose(urlGif,ticket));
++    tiles.add(tile);
++    load(tile,small.getString("url"),null,ticket);
++   }
++   addRows(tiles);
++  }catch(Exception e){showStatus("Risposta GIF non valida");}});}catch(Exception e){post(()->{if(ticket==generation&&!closed)showStatus("Ricerca non riuscita: controlla chiave e connessione");});}});
++ }
++ private ImageView tile(String label,float aspect){ImageView v=new ImageView(ime);v.setTag(aspect);v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setContentDescription(label);GradientDrawable bg=new GradientDrawable();bg.setColor(0x22444466);bg.setCornerRadius(dp(mosaic?5:12));v.setBackground(bg);v.setClipToOutline(true);TouchFeedback.install(v);return v;}
++ private void addRows(java.util.List<ImageView> tiles){
++  LinearLayout row=null;
++  if(!mosaic){
++   for(int i=0;i<tiles.size();i++){
++    if(i%columns==0){row=new LinearLayout(ime);results.addView(row);}
++    LayoutParams lp=new LayoutParams(tileWidth(),dp(84));
++    lp.setMargins(dp(4),dp(4),dp(4),dp(4));
++    row.addView(tiles.get(i),lp);
++   }
++   return;
++  }
++  int width=getWidth()>0?getWidth():getResources().getDisplayMetrics().widthPixels;
++  int gap=dp(2),index=0;
++  float[] ratios=new float[tiles.size()];
++  for(int i=0;i<ratios.length;i++)ratios[i]=tiles.get(i).getTag() instanceof Float f?f:1;
++  for(GifMosaic.Row line:GifMosaic.rows(ratios,width,gap,dp(106))){
++   row=new LinearLayout(ime);
++   row.setPaddingRelative(0,gap,gap,0);
++   results.addView(row);
++   for(int w:line.widths){
++    LayoutParams lp=new LayoutParams(w,line.height);
++    lp.setMarginStart(gap);
++    row.addView(tiles.get(index++),lp);
++   }
++  }
+  }
+- private ImageView tile(LinearLayout row,String label){ImageView v=new ImageView(ime);v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setContentDescription(label);GradientDrawable bg=new GradientDrawable();bg.setColor(0x22444466);bg.setCornerRadius(dp(12));v.setBackground(bg);v.setClipToOutline(true);TouchFeedback.install(v);LayoutParams lp=new LayoutParams(tileWidth(),dp(84));lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(v,lp);return v;}
+  public static int columnsForWidth(int widthDp){return Math.max(3,Math.min(8,widthDp/120));}
+  private int tileWidth(){int w=getWidth()>0?getWidth():getResources().getDisplayMetrics().widthPixels;return Math.max(dp(44),w/columns-dp(8));}
+  private void showStatus(String value){status.setText(value);status.setVisibility(value.isEmpty()?GONE:VISIBLE);}
+- private void reflow(int width){if(closed||width<=0)return;int widthDp=Math.round(width/getResources().getDisplayMetrics().density);columns=widthDp<280?Math.max(1,widthDp/88):columnsForWidth(widthDp);java.util.ArrayList<ImageView> tiles=new java.util.ArrayList<>();for(int i=0;i<results.getChildCount();i++){ViewGroup row=(ViewGroup)results.getChildAt(i);while(row.getChildCount()>0){ImageView tile=(ImageView)row.getChildAt(0);row.removeView(tile);tiles.add(tile);}}results.removeAllViews();LinearLayout row=null;for(int i=0;i<tiles.size();i++){if(i%columns==0){row=new LinearLayout(ime);results.addView(row);}LayoutParams lp=new LayoutParams(tileWidth(),dp(84));lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(tiles.get(i),lp);}}
+- private void load(ImageView view,String url,File file,int ticket){mediaWorker.execute(()->{if(closed||ticket!=generation)return;try{Drawable drawable;if(Build.VERSION.SDK_INT>=28){ImageDecoder.Source source=file!=null?ImageDecoder.createSource(file):ImageDecoder.createSource(ByteBuffer.wrap(OnlineServices.downloadGif(url)));drawable=ImageDecoder.decodeDrawable(source,(decoder,info,s)->{int w=info.getSize().getWidth(),h=info.getSize().getHeight();float ratio=Math.min(1f,320f/Math.max(w,h));decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));});}else{byte[] bytes=file==null?OnlineServices.downloadGif(url):null;Bitmap b=file!=null?BitmapFactory.decodeFile(file.getPath()):BitmapFactory.decodeByteArray(bytes,0,bytes.length);drawable=new BitmapDrawable(getResources(),b);}post(()->{if(!closed&&ticket==generation){view.setImageDrawable(drawable);updateAnimations();}});}catch(Exception ignored){}});}
+- private void choose(String url,int ticket){if(choosing)return;choosing=true;showStatus("Preparo la GIF…");worker.execute(()->{try{byte[] bytes=OnlineServices.downloadGif(url);File file=GifHistory.save(ime,bytes);post(()->{choosing=false;if(closed||ticket!=generation)return;GifSelection.select(ime,file);bar.sendGifFromPanel();});}catch(Exception e){post(()->{choosing=false;if(!closed)showStatus("Download non riuscito");});}});}
++ private void reflow(int width){if(closed||width<=0)return;int widthDp=Math.round(width/getResources().getDisplayMetrics().density);columns=widthDp<280?Math.max(1,widthDp/88):columnsForWidth(widthDp);java.util.ArrayList<ImageView> tiles=new java.util.ArrayList<>();for(int i=0;i<results.getChildCount();i++){ViewGroup row=(ViewGroup)results.getChildAt(i);while(row.getChildCount()>0){ImageView tile=(ImageView)row.getChildAt(0);row.removeView(tile);tiles.add(tile);}}results.removeAllViews();addRows(tiles);}
++ private void load(ImageView view,String url,File file,int ticket){mediaWorker.execute(()->{if(closed||ticket!=generation)return;try{Drawable drawable;if(Build.VERSION.SDK_INT>=28){ImageDecoder.Source source=file!=null?ImageDecoder.createSource(file):ImageDecoder.createSource(ByteBuffer.wrap(OnlineServices.downloadGif(url)));drawable=ImageDecoder.decodeDrawable(source,(decoder,info,s)->{int w=info.getSize().getWidth(),h=info.getSize().getHeight();float ratio=Math.min(1f,320f/Math.max(w,h));decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));});}else{byte[] bytes=file==null?OnlineServices.downloadGif(url):null;Bitmap b=file!=null?BitmapFactory.decodeFile(file.getPath()):BitmapFactory.decodeByteArray(bytes,0,bytes.length);drawable=new BitmapDrawable(getResources(),b);}post(()->{if(!closed&&ticket==generation){view.setImageDrawable(drawable);scheduleAnimations();}});}catch(Exception ignored){}});}
++ private void choose(String url,int ticket){if(choosing)return;choosing=true;showStatus("Preparo la GIF…");worker.execute(()->{try{byte[] bytes=OnlineServices.downloadGif(url);File file=GifHistory.save(ime,bytes);post(()->{choosing=false;if(closed||ticket!=generation)return;GifSelection.select(ime,file);bar.sendGifFromPanel();});}catch(Exception e){post(()->{choosing=false;if(!closed&&ticket==generation)showStatus("Download non riuscito");});}});}
+  private void stopAnimations(){boolean old=searching;searching=true;updateAnimations();searching=old;}
++ private void scheduleAnimations(){
++  if(!scheduled&&!closed){scheduled=true;postOnAnimation(animateVisible);}
++ }
+  private void updateAnimations(){
++  if(scheduled){removeCallbacks(animateVisible);scheduled=false;}
+   Rect bounds=new Rect();int running=0;
+   for(int i=0;i<results.getChildCount();i++){ViewGroup row=(ViewGroup)results.getChildAt(i);for(int j=0;j<row.getChildCount();j++){
+    ImageView tile=(ImageView)row.getChildAt(j);if(tile.getDrawable() instanceof Animatable a){
+@@ -109,6 +219,6 @@ public final class GifPanel extends LinearLayout {
+    }
+   }}
+  }
+- @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);post(()->{reflow(w);updateAnimations();});}
+- public void close(){closed=true;if(historyDialog!=null){historyDialog.dismiss();historyDialog=null;}updateAnimations();generation++;keyboard.setVisibility(VISIBLE);if(header.getParent() instanceof ViewGroup parent)parent.removeView(header);if(getParent() instanceof ViewGroup parent)parent.removeView(this);if(keyboard instanceof helium314.keyboard.keyboard.MainKeyboardView main)main.syncMediaPanel();}
++ @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(w!=ow)post(()->{if(getWidth()==w){reflow(w);scheduleAnimations();}});else scheduleAnimations();}
++ public void close(){closed=true;removeCallbacks(pendingSearch);if(historyDialog!=null){historyDialog.dismiss();historyDialog=null;}updateAnimations();generation++;keyboard.setVisibility(VISIBLE);if(header.getParent() instanceof ViewGroup parent)parent.removeView(header);if(getParent() instanceof ViewGroup parent)parent.removeView(this);if(keyboard instanceof helium314.keyboard.keyboard.MainKeyboardView main)main.syncMediaPanel();}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GlassPanel717.kt b/app/src/main/java/helium314/keyboard/keyforma/GlassPanel717.kt
+index 0668e5e04c0e569293715ba756b96d692490efe9..aaba5188f225e71ab9ba4aa97d952d46aace9e38 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/GlassPanel717.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/GlassPanel717.kt
+@@ -215,11 +215,13 @@ internal class PanelMotion737 {
+     val color=if(night717())Color(0x57c3e5ff) else Color(0x4992caff)
+     return pointerInput(Unit){
+         awaitEachGesture {
+-            point=awaitFirstDown(false,PointerEventPass.Initial).position
++            val origin=awaitFirstDown(false,PointerEventPass.Initial).position
++            point=origin
+             down=true
+             try {
+                 do {
+                     val touch=awaitPointerEvent(PointerEventPass.Initial).changes.first()
++                    if((touch.position-origin).getDistance()>viewConfiguration.touchSlop)break
+                     point=touch.position
+                 } while(touch.pressed)
+             } finally {down=false}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ImageActions.java b/app/src/main/java/helium314/keyboard/keyforma/ImageActions.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ac506ef04d8f6e9969baccc52573cb49a90e921
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/ImageActions.java
+@@ -0,0 +1,135 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.*;
++import android.graphics.drawable.*;
++import android.view.*;
++import android.widget.*;
++import androidx.core.graphics.ColorUtils;
++
++/** No thumbnail or file name is exposed in the recovery window. */
++final class ImageActions extends ScrollView {
++    private final EmojiPanel748 palette;
++
++    ImageActions(Context context, EmojiPanel748 palette, boolean gallery, boolean conversionFailed,
++                 Runnable paste, Runnable save, Runnable cancel) {
++        super(context);
++        this.palette=palette;
++        setVerticalScrollBarEnabled(false);
++        setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
++        setClipToOutline(true);
++        GradientDrawable shell=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
++                new int[]{ColorUtils.blendARGB(palette.base,palette.field,.65f),palette.base});
++        shell.setStroke(1,palette.edge);
++        shell.setCornerRadius(dp(24));
++        setBackground(shell);
++        LinearLayout content=new LinearLayout(context);
++        content.setOrientation(LinearLayout.VERTICAL);
++        content.setPadding(dp(10),dp(3),dp(10),dp(10));
++        addView(content,new LayoutParams(-1,-2));
++        LinearLayout head=new LinearLayout(context);
++        head.setGravity(Gravity.CENTER_VERTICAL);
++        head.setPaddingRelative(dp(8),0,0,0);
++        String reason=conversionFailed?"Conversione non riuscita":"Immagine non incollata";
++        head.addView(label(reason,16,true),new LinearLayout.LayoutParams(0,-2,1));
++        ImageButton close=new ImageButton(context);
++        close.setContentDescription("Annulla");
++        close.setImageDrawable(new ToolbarIcon("close",palette.ink,dp(16)));
++        close.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.edge),null,palette.capsule(palette.field)));
++        close.setOnClickListener(v->cancel.run());
++        head.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));
++        content.addView(head);
++        LinearLayout actions=new LinearLayout(context);
++        actions.setGravity(Gravity.CENTER_VERTICAL);
++        actions.addView(pasteButton(paste),new LinearLayout.LayoutParams(0,-2,1));
++        if(gallery){
++            ImageButton download=new ImageButton(context);
++            download.setContentDescription("Salva una copia in Galleria");
++            download.setTooltipText(download.getContentDescription());
++            download.setImageDrawable(new DownloadIcon(palette.ink));
++            download.setPadding(dp(15),dp(15),dp(15),dp(15));
++            download.setScaleType(ImageView.ScaleType.FIT_CENTER);
++            download.setBackground(actionSurface());
++            download.setOnClickListener(v->save.run());
++            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(54),dp(54));
++            lp.setMarginStart(dp(6));
++            actions.addView(download,lp);
++        }
++        content.addView(actions);
++    }
++
++    private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
++
++    private TextView label(String text,int size,boolean strong){
++        TextView view=new TextView(getContext());
++        view.setText(text);
++        view.setTextSize(size);
++        view.setTextColor(strong?palette.ink:palette.muted);
++        view.setTypeface(Typeface.create(strong?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
++        view.setIncludeFontPadding(false);
++        return view;
++    }
++
++    private Drawable actionSurface(){
++        GradientDrawable bg=palette.capsule(palette.field);
++        bg.setCornerRadius(dp(16));
++        return new RippleDrawable(ColorStateList.valueOf(palette.edge),bg,null);
++    }
++
++    private View pasteButton(Runnable click){
++        LinearLayout row=new LinearLayout(getContext()){
++            @Override public CharSequence getAccessibilityClassName(){return "android.widget.Button";}
++        };
++        row.setMinimumHeight(dp(54));
++        row.setPaddingRelative(dp(12),dp(6),dp(6),dp(6));
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setBackground(actionSurface());
++        ImageView icon=new ImageView(getContext());
++        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++        icon.setImageDrawable(new ToolbarIcon("clipboard",palette.selected,dp(22)));
++        row.addView(icon,new LinearLayout.LayoutParams(dp(22),dp(22)));
++        LinearLayout labels=new LinearLayout(getContext());
++        labels.setOrientation(LinearLayout.VERTICAL);
++        labels.setPaddingRelative(dp(11),0,0,0);
++        labels.addView(label("Incolla",15,true));
++        TextView details=label("Sostituisce gli appunti",12,false);
++        details.setPadding(0,dp(2),0,0);
++        labels.addView(details);
++        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
++        row.setFocusable(true);
++        row.setOnClickListener(v->click.run());
++        return row;
++    }
++
++    private static final class DownloadIcon extends Drawable {
++        final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
++        final Path path=new Path();
++        DownloadIcon(int color){
++            pen.setColor(color);
++            pen.setStrokeWidth(1.8f);
++            pen.setStrokeJoin(Paint.Join.ROUND);
++            pen.setStrokeCap(Paint.Cap.ROUND);
++            pen.setStyle(Paint.Style.STROKE);
++            path.moveTo(12,2.5f);path.lineTo(12,14);
++            path.moveTo(7.5f,10);path.lineTo(12,14.5f);path.lineTo(16.5f,10);
++            path.moveTo(3,14);path.lineTo(3,17);
++            path.quadTo(3,20.5f,6.5f,20.5f);
++            path.lineTo(17.5f,20.5f);
++            path.quadTo(21,20.5f,21,17);
++            path.lineTo(21,14);
++        }
++        @Override public void draw(Canvas c){
++            Rect r=getBounds();
++            c.save();
++            c.translate(r.left,r.top);
++            c.scale(r.width()/24f,r.height()/24f);
++            c.drawPath(path,pen);
++            c.restore();
++        }
++        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
++        @Override public void setAlpha(int a){pen.setAlpha(a);invalidateSelf();}
++        @Override public void setColorFilter(ColorFilter f){pen.setColorFilter(f);invalidateSelf();}
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java b/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java
+index d3aa11b38a1cf61053be767d7fad18ac37b22d0e..5d9249e8203e6ce861fac15f0e37a5c0b59d9d72 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ package helium314.keyboard.keyforma;
+ 
+-import android.app.AlertDialog;
++import android.app.Dialog;
+ import android.content.*;
+ import android.net.Uri;
+ import android.os.*;
+@@ -18,10 +18,10 @@ import java.util.concurrent.Executor;
+ /** Explicit alternatives after an editor rejects rich content. Never copy or export on a timer. */
+ final class ImageRecovery743 {
+     private ImageRecovery743() {}
+-    private static AlertDialog open;
++    private static Dialog open;
+     static void close(LatinIME ime) {
+         if (open != null && owner==ime) {
+-            AlertDialog old=open;
++            Dialog old=open;
+             open=null;
+             owner=null;
+             old.dismiss();
+@@ -41,36 +41,42 @@ final class ImageRecovery743 {
+         if (parent==null || parent.getDecorView().getWindowToken()==null) return false;
+         close(ime);
+         boolean gallery=Build.VERSION.SDK_INT>=29;
+-        String reason=conversionFailed?"Conversione non riuscita. ":"Questo campo non ha accettato l’immagine dalla tastiera. ";
+-        String[] options=gallery?new String[]{"Copia e incolla con Android","Salva una copia in Galleria"}:
+-            new String[]{"Copia e incolla con Android"};
+-        AlertDialog dialog=new AlertDialog.Builder(ime,android.R.style.Theme_DeviceDefault_Dialog_Alert)
+-            .setItems(options,(d,index)->{
+-                if (ime!=owner || open!=d || !ime.isInputViewShown() || !active(ime,editor,input,value)) return;
+-                if(index==0) {
+-                    boolean requested=nativePaste(ime,editor,input,value);
+-                    Toast.makeText(ime,requested?"Controlla l’allegato prima di inviare.":"Incolla non disponibile. Usa il tasto + della chat.",Toast.LENGTH_SHORT).show();
+-                } else {
+-                    Context app=ime.getApplicationContext();
+-                    worker.execute(()->{
+-                        boolean saved;
+-                        try { saveCopy(app,value);saved=true; }
+-                        catch(IOException|RuntimeException failure) { saved=false; }
+-                        String message=saved?"Copia in Immagini/KeyAnt. Usa + nella chat per allegarla.":"Salvataggio non riuscito. L’originale resta in KeyAnt.";
+-                        new Handler(Looper.getMainLooper()).post(()->Toast.makeText(app,message,Toast.LENGTH_LONG).show());
+-                    });
+-                }
+-            }).setNegativeButton("Annulla",null).create();
+-        android.widget.TextView header=new android.widget.TextView(dialog.getContext());
+-        int dp=Math.round(ime.getResources().getDisplayMetrics().density*20);
+-        header.setPadding(dp,dp,dp,dp/2);
+-        header.setTextSize(15);
+-        header.setText(reason+"«Copia e incolla» sostituisce gli appunti con questa immagine."+
+-            (gallery?" Se non appare in chat, salva una copia e allegala con +.":""));
+-        dialog.setCustomTitle(header);
++        Dialog dialog=new Dialog(ime,android.R.style.Theme_Material_Dialog_NoActionBar);
++        java.util.function.BooleanSupplier valid=()->ime==owner && open==dialog && dialog.isShowing()
++            && ime.isInputViewShown() && active(ime,editor,input,value);
++        Runnable paste=()->{
++            if(!valid.getAsBoolean())return;
++            close(ime);
++            boolean requested=nativePaste(ime,editor,input,value);
++            Toast.makeText(ime,requested?"Controlla l’allegato prima di inviare.":"Incolla non disponibile. Usa il tasto + della chat.",Toast.LENGTH_SHORT).show();
++        };
++        Runnable save=()->{
++            if(!gallery||!valid.getAsBoolean())return;
++            close(ime);
++            Context app=ime.getApplicationContext();
++            worker.execute(()->{
++                boolean saved;
++                try { saveCopy(app,value);saved=true; }
++                catch(IOException|RuntimeException failure) { saved=false; }
++                String message=saved?"Salvata in Immagini/KeyAnt. Allegala con +.":"Salvataggio non riuscito. L’originale resta in KeyAnt.";
++                new Handler(Looper.getMainLooper()).post(()->Toast.makeText(app,message,Toast.LENGTH_LONG).show());
++            });
++        };
++        dialog.setContentView(new ImageActions(dialog.getContext(),new EmojiPanel748(),gallery,
++                conversionFailed,paste,save,dialog::dismiss));
++        dialog.setCanceledOnTouchOutside(true);
+         var win=dialog.getWindow();
+         if(win==null)return false;
++        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
++        win.setDimAmount(.14f);
+         var params=win.getAttributes();
++        float density=ime.getResources().getDisplayMetrics().density;
++        int available=parent.getDecorView().getWidth();
++        if(available<=0)available=ime.getResources().getDisplayMetrics().widthPixels;
++        params.width=Math.min(Math.round(338*density),Math.max(1,available-Math.round(24*density)));
++        params.height=WindowManager.LayoutParams.WRAP_CONTENT;
++        params.gravity=android.view.Gravity.BOTTOM|android.view.Gravity.CENTER_HORIZONTAL;
++        params.y=Math.round(12*density);
+         params.token=parent.getDecorView().getWindowToken();
+         params.type=WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+         win.setAttributes(params);
+@@ -90,7 +96,7 @@ final class ImageRecovery743 {
+             ClipData clip=new ClipData("Immagine",new String[]{MediaClipboard.mime(value)},new ClipData.Item(uri));
+             ime.prepareKeyAntGesture();
+             if (!active(ime,editor,input,value))return false;
+-            manager.setPrimaryClip(clip);
++            if(!sameImage(manager.getPrimaryClip(),uri))manager.setPrimaryClip(clip);
+             ClipData current=manager.getPrimaryClip();
+             return sameImage(current,uri) && active(ime,editor,input,value)
+                 && input.performContextMenuAction(android.R.id.paste);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyAntHome.kt b/app/src/main/java/helium314/keyboard/keyforma/KeyAntHome.kt
+index 1991f1d09241e6c5f1124d5d3052dda433cdf181..998bbbe482ce30ff6686de0fda15ad543db09be0 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyAntHome.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyAntHome.kt
+@@ -3,19 +3,64 @@ package helium314.keyboard.keyforma
+ import android.content.Intent
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.material3.*
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.viewinterop.AndroidView
+ import androidx.compose.runtime.*
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+-@Composable fun KeyAntHome(){val c=LocalContext.current
+- Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+- Text("keyAnt",fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+- Text("La tua tastiera, a modo tuo.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+- FilledTonalButton(onClick={c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","size"))}){Text("Prova la tastiera")}
+- OutlinedButton(onClick={c.startActivity(Intent(c,ServicesActivity::class.java))}){Text("AI e GIF")}
++@Composable internal fun KeyAntHeader(searching:Boolean,search:()->Unit){
++ Row(Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,top=6.dp,bottom=6.dp),
++     verticalAlignment=Alignment.CenterVertically){
++     AndroidView(factory={android.widget.ImageView(it).apply{
++         setImageResource(helium314.keyboard.latin.R.drawable.ic_launcher_foreground)
++     }},modifier=Modifier.size(49.dp).graphicsLayer{scaleX=1.36f;scaleY=1.36f})
++     Spacer(Modifier.width(6.dp))
++     Text("KeyAnt",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
++         fontWeight=FontWeight.Bold,letterSpacing=(-.8).sp)
++     LensControl(if(searching)"close" else "search",
++         if(searching)"Chiudi ricerca" else "Cerca nelle impostazioni",search)
+  }
++}
++
++@Composable private fun HomeAction(id:String,title:String,modifier:Modifier,go:()->Unit){
++ val src=remember{MutableInteractionSource()}
++ val tint=studioInk(id)
++ Row(modifier.heightIn(min=52.dp).lensPress(src).lensSurface717().glint717()
++     .background(Brush.horizontalGradient(listOf(tint.copy(alpha=.14f),tint.copy(alpha=.045f))))
++     .clickable(interactionSource=src,indication=null,role=Role.Button,onClick=menuTap(go))
++     .padding(horizontal=10.dp,vertical=10.dp),
++     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
++     LensGlyph(id,Modifier.size(21.dp),tint)
++     Spacer(Modifier.width(8.dp))
++     Text(title,style=MaterialTheme.typography.labelLarge)
++ }
++}
++
++@Composable fun KeyAntHome(){
++ val c=LocalContext.current
++ val trial={c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","size"))}
++ val services={c.startActivity(Intent(c,ServicesActivity::class.java))}
++ BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp)){
++     val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
++     if(maxWidth<323.dp*scale){
++         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
++             HomeAction("size","Prova la tastiera",Modifier.fillMaxWidth(),trial)
++             HomeAction("services","AI e GIF",Modifier.fillMaxWidth(),services)
++         }
++     }else{
++         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
++             HomeAction("size","Prova la tastiera",Modifier.weight(1.3f),trial)
++             HomeAction("services","AI e GIF",Modifier.weight(1f),services)
++         }
++     }
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index d396f2efa71e3482ac75148568961f3ebfbac1e8..69d932983330dc727ae11e66cfd04b151efdbe81 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -158,11 +158,12 @@ public final class KeyboardBackdrop extends Drawable {
+  private static final java.util.WeakHashMap<Window,WindowState> windows=new java.util.WeakHashMap<>();
+  private static final class WindowState{final GlassEngine710 vendor=new GlassEngine710();boolean applied;java.util.function.Consumer<Boolean> listener;View input;Drawable original;String signature="";int format,top,bottom;ViewTreeObserver.OnPreDrawListener blurClip;java.util.IdentityHashMap<View,Drawable> backgrounds=new java.util.IdentityHashMap<>();WindowState(Drawable original){this.original=original;}}
+  // Some compositors apply the blur to the whole IME regardless of the drawable insets.
+- // With system blur keep docked Prisma bounded to its content. One UI's separate
+- // view effect and the other presets keep their existing full-height popup host.
++ // On Android 12+ keep the docked glass window fitted even during power saving.
++ // Switching MATCH_PARENT -> WRAP_CONTENT on blur recovery can carry a stale
++ // inputArea height into the next editor. Only the compositor radius is dynamic.
+  public static boolean fitPrismWindow(Context c){
+-  return BackgroundMaterial.boundedGlass(Original743.get(c))&&BackgroundMaterial.glass(c)
+-      &&!FloatingKeyboard.enabled(c)&&Lens708.available(c);
++  return Build.VERSION.SDK_INT>=31&&BackgroundMaterial.boundedGlass(Original743.get(c))
++      &&BackgroundMaterial.glass(c)&&!FloatingKeyboard.enabled(c);
+  }
+  public static boolean boundedPrism(View view){
+   return view.getRootView().getLayoutParams() instanceof WindowManager.LayoutParams p
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PillStudio737.kt b/app/src/main/java/helium314/keyboard/keyforma/PillStudio737.kt
+index c77bf2aa59dc956f68d1e0846d8751c1a3d901df..b3628801d2848051254ed7020b420db1b0bd99a4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PillStudio737.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/PillStudio737.kt
+@@ -29,17 +29,7 @@ import androidx.compose.ui.window.DialogProperties
+ import helium314.keyboard.latin.settings.Settings
+ import helium314.keyboard.latin.common.ColorType
+ 
+-@Composable internal fun LensArrow737(open:Boolean){
+- val phase by animateFloatAsState(if(open)1f else 0f,tween(205),label="Freccia")
+- val color=MaterialTheme.colorScheme.primary
+- Canvas(Modifier.size(30.dp).graphicsLayer{rotationZ=phase*90f}){
+-  val r=size.minDimension/2
+-  drawCircle(color.copy(alpha=.09f+.12f*phase),r)
+-  drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha=.32f),Color.Transparent),Offset(r*.66f,r*.4f),1.25f*r),r)
+-  drawLine(color,Offset(.88f*r,.69f*r),Offset(1.17f*r,r),1.7.dp.toPx(),StrokeCap.Round)
+-  drawLine(color,Offset(1.17f*r,r),Offset(.88f*r,1.31f*r),1.7.dp.toPx(),StrokeCap.Round)
+- }
+-}
++@Composable internal fun LensArrow737(open:Boolean){LensDisclosure(open)}
+ 
+ internal val pillModes737=listOf("auto" to "Originale", "keyboard" to "Segui la tastiera",
+  "off" to "Nessuna luce aggiuntiva", "fixed" to "Luce fissa", "glow" to "Luce densa",
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsLens.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsLens.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ed6614399bb55b1ec601781d8e9df7e562a9a53
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsLens.kt
+@@ -0,0 +1,138 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma
++
++import android.view.HapticFeedbackConstants
++import androidx.compose.animation.core.*
++import androidx.compose.foundation.*
++import androidx.compose.foundation.interaction.*
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.*
++import androidx.compose.ui.draw.*
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.*
++import androidx.compose.ui.graphics.drawscope.*
++import androidx.compose.ui.platform.LocalLayoutDirection
++import androidx.compose.ui.platform.LocalView
++import androidx.compose.ui.semantics.*
++import androidx.compose.ui.unit.*
++import androidx.core.graphics.PathParser
++
++// One stroke weight for navigation, headings, tiles and disclosures.
++private fun glyph(id:String)=when(id){
++    "back" -> "M15.5 4 L7.5 12 L15.5 20"
++    "next" -> "M9 5 L16 12 L9 19"
++    "send" -> "M12 20 V4 M5 11 L12 4 L19 11"
++    "services" -> "M6 4 H18 Q22 4 22 8 V16 Q22 20 18 20 H6 Q2 20 2 16 V8 Q2 4 6 4 Z M10 8.5 L15 12 L10 15.5 Z"
++    "down" -> "M5 9 L12 16 L19 9"
++    "search" -> "M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M15 15 L21 21"
++    "close" -> "M6 6 L18 18 M6 18 L18 6"
++    "appearance","keycolors" -> "M21.5 11 Q21.5 15 17 15 H15 Q12.5 15 14 18 Q15.5 21.5 11.5 21.5 A9.5 9.5 0 1 1 21.5 11 M6.8 11 v.8 M10 7.5 v.8 M15 7.5 v.8"
++    "themes" -> "M12 2 L22 7 L12 12 L2 7 Z M2 12 L12 17 L22 12 M2 17 L12 22 L22 17"
++    "writing","maker","typing" -> "M3 21 L4 16 L17 3 Q19 1 21 3 Q23 5 21 7 L8 20 Z M14 6 L18 10 M4 16 L8 20"
++    "tools","gestures","trackball" -> "M8 11 V4 A1.8 1.8 0 1 1 11.6 4 V10 M11.6 9 Q14 6 15.1 9 V11 M15.1 10 Q18 8 18.6 11 V12 M18.6 12 Q22 10 21 15 Q20 22 14 22 Q10 22 7 18 L3 13 Q2 10 5 11 L8 14 V10"
++    "privacy" -> "M12 2 L20.5 5.5 V11 Q20 18 12 22 Q4 18 3.5 11 V5.5 Z M8.5 11.5 L11 14 L16 9"
++    "languages" -> "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M2 12 H22 M12 2 C6 7 6 17 12 22 C18 17 18 7 12 2"
++    "words" -> "M2 5 Q6 3 12 6 Q18 3 22 5 V20 Q17 18 12 21 Q7 18 2 20 Z M12 6 V21"
++    "corrections" -> "M3 18 L8 5 H9 L14 18 M5 13 H12 M15 10 L17 12 L22 6"
++    "backup" -> "M4 13 A8.5 8.5 0 1 0 6 6 L3 9 M3 4 V9 H8 M12 7 V12 L16 14"
++    "statistics" -> "M4 20 V13 M10 20 V8 M16 20 V4 M22 20 V11"
++    "transparency","panel_appearance" -> "M15.5 10 A6.5 6.5 0 1 1 2.5 10 A6.5 6.5 0 1 1 15.5 10 M21.5 14 A6.5 6.5 0 1 1 8.5 14 A6.5 6.5 0 1 1 21.5 14"
++    "pills","gif_categories" -> "M8 6 H16 A6 6 0 0 1 16 18 H8 A6 6 0 0 1 8 6 Z M8 10 v4 M12 12 H17"
++    "bars","layout","size","key_style" -> "M5 5 H19 Q22 5 22 8 V16 Q22 19 19 19 H5 Q2 19 2 16 V8 Q2 5 5 5 Z M6 9 v.5 M10 9 v.5 M14 9 v.5 M18 9 v.5 M7 14.5 H17"
++    "effects","ant","assistant" -> "M10 4 Q10.8 12 18 13 Q11 14 10 22 Q9 14 2 13 Q9 12 10 4 Z M18 2 V8 M15 5 H21"
++    "motion","sounds","voice" -> "M3 10 V14 M7.5 6 V18 M12 2.5 V21.5 M16.5 8 V16 M21 10 V14"
++    "media" -> "M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M8.7 9 V10 M15.3 9 V10 M7.7 14 Q12 20 16.3 14"
++    "apps","gif_layout","maker_library","home" -> "M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z"
++    "capture" -> "M3 8 V5 Q3 3 5 3 H8 M16 3 H19 Q21 3 21 5 V8 M21 16 V19 Q21 21 19 21 H16 M8 21 H5 Q3 21 3 19 V16 M16 12 A4 4 0 1 1 8 12 A4 4 0 1 1 16 12"
++    "info" -> "M21.5 12 A9.5 9.5 0 1 1 2.5 12 A9.5 9.5 0 1 1 21.5 12 M12 7 V7.5 M11 11 H12 V17 H13"
++    else -> "M3 7 H6 M12 7 H21 M3 17 H12 M18 17 H21 M12 7 A3 3 0 1 1 6 7 A3 3 0 1 1 12 7 M18 17 A3 3 0 1 1 12 17 A3 3 0 1 1 18 17"
++}
++
++// Shared between the menu, the active navigation path and the assistant.
++@Composable internal fun studioInk(id:String):Color{
++    val night=MaterialTheme.colorScheme.surface.luminance()<.4f
++    fun pair(light:Long,dark:Long)=Color(if(night)dark else light)
++    return when(id){
++        "appearance","themes","maker","keycolors" -> pair(0xff7541b9,0xffc7a2ff)
++        "writing","languages","typing","words","bars","size" -> pair(0xff00684f,0xff6ce4b5)
++        "tools","media","gestures","capture","transparency","gif_layout" -> pair(0xff006584,0xff73daf6)
++        "privacy","backup","effects","shortcuts" -> pair(0xff984716,0xffffb576)
++        "statistics","corrections","voice","pills","gif_categories" -> pair(0xffa33163,0xffff96b8)
++        "advanced","info","motion","services","layout","key_style" -> pair(0xff234fc2,0xff8cbaff)
++        "ant","assistant" -> pair(0xff5541c9,0xffb3a5ff)
++        else -> MaterialTheme.colorScheme.primary
++    }
++}
++
++@Composable internal fun LensGlyph(id:String,modifier:Modifier=Modifier.size(21.dp),color:Color=MaterialTheme.colorScheme.onSurface){
++    val path=remember(id){requireNotNull(PathParser.createPathFromPathData(glyph(id))).asComposePath()}
++    val flip=LocalLayoutDirection.current==LayoutDirection.Rtl&&(id=="back"||id=="next")
++    Canvas(modifier){
++        val s=size.minDimension/24f
++        scale(if(flip)-s else s,s,Offset.Zero){
++            translate(if(flip)-24f else 0f,0f){
++                drawPath(path,color,style=Stroke(if(id=="next"||id=="back")2.25f else 1.85f,
++                    cap=StrokeCap.Round,join=StrokeJoin.Round))
++            }
++        }
++    }
++}
++
++@Composable internal fun menuTap(action:()->Unit):()->Unit{
++    val host=LocalView.current
++    return {
++        host.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++        action()
++    }
++}
++
++@Composable internal fun Modifier.lensPress(source:MutableInteractionSource):Modifier{
++    val active by source.collectIsPressedAsState()
++    val depth by animateFloatAsState(if(active)1f else 0f,
++        if(active)tween(72) else spring(dampingRatio=.76f,stiffness=530f),label="Pressione")
++    return graphicsLayer{
++        scaleX=1f-.024f*depth
++        scaleY=1f-.033f*depth
++    }
++}
++
++@Composable internal fun LensControl(id:String,label:String,onClick:()->Unit){
++    val source=remember{MutableInteractionSource()}
++    Box(Modifier.size(48.dp).clip(CircleShape).semantics{contentDescription=label}
++        .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=menuTap(onClick)),
++        contentAlignment=Alignment.Center){
++        Box(Modifier.size(39.dp).lensPress(source).lensSurface717().glint717(),contentAlignment=Alignment.Center){
++            LensGlyph(id)
++        }
++    }
++}
++
++@Composable internal fun LensBadge(id:String,color:Color=studioInk(id)){
++    if(id=="ant"){
++        Box(Modifier.size(42.dp).clip(CircleShape)
++            .background(Brush.linearGradient(listOf(Color(0xff22c9cd),Color(0xff5962e2),Color(0xffbb60cb))))
++            .border(.85.dp,Color.White.copy(alpha=.46f),CircleShape),contentAlignment=Alignment.Center){
++            LensGlyph("ant",Modifier.size(25.dp),Color.White)
++        }
++        return
++    }
++    Box(Modifier.size(34.dp).clip(CircleShape)
++        .background(Brush.linearGradient(listOf(color.copy(alpha=.19f),color.copy(alpha=.055f))))
++        .border(.65.dp,color.copy(alpha=.23f),CircleShape),contentAlignment=Alignment.Center){
++        LensGlyph(id,Modifier.size(20.dp),color)
++    }
++}
++
++@Composable internal fun LensDisclosure(open:Boolean,small:Boolean=false){
++    val angle by animateFloatAsState(if(open)90f else 0f,tween(200),label="Apertura")
++    val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
++    val scheme=MaterialTheme.colorScheme
++    val color=if(open)scheme.primary else scheme.onSurfaceVariant
++    Box(if(small)Modifier.size(18.dp) else Modifier.size(30.dp).clip(CircleShape)
++        .background(color.copy(alpha=.08f)),contentAlignment=Alignment.Center){
++        LensGlyph("next",Modifier.size(16.dp).graphicsLayer{rotationZ=if(rtl)-angle else angle},color)
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index fa721798b421f8f819cd7655c044130727f78c33..6dedbde67e25bdf6898d1d8364812446b33d3517 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -51,6 +51,8 @@ SettingResult("voice","Nomi e marchi"),
+ SettingResult("voice","Comandi di punteggiatura"),
+ SettingResult("media","Vista emoji e GIF","pannello iOS classica ricerca faccine barra categorie in basso"),
+ SettingResult("media","Griglia emoji","faccine colonne righe 8 4 densità compatta grandi"),
++SettingResult("media","Categorie GIF","barra icona e nome solo icone scritte allineate recenti popolari emojif"),
++SettingResult("media","Disposizione GIF","mosaico griglia miniature formato dimensioni immagini emojif"),
+ SettingResult("media","Dimensione emoji","dimensioni faccine grande piccola ingrandire percentuale"),
+ SettingResult("bars","Emojif · unisci emoji e GIF","emoji gif faccina unificata"),
+ SettingResult("bars","Ordine degli strumenti","QR scanner lavagna scrittura professionale trascina maniglia"),
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index 3c47c223f1ca0c60b5ccc7c91dff0459aa5af3c8..9d3d9b980f0e06655f6b634cc1cf10f58e1cda53 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -83,7 +83,14 @@ class StudioActivity : ComponentActivity() {
+  fun requestBack(){if(page=="maker"||page=="maker_library"){makerGoSearch=false;makerExit++}else back()}
+  androidx.activity.compose.BackHandler{requestBack()}
+  Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),contentAlignment=Alignment.TopCenter){
+- Scaffold(modifier=Modifier.fillMaxSize(),topBar={TopAppBar(title={Text(titles[page]?:"KeyAnt Studio",style=MaterialTheme.typography.titleLarge,maxLines=2)},navigationIcon={if(page!="home")IconButton(onClick={requestBack()},modifier=Modifier.semantics{contentDescription="Indietro"}){StudioIcon("arrow_left")}},actions={if(page!="search")IconButton(modifier=Modifier.semantics{contentDescription="Cerca nelle impostazioni"},onClick={if(page=="maker"||page=="maker_library"){makerGoSearch=true;makerExit++}else{searchTarget="";page="search"}}){StudioIcon("search")}})}){insets->
++ Scaffold(modifier=Modifier.fillMaxSize(),topBar={
++  TopAppBar(title={Text(titles[page]?:"KeyAnt Studio",style=MaterialTheme.typography.titleLarge,maxLines=2)},
++   navigationIcon={if(page!="home")LensControl("back","Indietro"){requestBack()}},
++   actions={if(page!="search")LensControl("search","Cerca nelle impostazioni"){
++    if(page=="maker"||page=="maker_library"){makerGoSearch=true;makerExit++}
++    else{searchTarget="";page="search"}
++   }})
++ }){insets->
+  AnimatedContent(contentAlignment=Alignment.TopCenter,targetState=page,modifier=Modifier.fillMaxSize().padding(insets),label="Pagina impostazioni",transitionSpec={
+   val ms=if(android.animation.ValueAnimator.areAnimatorsEnabled())220 else 0
+   val direction=if(StudioNavigation.parent(initialState)==targetState||targetState=="home")-1 else 1
+@@ -94,7 +101,10 @@ class StudioActivity : ComponentActivity() {
+  if(shownPage !in setOf("home","search","maker","maker_library","ant")){
+   val parent=StudioNavigation.parent(shownPage)
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+-   FilledTonalButton(onClick={page=parent;searchTarget=""},contentPadding=PaddingValues(horizontal=14.dp,vertical=6.dp)){
++   Row(Modifier.lensSurface717().glint717().clickable(onClick=menuTap{page=parent;searchTarget=""})
++     .padding(horizontal=12.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
++    LensGlyph(parent,Modifier.size(16.dp),studioInk(parent))
++    Spacer(Modifier.width(6.dp))
+     Text(titles[parent]?:"Impostazioni",style=MaterialTheme.typography.labelLarge)
+    }
+    StudioArrow743(false)
+@@ -194,12 +204,12 @@ class StudioActivity : ComponentActivity() {
+  UpShortcutSettings()
+  KeyPairSettings669()
+  Text("Trascinamento dai tasti funzione",style=MaterialTheme.typography.titleMedium)
+- StudioCard{Toggle("Gesto con linea di collegamento","modifier_slide",false,"Gesto classico: trascina da Shift o ?123 verso un altro tasto per sceglierlo. Spento inizialmente; indipendente da numeri e calendario.")};StudioCard{TextButton(onClick={page="typing";searchTarget="Pressione prolungata"}){Text("Regola la pressione prolungata ›")}};StudioCard{Toggle("Dividi con due pollici","split_spread",true,"Allarga due dita dal centro, su schermi ampi o in orizzontale.");Toggle("Split con due dita anche in verticale","split_portrait_gesture",false,"Consente il gesto sul telefono chiuso in verticale. Non cambia il layout finché non allarghi le due dita.");if(KeyAntPrefs.bool(c,"transparent_surround",false)){Note("Riunisci con due pollici · sempre attivo con centro trasparente")}else{Toggle("Riunisci con due pollici","split_join",true,"Avvicina un dito da ciascuna metà verso il centro.")}};StudioCard{TextButton(onClick={page="trackball"}){Text("Trackball · aspetto, movimento e feedback ›")}};StudioCard{val actions=listOf("none" to "Nessuna azione","select_all" to "Seleziona tutto","copy" to "Copia","cut" to "Taglia","paste" to "Incolla","undo" to "Annulla","redo" to "Ripristina","clipboard" to "Apri appunti","emoji" to "Apri emoji","voice" to "Dettatura","ai" to "Correggi con AI","hide" to "Chiudi tastiera")
++ StudioCard{Toggle("Gesto con linea di collegamento","modifier_slide",false,"Gesto classico: trascina da Shift o ?123 verso un altro tasto per sceglierlo. Spento inizialmente; indipendente da numeri e calendario.")};StudioCard{TextButton(onClick={page="typing";searchTarget="Pressione prolungata"}){Text("Regola la pressione prolungata");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)}};StudioCard{Toggle("Dividi con due pollici","split_spread",true,"Allarga due dita dal centro, su schermi ampi o in orizzontale.");Toggle("Split con due dita anche in verticale","split_portrait_gesture",false,"Consente il gesto sul telefono chiuso in verticale. Non cambia il layout finché non allarghi le due dita.");if(KeyAntPrefs.bool(c,"transparent_surround",false)){Note("Riunisci con due pollici · sempre attivo con centro trasparente")}else{Toggle("Riunisci con due pollici","split_join",true,"Avvicina un dito da ciascuna metà verso il centro.")}};StudioCard{TextButton(onClick={page="trackball"}){Text("Trackball · aspetto, movimento e feedback");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)}};StudioCard{val actions=listOf("none" to "Nessuna azione","select_all" to "Seleziona tutto","copy" to "Copia","cut" to "Taglia","paste" to "Incolla","undo" to "Annulla","redo" to "Ripristina","clipboard" to "Apri appunti","emoji" to "Apri emoji","voice" to "Dettatura","ai" to "Correggi con AI","hide" to "Chiudi tastiera")
+  Choice("Due dita verso l’alto","gesture_up","select_all",actions)
+  Choice("Due dita verso il basso","gesture_down","copy",actions)
+  Choice("Due dita verso sinistra","gesture_left","none",actions)
+  Choice("Due dita verso destra","gesture_right","none",actions)
+- TextButton(onClick={page="touchpad"}){Text("Touchpad · gesti, selezione e materiali ›")};Toggle("Cancella trascinando",Settings.PREF_DELETE_SWIPE,true,"Dal tasto Cancella scorri a sinistra per selezionare più testo da eliminare.",false)}
++ TextButton(onClick={page="touchpad"}){Text("Touchpad · gesti, selezione e materiali");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)};Toggle("Cancella trascinando",Settings.PREF_DELETE_SWIPE,true,"Dal tasto Cancella scorri a sinistra per selezionare più testo da eliminare.",false)}
+  Note("Un tocco sullo spazio inserisce sempre uno spazio. I gesti verticali a due dita richiedono che entrambe le dita si muovano nella stessa direzione. Alcuni editor limitano il movimento verticale.")}
+  "touchpad"->{SurfaceStyleSettings("touchpad");StudioCard{Toggle("Feedback leggero del cursore","cursor_haptics",true,"Un piccolo impulso durante touchpad e sfera.");Toggle("Touchpad sulla barra spaziatrice","touchpad",true,"Abilita il controllo del cursore dalla spaziatrice.");Toggle("Doppio tocco per il touchpad","space_double_touchpad",true,"Scorri sullo spazio per muovere il cursore. Tocca due volte e tieni premuto il secondo tocco per aprire il touchpad. Disattiva per usare la pressione singola prolungata.");Toggle("Movimento fuori dal testo","touchpad_anywhere",false,"Opzionale: invia frecce all’app, che può spostare il focus. Disattivato: il cursore resta nel testo disponibile.");Toggle("Shift + barra spaziatrice","shift_select",true,"Tieni Shift e trascina lo spazio per estendere la selezione.");Toggle("Seleziona con un secondo dito","touchpad_two_finger",true,"Apri il touchpad, poi aggiungi un dito e trascinalo per estendere la selezione. Solleva il secondo dito per lasciare la selezione o riappoggialo per regolarla. Solleva il primo per chiudere.");Range("Sensibilità touchpad","cursor_step",18,8,40)}}
+  "holds"->{KeyHoldSettings660()}
+@@ -217,21 +227,22 @@ class StudioActivity : ComponentActivity() {
+  }
+  "media"->{
+   StudioCard{EmojiStudio748()}
++  StudioCard{GifCategoryStudio()}
+   Note("Automatica mantiene la griglia classica oppure mostra 8 colonne nella vista iOS. Nei pannelli stretti e nella tastiera divisa le colonne si adattano allo spazio.")
+   Note("La ricerca emoji funziona offline in italiano e inglese. In stile iOS trovi le GIF accanto alla ricerca e puoi scorrere le categorie in basso.")
+  }
+  "pills"->PillStudio737(pageScroll)
+  "bars"->{
+  ToolbarSettingsPreview()
+- TextButton(onClick={searchTarget="Opacità per zona";page="transparency"}){Text("Trasparenza della barra e del fondo  ›")}
++ TextButton(onClick={searchTarget="Opacità per zona";page="transparency"}){Text("Trasparenza della barra e del fondo");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)}
+ StudioCard{Choice("Indicatore sulla barra spaziatrice","space_meter","theme",listOf("theme" to "Come nel tema","on" to "Mostra sempre","off" to "Spento"));Note("I punti si illuminano al ritmo dei tocchi.")}
+  StudioCard{StripGestureControls668()}
+- TextButton(onClick={page="media"}){Text("Emoji e GIF · griglia e dimensione ›")}
++ TextButton(onClick={page="media"}){Text("Emoji e GIF · griglia e dimensione");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)}
+  Text("Barra sopra la tastiera",style=MaterialTheme.typography.titleMedium)
+  StudioCard{Toggle("Emojif · unisci emoji e GIF","emojif",false,"Una faccina nella barra apre le emoji. La vista iOS offre sempre anche il pulsante GIF.");Toggle("Barra delle icone","toolbar",true,"Nasconde la riga dei comandi. Restano suggerimenti e pillole; tieni premuta la virgola per aprire gli strumenti.");Toggle("Tre puntini nella barra","toolbar_more",true,"Mostra Altri comandi nella barra. Se li nascondi, restano disponibili tenendo premuta la virgola.")}
+  StudioCard{Choice("Visualizzazione della barra","toolbar_display","classic",toolbarModes670);Choice("Apri la manopola","toolbar_knob_trigger","tap",listOf("tap" to "Con un tocco","hold" to "Tenendo premuto"));Note("Manopola, Nastro e Ventaglio raccolgono gli strumenti; l’ultimo resta a destra. Dock ingrandisce il centro, Onda introduce le icone in sequenza. Le modalità a scomparsa mantengono parole, pillole e accessi sicuri.");ToolbarModePreview667()}
+- TextButton(onClick={page="info"}){Text("Info · gestisci le voci personali ›")}
+- TextButton(onClick={page="apps"}){Text("Collegamenti alle app · scegli app e icone ›")};Text("Organizzazione",style=MaterialTheme.typography.titleMedium);ToolPanelSettings();TextButton(onClick={page="comma"}){Text("Scorciatoie della virgola")};StudioCard{Toggle("Icone nei riquadri degli strumenti","menu_icons",true,"Mostra i disegni sopra i nomi nel pannello dei tre puntini. Non nasconde la barra sopra la tastiera.")};Text("Icone nella barra principale",style=MaterialTheme.typography.titleMedium);ToolOrder();Text("Barra inferiore",style=MaterialTheme.typography.titleMedium);StudioCard{
++ TextButton(onClick={page="info"}){Text("Info · gestisci le voci personali");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)}
++ TextButton(onClick={page="apps"}){Text("Collegamenti alle app · scegli app e icone");Spacer(Modifier.width(4.dp));LensDisclosure(false,true)};Text("Organizzazione",style=MaterialTheme.typography.titleMedium);ToolPanelSettings();TextButton(onClick={page="comma"}){Text("Scorciatoie della virgola")};StudioCard{Toggle("Icone nei riquadri degli strumenti","menu_icons",true,"Mostra i disegni sopra i nomi nel pannello dei tre puntini. Non nasconde la barra sopra la tastiera.")};Text("Icone nella barra principale",style=MaterialTheme.typography.titleMedium);ToolOrder();Text("Barra inferiore",style=MaterialTheme.typography.titleMedium);StudioCard{
+  Toggle("Barra inferiore aggiuntiva","bottom_enabled",false,"Disattivata per evitare la doppia barra con i controlli Samsung. Microfono ed emoji restano disponibili in alto.")
+  Choice("Comando in basso a sinistra","bottom_left","voice",listOf("none" to "Nessuno","voice" to "Microfono","emoji" to "Emoji","clipboard" to "Appunti","language" to "Cambia lingua"))
+  Choice("Comando in basso a destra","bottom_right","hide",listOf("none" to "Nessuno","hide" to "Chiudi tastiera","emoji" to "Emoji","voice" to "Microfono","language" to "Cambia lingua"))}
+@@ -277,7 +288,10 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+ }
+ }
+ }
+-@Composable fun StudioCard(content:@Composable ColumnScope.()->Unit){Card(elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.28f)),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.86f)),modifier=Modifier.fillMaxWidth()){Column(Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha=.045f),androidx.compose.ui.graphics.Color.Transparent))).padding(8.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(6.dp),content=content)}}
++@Composable fun StudioCard(content:@Composable ColumnScope.()->Unit){
++ Column(Modifier.fillMaxWidth().lensSurface717().padding(8.dp).animateContentSize(),
++    verticalArrangement=Arrangement.spacedBy(6.dp),content=content)
++}
+ @Composable internal fun Note(text:String){Text(text,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp))}
+ @Composable fun Toggle(label:String,key:String,default:Boolean,description:String="",prefixed:Boolean=true,enabled:Boolean=true,changed:(Boolean)->Unit={}){val c=LocalContext.current;val p=c.prefs();val k=if(prefixed)"ka_"+key else key;var v by remember(k){mutableStateOf(p.getBoolean(k,default))}
+  DisposableEffect(p,k){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,changed->if(changed==k)v=p.getBoolean(k,default)};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}}
+@@ -325,7 +339,7 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable internal fun Choice(label:String,key:String,default:String,items:List<Pair<String,String>>,changed:(String)->Unit={}){
+  val p=LocalContext.current.prefs();var v by remember(key) { mutableStateOf(p.getString("ka_"+key,default)!!) };DisposableEffect(p,key){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k=="ka_"+key)v=p.getString(k,default)?:default};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}};var open by remember { mutableStateOf(false) }
+- Row(Modifier.fillMaxWidth().settingAnchor(label).padding(horizontal=10.dp,vertical=4.dp).lensSurface717().glint717().clickable{open=true}.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
++ Row(Modifier.fillMaxWidth().settingAnchor(label).padding(horizontal=10.dp,vertical=4.dp).lensSurface717().glint717().clickable(onClick=menuTap{open=true}).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+   val shown=if(key=="toolbar_look"){val rev=AppearanceRevision();val context=LocalContext.current;remember(rev,v){ToolbarCoordination693.selection(context)}} else v
+   OptionSample(key,shown)
+   Column(Modifier.weight(1f)){Text(label,style=MaterialTheme.typography.titleSmall);Spacer(Modifier.height(4.dp));Text(items.firstOrNull{it.first==shown}?.second?:shown,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)};LensArrow737(open)
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
+index 89f825e803f8f50a63c8ebdb00310a5b3a37a990..4901630bcf24285359f999e29a55c80b39a2b016 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
+@@ -150,23 +150,13 @@ internal fun categorySymbol748(id:String)=when(id){
+  }
+ }
+ 
+-@Composable internal fun StudioArrow743(open:Boolean){
+- val angle by animateFloatAsState(if(open)90f else 0f,tween(225),label="Apertura")
+- val ink=MaterialTheme.colorScheme.onSurfaceVariant
+- val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
+- Canvas(Modifier.size(18.dp).graphicsLayer{rotationZ=if(rtl)180-angle else angle}){
+-  val a=Offset(size.width*.36f,size.height*.22f)
+-  val b=Offset(size.width*.64f,size.height*.5f)
+-  drawLine(ink,a,b,1.8.dp.toPx(),StrokeCap.Round)
+-  drawLine(ink,b,Offset(a.x,size.height-a.y),1.8.dp.toPx(),StrokeCap.Round)
+- }
+-}
++@Composable internal fun StudioArrow743(open:Boolean){LensDisclosure(open,true)}
+ @Composable internal fun StudioFold697(title:String,description:String,initial:Boolean=false,content:@Composable ColumnScope.()->Unit){
+  var expanded by rememberSaveable(title){mutableStateOf(initial)}
+  val target=LocalSettingTarget.current
+  LaunchedEffect(target){if(target==title || title=="Aspetto del tema" && target in setOf("Colori personali degli altri tasti","Coordina barra icone","Solo icone coordinate","Angoli arrotondati","Effetti originali del tema","RGB","Colore RGB dal tema","Suono","Vibrazione"))expanded=true}
+  StudioCard{
+-  Surface(onClick={expanded=!expanded},color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().settingAnchor(title).semantics{stateDescription=if(expanded)"Aperto" else "Chiuso"}){
++  Surface(onClick=menuTap{expanded=!expanded},color=Color.Transparent,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).glint717().settingAnchor(title).semantics{stateDescription=if(expanded)"Aperto" else "Chiuso"}){
+    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleSmall);Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Box(Modifier.size(34.dp).background(accent717().copy(alpha=.11f),RoundedCornerShape(50)),contentAlignment=Alignment.Center){StudioArrow743(expanded)}}
+   }
+   AnimatedVisibility(expanded){Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioDesign.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioDesign.kt
+index 42d90092848676c3c53d4c7e9079aef6ad693fa7..0f38540a72493f19b29528b067a8bc802f993e79 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioDesign.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioDesign.kt
+@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.shadow
+ import androidx.compose.ui.graphics.toArgb
+ import androidx.compose.ui.viewinterop.AndroidView
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.*
+@@ -27,26 +28,41 @@ internal object StudioDesign {
+   if(subtitle.isNotBlank()){Spacer(Modifier.height(3.dp));Text(subtitle,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)}
+  }
+ }
+-@Composable internal fun StudioTile(id:String,title:String,description:String,compact:Boolean=true,onClick:()->Unit){
+- val interaction=remember{MutableInteractionSource()};val pressed by interaction.collectIsPressedAsState();val scale by animateFloatAsState(if(pressed).985f else 1f,label="Pressione riquadro")
+- val dark=androidx.compose.foundation.isSystemInDarkTheme()
+- val tint=when(id){"appearance","themes","key_style","maker","maker_library"->Color(if(dark)0xffc6a5ff else 0xff7547b5);"effects","motion","sounds","voice"->Color(if(dark)0xffffba80 else 0xffaa4d0c);"tools","gestures","edge_panels","trackball","touchpad"->Color(if(dark)0xff80d8ee else 0xff00697e);else->Color(if(dark)0xff87dfb4 else 0xff126a45)}
+- val motion=Modifier.graphicsLayer{scaleX=scale;scaleY=scale}
+- Card(onClick=onClick,interactionSource=interaction,
+-  border=androidx.compose.foundation.BorderStroke(1.dp,tint.copy(alpha=.3f)),
+-  elevation=CardDefaults.cardElevation(defaultElevation=0.dp),shape=RoundedCornerShape(24.dp),
+-  colors=CardDefaults.cardColors(containerColor=Color.Transparent),
+-  modifier=motion.fillMaxWidth().lensSurface717().glint717().heightIn(min=if(compact)64.dp else 82.dp)){
+-  Row(Modifier.fillMaxWidth().heightIn(min=if(compact)64.dp else 82.dp).background(Brush.linearGradient(listOf(tint.copy(alpha=if(dark).12f else .08f),Color.Transparent))).padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+-   Surface(shape=RoundedCornerShape(10.dp),color=tint.copy(alpha=.16f)){
+-    Box(Modifier.size(32.dp),contentAlignment=Alignment.Center){StudioSymbol(id,tint)}
+-   }
+-   Spacer(Modifier.width(10.dp))
+-   Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleSmall)
+-    if(description.isNotBlank())Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+-  }
++@Composable internal fun StudioTile(id:String,title:String,description:String,compact:Boolean=true,narrow:Boolean=false,onClick:()->Unit){
++ val interaction=remember{MutableInteractionSource()}
++ val scheme=MaterialTheme.colorScheme
++ val tint=studioInk(id)
++ val pressed by interaction.collectIsPressedAsState()
++ val fill by animateFloatAsState(if(pressed).14f else .035f,label="Vetro attivo")
++ Box(Modifier.fillMaxWidth().then(if(compact) Modifier else Modifier.fillMaxHeight()).lensPress(interaction).lensSurface717().glint717()
++    .background(if(id=="ant")Brush.horizontalGradient(listOf(studioInk("tools").copy(alpha=fill+.09f),tint.copy(alpha=fill+.11f),studioInk("pills").copy(alpha=fill+.05f)))
++        else Brush.horizontalGradient(listOf(tint.copy(alpha=fill+.018f),tint.copy(alpha=fill*.24f))))
++    .clickable(interactionSource=interaction,indication=null,role=androidx.compose.ui.semantics.Role.Button,onClick=menuTap(onClick))
++    .padding(horizontal=14.dp,vertical=13.dp)){
++    @Composable fun copy(){
++        Text(title,style=MaterialTheme.typography.titleSmall,color=scheme.onSurface)
++        if(description.isNotBlank()){
++            Spacer(Modifier.height(3.dp))
++            Text(description,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
++        }
++    }
++    if(narrow&&!compact){
++        Column{
++            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
++                LensBadge(id,tint)
++                LensDisclosure(false,true)
++            }
++            Spacer(Modifier.height(8.dp))
++            copy()
++        }
++    }else{
++        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
++            LensBadge(id,tint)
++            Column(Modifier.weight(1f).padding(horizontal=11.dp)){copy()}
++            LensDisclosure(false,true)
++        }
++    }
+  }
+ }
+-@Composable internal fun SoundVolumePreview(){val c=androidx.compose.ui.platform.LocalContext.current;val sounds=androidx.compose.runtime.remember{KeySounds(c)};androidx.compose.runtime.DisposableEffect(sounds){onDispose{sounds.release()}};OutlinedButton(onClick={sounds.preview(KeyAntPrefs.text(c,"sound","system"),97)},modifier=Modifier.padding(top=8.dp)){Text("▶ Ascolta a questo volume")}}
+ 
+-@Composable private fun StudioSymbol(id:String,tint:Color){val color=tint.toArgb();val type=when(id){"context_actions"->"calendar";"holds"->"press";"panel_appearance"->"split";"edge_panels"->"split";"suggestions"->"dictionary";"comma"->"more";"touchpad"->"mode";"maker"->"edit";"maker_library"->"mode";"apps"->"apps";"advanced"->"settings";"key_style","keycolors","appearance","themes","transparency"->"theme";"trackball","gestures"->"ball";"sounds"->"sound";"voice"->"voice";"motion","effects","assistant"->"ai";"size"->"size";"layout","typing","writing"->"mode";"bars","tools"->"settings";"media"->"emoji";"capture"->"screenshot";"words"->"dictionary";"privacy","pills"->"clipboard";else->id};AndroidView(factory={android.widget.ImageView(it)},update={it.setImageDrawable(ToolbarIcon(type,color,26));it.importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO},modifier=Modifier.size(26.dp))}
++@Composable internal fun SoundVolumePreview(){val c=androidx.compose.ui.platform.LocalContext.current;val sounds=androidx.compose.runtime.remember{KeySounds(c)};androidx.compose.runtime.DisposableEffect(sounds){onDispose{sounds.release()}};OutlinedButton(onClick={sounds.preview(KeyAntPrefs.text(c,"sound","system"),97)},modifier=Modifier.padding(top=8.dp)){Text("▶ Ascolta a questo volume")}}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioNavigation.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioNavigation.kt
+index 0962e847efda8f1746f0a8980318ca89a472e585..ec04837f53b2534af80da2eb6c193ea78db4497b 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioNavigation.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioNavigation.kt
+@@ -23,9 +23,10 @@ object StudioLayout { @JvmStatic fun columns(widthDp:Int)=when {widthDp>=1100->4
+    items.size==4&&capacity==3->2
+    else->minOf(items.size.coerceAtLeast(1),capacity)
+   }
++  val narrow=(maxWidth-12.dp*(columns-1))/columns < 232.dp
+   Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+-   items.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+-    row.forEach{(id,title,detail)->Box(Modifier.weight(1f)){StudioTile(id,title,detail,compact=false){navigate(id)}}}
++   items.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)){
++    row.forEach{(id,title,detail)->Box(Modifier.weight(1f).fillMaxHeight()){StudioTile(id,title,detail,compact=false,narrow=narrow){navigate(id)}}}
+     repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+    }}
+   }
+diff --git a/app/src/main/java/helium314/keyboard/settings/Icons.kt b/app/src/main/java/helium314/keyboard/settings/Icons.kt
+index 172c5ee9b3e6ddfdb648e03f0a287b1897c7bcc8..c80809df3a0e8ac4ff2aabfbc553b67712e2fb07 100644
+--- a/app/src/main/java/helium314/keyboard/settings/Icons.kt
++++ b/app/src/main/java/helium314/keyboard/settings/Icons.kt
+@@ -20,10 +20,7 @@ import helium314.keyboard.latin.R
+ 
+ @Composable
+ fun NextScreenIcon() {
+-    Icon(
+-        painterResource(R.drawable.ic_arrow_left), null,
+-        if (LocalLayoutDirection.current == LayoutDirection.Ltr) Modifier.scale(-1f, 1f) else Modifier
+-    )
++    helium314.keyboard.keyforma.LensDisclosure(false,true)
+ }
+ 
+ @Composable
+@@ -55,23 +52,14 @@ fun DefaultButton(isDefault: Boolean, onClick: () -> Unit) {
+ 
+ @Composable
+ fun ExpandButton(enabled: Boolean = true, onClick: () -> Unit) {
+-    IconButton(onClick = onClick, enabled = enabled) {
+-        Icon(
+-            painterResource(R.drawable.ic_arrow_left),
+-            "expand",
+-            Modifier.rotate(-90f)
+-        )
++    IconButton(onClick=onClick,enabled=enabled) {
++        helium314.keyboard.keyforma.LensGlyph("down",color=androidx.compose.material3.LocalContentColor.current)
+     }
+ }
+ 
+ @Composable
+ fun BackButton(onClick: () -> Unit) {
+-    IconButton(onClick = onClick) {
+-        Icon(
+-            painterResource(R.drawable.ic_arrow_back),
+-            stringResource(R.string.spoken_description_action_previous)
+-        )
+-    }
++    helium314.keyboard.keyforma.LensControl("back",stringResource(R.string.spoken_description_action_previous),onClick)
+ }
+ 
+ @Preview
+diff --git a/app/src/main/java/helium314/keyboard/settings/SearchScreen.kt b/app/src/main/java/helium314/keyboard/settings/SearchScreen.kt
+index d13ace736a8f0155c725d27fb631b73535e18778..c2662fb543053c508fb6e57f50cad87af6c6521d 100644
+--- a/app/src/main/java/helium314/keyboard/settings/SearchScreen.kt
++++ b/app/src/main/java/helium314/keyboard/settings/SearchScreen.kt
+@@ -142,10 +142,11 @@ fun <T: Any?> SearchScreen(
+                 else onClickBack()
+             }
+             Surface(
+-                color = MaterialTheme.colorScheme.surfaceContainer,
++                color = if(!showBack) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainer,
+             ) {
+                 Column {
+-                    TopAppBar(
++                    if(!showBack && icon==null && menu==null) helium314.keyboard.keyforma.KeyAntHeader(showSearch){setShowSearch(!showSearch)}
++                    else TopAppBar(
+                         title = title,
+                         windowInsets = WindowInsets(0),
+                         navigationIcon = {
+@@ -156,15 +157,14 @@ fun <T: Any?> SearchScreen(
+                         },
+                         actions = {
+                             if (icon == null)
+-                                IconButton(onClick = { setShowSearch(!showSearch) }) { SearchIcon() }
++                                helium314.keyboard.keyforma.LensControl(if(showSearch)"close" else "search",
++                                    if(showSearch)"Chiudi ricerca" else "Cerca nelle impostazioni"){setShowSearch(!showSearch)}
+                             else
+                                 icon()
+                             if (menu != null)
+                                 Box {
+                                     var showMenu by remember { mutableStateOf(false) }
+-                                    IconButton(
+-                                        onClick = { showMenu = true }
+-                                    ) { Icon(painterResource(R.drawable.ic_arrow_left), "menu", Modifier.rotate(-90f)) }
++                                    helium314.keyboard.keyforma.LensControl("down","Menu"){showMenu=true}
+                                     DropdownMenu(
+                                         expanded = showMenu,
+                                         onDismissRequest = { showMenu = false }
+@@ -188,7 +188,9 @@ fun <T: Any?> SearchScreen(
+                             .fillMaxWidth()
+                             .padding(horizontal = 16.dp, vertical = 8.dp),
+                         colors = TextFieldDefaults.colors(
+-                            focusedContainerColor = MaterialTheme.colorScheme.surface
++                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
++                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
++                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                         )
+                     )
+                 }
+@@ -199,13 +201,46 @@ fun <T: Any?> SearchScreen(
+                         content()
+                     }
+                 } else {
+-                    val items = filteredItems(searchText.text)
++                    val query = searchText.text
++                    val items = filteredItems(query)
++                    val home = !showBack && icon == null && menu == null && showSearch
++                    val context = androidx.compose.ui.platform.LocalContext.current
++                    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
++                    // A fresh state for each query prevents taps on results from an older search.
++                    var matches by remember(query) {
++                        mutableStateOf<List<helium314.keyboard.keyforma.SettingResult>?>(null)
++                    }
++                    if (home) {
++                        LaunchedEffect(query) {
++                            if (query.isBlank()) return@LaunchedEffect
++                            kotlinx.coroutines.delay(100)
++                            matches = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
++                                helium314.keyboard.keyforma.SettingsSearch.search(query.take(160), context.applicationContext)
++                            }
++                        }
++                    }
++                    val results = matches.orEmpty()
++                    val state = androidx.compose.foundation.lazy.rememberLazyListState()
++                    LaunchedEffect(query) { if (home) state.scrollToItem(0) }
++                    val studioRow: @Composable (helium314.keyboard.keyforma.SettingResult) -> Unit = { entry ->
++                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
++                            helium314.keyboard.keyforma.StudioTile(entry.page, entry.title, entry.path) {
++                                keyboard?.hide()
++                                context.startActivity(android.content.Intent(context, helium314.keyboard.keyforma.StudioActivity::class.java)
++                                    .putExtra("page", entry.page).putExtra("target_setting", entry.title))
++                            }
++                        }
++                    }
+                     Scaffold(
+                         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                     ) { innerPadding ->
+-                        LazyColumn(contentPadding = innerPadding) {
+-                            items(items) {
+-                                itemContent(it)
++                        LazyColumn(state = state, contentPadding = innerPadding) {
++                            if (home && matches == null) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
++                            items(results.take(5)) { studioRow(it) }
++                            items(items) { itemContent(it) }
++                            items(results.drop(5)) { studioRow(it) }
++                            if (home && matches != null && items.isEmpty() && results.isEmpty()) {
++                                item { Text("Nessuna impostazione trovata", Modifier.padding(20.dp)) }
+                             }
+                         }
+                     }
+@@ -236,7 +271,9 @@ fun ExpandableSearchField(
+             value = search,
+             onValueChange = onSearchChange,
+             modifier = modifier.focusRequester(focusRequester),
+-            leadingIcon = { SearchIcon() },
++            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
++            placeholder = { Text("Cerca nelle impostazioni") },
++            leadingIcon = { helium314.keyboard.keyforma.LensGlyph("search",color=MaterialTheme.colorScheme.primary) },
+             trailingIcon = { IconButton(onClick = {
+                 if (search.text.isBlank()) onDismiss()
+                 else onSearchChange(TextFieldValue())
+diff --git a/app/src/main/java/helium314/keyboard/settings/Theme.kt b/app/src/main/java/helium314/keyboard/settings/Theme.kt
+index a3475b7138e9238840be63bfc49c8f7b6caef3a0..d0cf601b90e034eebbcc7818ee28ee45ddf46436 100644
+--- a/app/src/main/java/helium314/keyboard/settings/Theme.kt
++++ b/app/src/main/java/helium314/keyboard/settings/Theme.kt
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ package helium314.keyboard.settings
+ 
++import androidx.compose.ui.unit.sp
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material3.MaterialTheme
+@@ -48,9 +49,11 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
+     MaterialTheme(
+         colorScheme = colorScheme,
+         typography = Typography(
+-            titleLarge = material3.titleLarge.copy(fontWeight = FontWeight.Bold),
+-            titleMedium = material3.titleMedium.copy(fontWeight = FontWeight.Bold),
+-            titleSmall = material3.titleSmall.copy(fontWeight = FontWeight.Bold)
++            titleLarge = material3.titleLarge.copy(fontSize=21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.4).sp),
++            titleMedium = material3.titleMedium.copy(fontWeight=FontWeight.SemiBold,letterSpacing=(-.2).sp),
++            titleSmall = material3.titleSmall.copy(fontSize=15.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.15).sp),
++            bodySmall = material3.bodySmall.copy(lineHeight=16.sp,letterSpacing=0.sp),
++            bodyMedium = material3.bodyMedium.copy(letterSpacing=0.sp)
+         ),
+         //shapes = Shapes(),
+         content = content
+diff --git a/app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt b/app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt
+index e2cab77cadfb1d34239f925efbfc1483f11bf02b..9dc49efd5362c72fd23f4ab6ea25907ba14545b7 100644
+--- a/app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt
++++ b/app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt
+@@ -23,11 +23,10 @@ import helium314.keyboard.latin.utils.JniUtils
+ import helium314.keyboard.latin.utils.SubtypeLocaleUtils.displayName
+ import helium314.keyboard.latin.utils.SubtypeSettings
+ import androidx.compose.ui.unit.dp
+-import helium314.keyboard.settings.NextScreenIcon
++import helium314.keyboard.keyforma.StudioTile
+ import helium314.keyboard.settings.SearchSettingsScreen
+ import helium314.keyboard.settings.Theme
+ import helium314.keyboard.settings.initPreview
+-import helium314.keyboard.settings.preferences.Preference
+ import helium314.keyboard.settings.previewDark
+ 
+ @Composable
+@@ -58,16 +57,16 @@ fun MainSettingsScreen(
+                 helium314.keyboard.keyforma.KeyAntHome()
+                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+                     helium314.keyboard.keyforma.SettingsHomeAreas()
+-                    helium314.keyboard.keyforma.StudioCard {
+-                        Preference("Lingue e alfabeti", onClickLanguage, description = enabledSubtypes.joinToString(", ") { it.displayName() }) { NextScreenIcon() }
+-                        Preference("Dizionari personali", onClickDictionaries, description = "Aggiungi parole e gestisci i dizionari installati") { NextScreenIcon() }
+-                        Preference("Regole di correzione", onClickTextCorrection, description = "Sostituzioni, maiuscole e suggerimenti") { NextScreenIcon() }
+-                    }
+-                    helium314.keyboard.keyforma.StudioCard {
+-                        Preference("Comportamento dei tasti", onClickPreferences, description = "Spazi, punteggiatura e preferenze di digitazione") { NextScreenIcon() }
+-                        if (JniUtils.sHaveGestureLib) Preference("Scrivi scorrendo", onClickGestureTyping, description = "Forma le parole trascinando il dito sui tasti") { NextScreenIcon() }
+-                        Preference("Sistema e backup", onClickAdvanced, description = "Salva o ripristina le impostazioni; opzioni tecniche") { NextScreenIcon() }
+-                        Preference("Informazioni su KeyAnt", onClickAbout, description = "Versione, licenze e informazioni sul progetto") { NextScreenIcon() }
++                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
++                        StudioTile("languages", "Lingue e alfabeti", enabledSubtypes.joinToString(", ") { it.displayName() }, onClick = onClickLanguage)
++                        StudioTile("words", "Dizionari personali", "Aggiungi parole e gestisci i dizionari installati", onClick = onClickDictionaries)
++                        StudioTile("corrections", "Regole di correzione", "Sostituzioni, maiuscole e suggerimenti", onClick = onClickTextCorrection)
++                        StudioTile("key_style", "Comportamento dei tasti", "Spazi, punteggiatura e preferenze di digitazione", onClick = onClickPreferences)
++                        if (JniUtils.sHaveGestureLib) {
++                            StudioTile("gestures", "Scrivi scorrendo", "Forma le parole trascinando il dito sui tasti", onClick = onClickGestureTyping)
++                        }
++                        StudioTile("backup", "Sistema e backup", "Salva o ripristina le impostazioni", onClick = onClickAdvanced)
++                        StudioTile("info", "Informazioni su KeyAnt", "Versione, licenze e informazioni sul progetto", onClick = onClickAbout)
+                     }
+                     androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 20.dp))
+                 }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/GifCategoriesTest.java b/app/src/test/java/helium314/keyboard/keyforma/GifCategoriesTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..da082db3aadff0333a7820cbb47408eca038e892
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/GifCategoriesTest.java
+@@ -0,0 +1,199 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.view.*;
++import android.widget.*;
++import helium314.keyboard.ShadowInputMethodManager2;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import org.robolectric.util.ReflectionHelpers;
++import java.util.Random;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,shadows={ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class GifCategoriesTest {
++    @Test public void searchOffersBothGifSettingsAmongTopMatches(){
++        for(String[] pair:new String[][]{{"mosaico","Disposizione GIF"},{"categorie gif","Categorie GIF"}}){
++            boolean found=false;
++            int n=0;
++            for(SettingResult result:SettingsSearch.INSTANCE.search(pair[0])){
++                if(++n>5)break;
++                if(result.getPage().equals("media") && result.getTitle().equals(pair[1])){
++                    found=true;
++                    break;
++                }
++            }
++            assertTrue(pair[0],found);
++        }
++    }
++
++    @Test public void mosaicRespectsOrderAndAspectAcrossWidths(){
++        Random r=new Random(750);
++        for(int i=0;i<5000;i++){
++            int width=160+r.nextInt(1300),gap=1+r.nextInt(4);
++            float[] ratios=new float[1+r.nextInt(60)];
++            for(int j=0;j<ratios.length;j++)ratios[j]=GifMosaic.aspect(r.nextInt(1000),r.nextInt(1000));
++            int n=0;
++            for(GifMosaic.Row line:GifMosaic.rows(ratios,width,gap,106)){
++                assertTrue(line.height>0&&line.height<=147);
++                int x=gap;
++                for(int w:line.widths){
++                    assertTrue(w>0);
++                    assertEquals(w,ratios[n++]*line.height,2.51);
++                    x+=gap+w;
++                }
++                assertTrue(x<=width);
++                if(line.height<146)assertEquals(width,x);
++            }
++            assertEquals(ratios.length,n);
++        }
++    }
++
++    private void layout(View v,int w,int h){
++        v.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
++                View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
++        v.layout(0,0,w,h);
++    }
++    @Test public void fastCategoryChangesHaveOneAccessibleTargetPerChoice(){
++        for(String mode:new String[]{"mixed","text","classic","icons"}){
++            String[] last={""};
++            GifCategories bar=new GifCategories(RuntimeEnvironment.getApplication(),mode,Color.BLACK,s->last[0]=s);
++            ViewGroup row=(ViewGroup)bar.getChildAt(0);
++            for(int width:new int[]{280,320,414,720,1050,320}){
++                layout(bar,width,44);
++                Canvas canvas=new Canvas(Bitmap.createBitmap(width,44,Bitmap.Config.ARGB_8888));
++                for(int i=0;i<84;i++){
++                    int slot=i*3%7;
++                    row.getChildAt(slot).performClick();
++                    assertEquals(GifCategories.NAMES[slot],last[0]);
++                    int edge=0;
++                    for(int j=0;j<7;j++){
++                        View chip=row.getChildAt(j);
++                        assertEquals(j==slot,chip.isSelected());
++                        assertEquals(GifCategories.NAMES[j],chip.getContentDescription());
++                        assertEquals(edge,chip.getLeft());
++                        assertTrue(chip.getWidth()>0);
++                        edge=chip.getRight();
++                    }
++                    assertTrue(edge<=row.getWidth());
++                    if(i<7)bar.draw(canvas);
++                }
++            }
++        }
++    }
++
++    @Test public void consecutiveTapsNeverSubmitStaleSearchOrText(){
++        var f=new KeyAntV612Test();f.setup();
++        try(var activity=Robolectric.buildActivity(android.app.Activity.class).setup().visible();
++            var secrets=mockStatic(SecretStore.class)){
++            var panel=new GifPanel(f.ime,mock(KeyAntBar.class),new View(f.c));
++            FrameLayout host=new FrameLayout(activity.get());
++            activity.get().setContentView(host);
++            host.addView(panel);
++            layout(host,420,360);
++            GifCategories bar=ReflectionHelpers.getField(panel,"categories");
++            ViewGroup row=(ViewGroup)bar.getChildAt(0);
++            for(int i=0;i<150;i++)row.getChildAt(1+i%6).performClick();
++            row.getChildAt(0).performClick();
++            assertEquals("Recenti",ReflectionHelpers.getField(panel,"category"));
++            panel.close();
++            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
++            secrets.verify(()->SecretStore.get(f.ime,"giphy"),never());
++            verify(f.ime,never()).onTextInput(anyString());
++        }finally{f.close();}
++    }
++    @Test public void actualRecentMosaicReflowsWithoutLosingTiles()throws Exception{
++        var f=new KeyAntV612Test();f.setup();
++        try(var activity=Robolectric.buildActivity(android.app.Activity.class).setup().visible()){
++            KeyAntPrefs.get(f.c).edit().putString("ka_gif_layout","mosaic").apply();
++            for(int i=0;i<41;i++){
++                byte[] gif=KeyAntV67Test.gif(i);
++                gif[6]=(byte)(i%3==0?18:32);
++                gif[8]=(byte)(i%3==1?18:32);
++                GifHistory.save(f.c,gif);
++            }
++            var panel=new GifPanel(f.ime,mock(KeyAntBar.class),new View(f.c));
++            var host=new FrameLayout(activity.get());
++            activity.get().setContentView(host);
++            host.addView(panel);
++            layout(host,420,360);
++            LinearLayout rows=ReflectionHelpers.getField(panel,"results");
++            TextView next=ReflectionHelpers.getField(panel,"moreRecent");
++            for(int goal:new int[]{30,41}){
++                if(goal==41)next.performClick();
++                for(int wait=0;wait<300&&(int)ReflectionHelpers.getField(panel,"recentShown")<goal;wait++){
++                    Thread.sleep(10);
++                    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
++                }
++                for(int w:new int[]{420,810,290,380}){
++                    panel.setLayoutParams(new FrameLayout.LayoutParams(w,360));
++                    layout(host,w,360);
++                    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
++                    layout(host,w,360);
++                    int n=0;boolean portrait=false,wide=false;
++                    for(int i=0;i<rows.getChildCount();i++){
++                        var line=(ViewGroup)rows.getChildAt(i);
++                        for(int j=0;j<line.getChildCount();j++){
++                            ImageView tile=(ImageView)line.getChildAt(j);
++                            assertEquals(ImageView.ScaleType.FIT_CENTER,tile.getScaleType());
++                            assertTrue(tile.getRight()<=w);
++                            portrait|=tile.getWidth()<tile.getHeight();
++                            wide|=tile.getWidth()>tile.getHeight();
++                            n++;
++                        }
++                    }
++                    assertEquals(goal,n);
++                    assertTrue(portrait&&wide);
++                }
++            }
++            panel.close();
++        }finally{f.close();}
++    }
++    @Test public void fourThemesBothPalettesAndBothEmojiLayouts(){
++        var f=new KeyAntV612Test();f.setup();
++        try{
++            var colors=new java.util.HashSet<Integer>();
++            for(String id:new String[]{KoiPond.ID,"iosglass718","xbox_clear","classic"})
++                for(boolean dark:new boolean[]{false,true})
++                    for(String layout:new String[]{"classic","ios"}){
++                        var prefs=KeyAntPrefs.get(f.c);
++                        prefs.edit().putString(helium314.keyboard.latin.settings.Settings.PREF_THEME_COLORS,
++                            ThemeCatalog.preference(id,dark)).putString("ka_emoji_layout",layout).apply();
++                        helium314.keyboard.latin.settings.Settings.getInstance().loadSettings(f.c);
++                        for(String mode:new String[]{"mixed","text","classic","icons"}){
++                            for(String gallery:new String[]{"grid","mosaic"}){
++                                prefs.edit().putString("ka_gif_categories",mode).putString("ka_gif_layout",gallery).apply();
++                                var panel=new GifPanel(f.ime,mock(KeyAntBar.class),new View(f.c),"ios".equals(layout));
++                                assertEquals("mosaic".equals(gallery),(boolean)ReflectionHelpers.getField(panel,"mosaic"));
++                                colors.add(ReflectionHelpers.getField(panel,"panelInk"));
++                                LinearLayout header=ReflectionHelpers.getField(panel,"header");
++                                GifCategories categories=ReflectionHelpers.getField(panel,"categories");
++                                TextView status=ReflectionHelpers.getField(panel,"status");
++                                assertEquals(View.GONE,status.getVisibility());
++                                for(int width:new int[]{320,740}){
++                                    layout(panel,width,300);
++                                    layout(header,width,48);
++                                    assertEquals(0,categories.getTop());
++                                    assertTrue(categories.getHeight()>=40);
++                                    Bitmap bitmap=Bitmap.createBitmap(width,348,Bitmap.Config.ARGB_8888);
++                                    Canvas canvas=new Canvas(bitmap);
++                                    header.draw(canvas);
++                                    canvas.translate(0,48);
++                                    panel.draw(canvas);
++                                    assertNotEquals(0,bitmap.getPixel(width/2,170));
++                                    bitmap.recycle();
++                                }
++                                panel.close();
++                            }
++                        }
++                    }
++            assertTrue(colors.size()>=2);
++        }finally{f.close();}
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
+index cbdbb4501b7adc855afca5aa84ee69d313bf7b1b..08c14537eb4b15cd85ad9cd78d4aeda407c7614c 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAnt718Test.java
+@@ -32,12 +32,27 @@ public class KeyAnt718Test {
+   KeyAntPrefs.get(f.c).edit().putBoolean("ka_crystal_focus727",false).apply();
+  }
+  @After public void close(){f.close();}
++ @Test public void dockedGlassKeepsItsWindowWhenSystemBlurReturns(){
++   var prefs=KeyAntPrefs.get(f.c);
++   try(var lens=mockStatic(Lens708.class)){
++     for(String preset:new String[]{BackgroundMaterial.PRISM,BackgroundMaterial.FROST}){
++       prefs.edit().putString("ka_background_preset707",preset).apply();
++       for(boolean enabled:new boolean[]{true,false,true}){
++         lens.when(()->Lens708.available(f.c)).thenReturn(enabled);
++         assertTrue(KeyboardBackdrop.fitPrismWindow(f.c));
++         prefs.edit().putBoolean("ka_floating",true).apply();
++         assertFalse(KeyboardBackdrop.fitPrismWindow(f.c));
++         prefs.edit().remove("ka_floating").apply();
++       }
++     }
++   }
++ }
+  @Test public void prismStartsAtToolbarEvenWithFullHeightImeRoot(){
+    var prefs=KeyAntPrefs.get(f.c);
+    prefs.edit().putString("ka_background_preset707",BackgroundMaterial.CLEAR).apply();
+    assertFalse(KeyboardBackdrop.fitPrismWindow(f.c));
+    prefs.edit().putString("ka_background_preset707",BackgroundMaterial.PRISM).apply();
+-   assertEquals(Lens708.available(f.c),KeyboardBackdrop.fitPrismWindow(f.c));
++   assertTrue(KeyboardBackdrop.fitPrismWindow(f.c));
+    try(var controller=Robolectric.buildActivity(android.app.Activity.class).setup()){
+     FrameLayout root=new FrameLayout(controller.get());
+     View frame=new View(controller.get());
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntSearch666Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntSearch666Test.java
+index fa319830cc1a187addf7e1292b9552f6a9b7e7fe..60365f1771944f07906ce1ed9bb03efb0995c9cf 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntSearch666Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntSearch666Test.java
+@@ -16,6 +16,13 @@ public class KeyAntSearch666Test {
+  @Test public void gifCloseWorksWhileSearchingAndKeepsQueryOutOfEditor()throws Exception{
+   f.bar.runCommand("gif");GifPanel panel=ReflectionHelpers.getField(f.bar,"gifs");TextView query=ReflectionHelpers.getField(panel,"query");query.performClick();assertTrue(f.bar.gifText("gatto"));verify(f.f.ime,never()).onTextInput("gatto");
+   KeyAntV42Test.save(KeyAntV63Test.render(f.input,420,620),"KeyAnt-0666-ricerca-gif.png");View close=find(f.input,"Chiudi GIF");assertNotNull(close);close.performClick();assertFalse(f.bar.gifText("messaggio"));assertNull(find(f.input,"Chiudi GIF"));assertEquals(View.VISIBLE,f.input.findViewById(R.id.keyboard_view).getVisibility());
+-  f.bar.runCommand("gif");find(f.input,"Torna alla selezione emoji").performClick();verify(f.f.ime).onCodeInput(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.EMOJI,-1,-1,false);
++  clearInvocations(f.f.ime);
++  f.bar.runCommand("gif");
++  find(f.input,"Torna alla tastiera").performClick();
++  verify(f.f.ime,never()).onCodeInput(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.EMOJI,-1,-1,false);
++  assertNull(find(f.input,"Chiudi GIF"));
++  ReflectionHelpers.callInstanceMethod(f.bar,"openGifs",ReflectionHelpers.ClassParameter.from(boolean.class,true));
++  find(f.input,"Torna alle emoji").performClick();
++  verify(f.f.ime).onCodeInput(helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.EMOJI,-1,-1,false);
+  }
+ }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV67Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV67Test.java
+index 03c906acca1148aa6d6481a67ed95c3bfb60863b..b5ebea4a5a6272c2fc3cd8dcc0187db167de7838 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV67Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV67Test.java
+@@ -23,11 +23,13 @@ public class KeyAntV67Test {
+  @Before public void reset(){c=RuntimeEnvironment.getApplication();KeyAntPrefs.get(c).edit().clear().putBoolean("ka_053_defaults",true).apply();GifSelection.clear();for(String root:new String[]{"gif_history"}){File[] files=new File(c.getFilesDir(),root).listFiles();if(files!=null)for(File f:files)f.delete();}File[] old=new File(c.getCacheDir(),"gifs").listFiles();if(old!=null)for(File f:old)f.delete();}
+  static byte[] gif(int color){byte[] bytes=java.util.Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");bytes[13]=(byte)color;return bytes;}
+  @Test public void recentGifsSurviveCacheDeletionAndSelectionExpiry()throws Exception{
+-  File f=GifHistory.save(c,gif(4));GifSelection.select(c,f);assertNotNull(GifSelection.current());
+-  Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(GifSelection.LIFETIME_MS));assertNull(GifSelection.current());assertEquals(f,GifHistory.recent(c).get(0));
+-  f.setLastModified(1);for(File cached:c.getCacheDir().listFiles())if(cached.isFile())cached.delete();
+-  assertEquals(1,GifHistory.recent(c).size());assertArrayEquals(gif(4),Files.readAllBytes(f.toPath()));
+-  GifSelection.select(c,f);assertTrue(GifSelection.current().uri.toString().contains("gif_history"));
++  try(var paths=ProviderPaths715.install()){
++    File f=GifHistory.save(c,gif(4));GifSelection.select(c,f);assertNotNull(GifSelection.current());
++    Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(GifSelection.LIFETIME_MS));assertNull(GifSelection.current());assertEquals(f,GifHistory.recent(c).get(0));
++    f.setLastModified(1);for(File cached:c.getCacheDir().listFiles())if(cached.isFile())cached.delete();
++    assertEquals(1,GifHistory.recent(c).size());assertArrayEquals(gif(4),Files.readAllBytes(f.toPath()));
++    GifSelection.select(c,f);assertTrue(GifSelection.current().uri.toString().contains("gif_history"));
++  }
+  }
+  @Test public void migratesLegacyWithoutExpiryAndDeduplicates()throws Exception{
+   File dir=new File(c.getCacheDir(),"gifs");dir.mkdirs();File a=new File(dir,"a.gif"),b=new File(dir,"b.gif");Files.write(a.toPath(),gif(1));Files.write(b.toPath(),gif(1));a.setLastModified(1);b.setLastModified(2);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java b/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java
+index d8b8c084e2b80187b98d2729f351c88fb19ed8c7..d52b8bd334285d73ff3e97504c0fd2d2569dd007 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java
+@@ -98,6 +98,19 @@ public class Recovery743Test {
+         verify(ic,never()).commitText(any(),anyInt());
+     }
+ 
++    @Test public void sameImageInAndroidClipboardIsNotReplaced(){
++        when(ic.performContextMenuAction(android.R.id.paste)).thenReturn(true);
++        assertTrue(ImageRecovery743.nativePaste(f.ime,f.editor,ic,value));
++        int[] writes={0};
++        ClipboardManager.OnPrimaryClipChangedListener listener=()->writes[0]++;
++        f.clipboard.addPrimaryClipChangedListener(listener);
++        try{
++            assertTrue(ImageRecovery743.nativePaste(f.ime,f.editor,ic,value));
++            assertEquals(0,writes[0]);
++            verify(ic,times(2)).performContextMenuAction(android.R.id.paste);
++        }finally{f.clipboard.removePrimaryClipChangedListener(listener);}
++    }
++
+     @Test public void denyAfterFocusChangeOrInProtectedFields(){
+         f.clipboard.setPrimaryClip(ClipData.newPlainText("test","unchanged"));
+         assertFalse(ImageRecovery743.nativePaste(f.ime,new EditorInfo(),ic,value));
+@@ -188,4 +201,40 @@ public class Recovery743Test {
+         }
+         bmp.recycle();
+     }
++
++    @Test public void compactActionsFitAndOnlyRunOnExplicitTap()throws Exception{
++        for(boolean dark:new boolean[]{false,true})for(boolean gallery:new boolean[]{true,false})
++            for(boolean conversion:new boolean[]{false,true})for(int width:new int[]{240,338}){
++                EmojiPanel748 colors=new EmojiPanel748(dark?0xff121426:0xffe6ebf4,
++                        dark?Color.WHITE:Color.BLACK,dark?0xff80baff:0xff1166aa);
++                int[] taps={0,0,0};
++                ImageActions card=new ImageActions(f.ime,colors,gallery,conversion,
++                        ()->taps[0]++,()->taps[1]++,()->taps[2]++);
++                int exactly=android.view.View.MeasureSpec.EXACTLY;
++                card.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,exactly),
++                        android.view.View.MeasureSpec.makeMeasureSpec(450,android.view.View.MeasureSpec.AT_MOST));
++                card.layout(0,0,width,card.getMeasuredHeight());
++                android.view.ViewGroup items=(android.view.ViewGroup)card.getChildAt(0);
++                assertEquals(2,items.getChildCount());
++                android.view.ViewGroup buttons=(android.view.ViewGroup)items.getChildAt(1);
++                assertEquals(gallery?2:1,buttons.getChildCount());
++                assertTrue(items.getHeight()<=card.getHeight());
++                assertTrue(items.getChildAt(1).getHeight()>=48);
++                if(width==338&&gallery&&!conversion){
++                    assertTrue(card.getHeight()<=125);
++                    Bitmap b=Bitmap.createBitmap(width,card.getHeight(),Bitmap.Config.ARGB_8888);
++                    card.draw(new Canvas(b));
++                    KeyAntV42Test.save(b,"image-actions-"+(dark?"dark":"light")+".png");
++                }
++                assertArrayEquals(new int[]{0,0,0},taps);
++                buttons.getChildAt(0).performClick();
++                assertArrayEquals(new int[]{1,0,0},taps);
++                if(gallery){
++                    assertEquals("Salva una copia in Galleria",buttons.getChildAt(1).getContentDescription());
++                    buttons.getChildAt(1).performClick();
++                }
++                ((android.view.ViewGroup)items.getChildAt(0)).getChildAt(1).performClick();
++                assertArrayEquals(new int[]{1,gallery?1:0,1},taps);
++            }
++    }
+ }

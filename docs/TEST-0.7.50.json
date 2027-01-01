@@ -1,0 +1,201 @@
+{
+  "version": "0.7.50",
+  "source_tree": "795e8dc637cdc66df12b4103b7d724a354918f8f",
+  "task": ":app:testReleaseUnitTest",
+  "selection": "Selected JVM regression tests listed below",
+  "classes": 19,
+  "tests": 149,
+  "failures": 0,
+  "skipped": 0,
+  "errors": 0,
+  "physical_device": false,
+  "methods": {
+    "AnimatedThemes738Test": [
+      "actualGalleryAndModes",
+      "actualKeyboardHasNoCellSeams",
+      "adaptiveRateFollowsOnlyTheActiveSurface",
+      "appleIconsRespectExplicitOverride",
+      "burstsRotationAndStop",
+      "coordinatedToolbarHonorsExplicitChoice",
+      "displaySamplingDoesNotChangeTheSimulationOrRewindOnLateFrames",
+      "emojiLayoutAndSizeAreIndependent",
+      "emojiSearchContrast",
+      "firstTapDoesNotSimulateTheIdleGap",
+      "mediaRailsProtectControlsOverBothExtremes",
+      "movingShoalHasNoRepeatedFrames",
+      "nativeMotionSequence",
+      "pillUsesSceneWithoutReplacingLightOrLens",
+      "sameFishAfterOneSecondAt60_90_120Hz",
+      "steeringDependsOnTouchAfterRipplesFade",
+      "surfaceLeavesNoTrailAfterRelease"
+    ],
+    "Appearance741Test": [
+      "automaticAndExplicitPalette",
+      "controlsIndependent",
+      "demoTilesNeverWrite",
+      "eclipsePrecision",
+      "findTheRightPanel",
+      "lightsStress",
+      "mapEachFunction",
+      "paletteWritesOnlyRequestedValues",
+      "previewAndQuestionNeverWrite",
+      "surfacesDoNotCross",
+      "toolbarFollowsThemeUntilOverride",
+      "zoneCommandsAndBounds"
+    ],
+    "FoldMotion739Test": [
+      "burstAtThreeRatesAndTwoDeckWidths",
+      "captionCompensatesOnlyTheMissingHeight",
+      "foldPinchNeverPunchesThroughTheScene",
+      "groupMetricsExpireAtEveryFrame",
+      "hiddenNavigationDoesNotPaintAndOverlappingInsetsAreNotAdded",
+      "idleImeDoesNotResubmitTheSameHdrSettings",
+      "independentGlassAndColors",
+      "independentLightAndAssistant",
+      "lowerStripFollowsTheThemeWithoutChangingTheUsersSeparateOpacity",
+      "materialCannotFillEditorOrRepaintSystemStrip",
+      "observedMetricsStayLocalAndRefreshWhenSettingsOrLayerChanges",
+      "oldPaletteAndDisabledSwitch",
+      "pondContinuesOnlyWhereTheSceneOwnsTheBackground",
+      "pondFooterClipsToTheSystemStripAndDoesNotAdvanceTheScene",
+      "pressMatchesOriginalCurvesDuringRapidReversalsAndLongRest"
+    ],
+    "GifCategoriesTest": [
+      "actualRecentMosaicReflowsWithoutLosingTiles",
+      "consecutiveTapsNeverSubmitStaleSearchOrText",
+      "fastCategoryChangesHaveOneAccessibleTargetPerChoice",
+      "fourThemesBothPalettesAndBothEmojiLayouts",
+      "mosaicRespectsOrderAndAspectAcrossWidths",
+      "searchOffersBothGifSettingsAmongTopMatches"
+    ],
+    "GlassEditors729Test": [
+      "editorsAndBrightness"
+    ],
+    "GlassMakerDeviceTest": [
+      "chartLinesAndIcons",
+      "compareGlass719",
+      "compareOnIdenticalChart",
+      "glassAndSolidAtFoldWidths",
+      "makerAllLightShapesAndReactivity",
+      "realTrialDialogOpensAndCloses"
+    ],
+    "KeyAnt682Test": [
+      "calculatorActionsAndAllKeysFitACompactPane",
+      "calibrationSurvivesImeRecreation",
+      "everyCategoryHasNewSelectableSkins",
+      "localContinuationUsesAnEarlierPhraseInLongDraft",
+      "mediaAndDrawerHaveSeparateHitAreasOnBothSides",
+      "sparseTypingUsesRealCompletionsFromThisDraft"
+    ],
+    "KeyAnt694Test": [
+      "coordinatedRgbActuallyLightsAndFollowsChangesWithoutLosingChosenEffect",
+      "hiddenIconsStillProvideWholeTileActionsAndEditControls",
+      "landscapeAndPortraitFoldKeepTheSameBalancedProportions",
+      "landscapeRealTouchesMatchBalancedKeysIncludingSplitAndNumberRow",
+      "offAndCoordinationAlsoOverrideMakerLightsWithoutErasingTheCreation",
+      "panelsHaveAlignedBandsAtEverySizeAndLongLabelsNeverMoveIcons",
+      "panelsUseSameMaterialAsToolbarWithStockAndIconsOnlyAndRender"
+    ],
+    "KeyAnt697Test": [
+      "allGeometryExtremesKeepCellsInsideAndBallClear",
+      "appleCategoryAndNativePreviewsStayConsistent",
+      "assistantRgbCoordinationOverridesMakerWithoutLosingItsDraft",
+      "conversationKeepsReferenceThroughCommandsAndOpen",
+      "dimensionCommandsRespectOrientationAndRejectOutOfRange",
+      "landscapeNoLongerAppliesHiddenNuphyWidthConstraint",
+      "lowerRowChangesActualCellsAndHitMap",
+      "nativeEffectsRestorePersonalSettingsAndMakerCanBeOverridden",
+      "newEffectsAreAnimatedAndShared",
+      "overallWidthIncludesBarsAndDoesNotDriftAfterRemeasure",
+      "profilesInheritWithoutOverwritingAndResetKeepsTrackballOverride",
+      "rotationDoesNotMistakeTheClosedPhoneForOpenFold",
+      "splitCommandsUseCurrentOrientationAndKeepPortrait"
+    ],
+    "KeyAnt718Test": [
+      "actualDecorCallbackClipsWithoutChangingTheEditor",
+      "dockedGlassKeepsItsWindowWhenSystemBlurReturns",
+      "glass719RetainsPersonalSliderValuesAcrossBothProfiles",
+      "glassAndSolidRememberIndependentControls",
+      "independentFacesOnBothPalettes",
+      "interactiveOptionsAndIconsShareProductionRenderer",
+      "liveLayoutAboveTestOnlyBackdrop",
+      "prismStartsAtToolbarEvenWithFullHeightImeRoot"
+    ],
+    "KeyAnt727Test": [
+      "bothPalettesAndPreviewFollowSliders",
+      "initialOpticsAndReversibleSwitch",
+      "migratePreservesManualControls",
+      "opaqueAndUnrelatedPresets",
+      "renderedComparison",
+      "testTransmissionOnRenderedKeys"
+    ],
+    "KeyAntGif671Test": [
+      "backFromResultsReturnsToGalleryAndThenTheOrigin",
+      "searchBackKeepsGifPanelQueryAndOrigin"
+    ],
+    "KeyAntGlass648Test": [
+      "renderBothThemesWithPressedCapsAndGlassPopup",
+      "restPreservesSmokeAndPressAddsBlueWithoutChangingSavedTheme"
+    ],
+    "KeyAntGlass710Test": [
+      "keyboardLightSpreadsSmoothlyWithoutAnOutline",
+      "longChatAtVariableSpeedsKeepsEveryKeyAndPulse",
+      "oldClearRetiresAndPersonalValueSurvivesAllPresets",
+      "unsupportedWindowSafelyFallsBackAndHonorsSlider",
+      "vendorEffectReusesViewAndReleasesOnMoveAndHide"
+    ],
+    "KeyAntSearch666Test": [
+      "emojiCloseReturnsToTypingAndBackReturnsToPalette",
+      "gifCloseWorksWhileSearchingAndKeepsQueryOutOfEditor"
+    ],
+    "KeyAntV32Test": [
+      "doubleTapModeLocksCtrlAndNextTapUnlocks",
+      "emojiQueryNeverReachesEditorAndOnlyChosenEmojiIsInserted",
+      "floatingFrameHasCompactWidthAndIsClampedInsideWindow",
+      "foldModePanelOffersSplitAndFloating",
+      "gifsReflowExistingTilesAtFoldWidthWithoutStretchingLastRow",
+      "lightEffectsScheduleTheirFirstFrameAndKeepOutlineIndependent",
+      "offlineEmojiSearchFindsItalianEnglishAndAccents",
+      "shortcutBindingsAreConfigurableAndUnboundLettersNeverType",
+      "verticalCursorIsUnicodeSafeAndNeverLeavesFirstOrLastLine"
+    ],
+    "KeyAntV67Test": [
+      "directionCanChangeWithinGestureAndInertiaKeepsAxis",
+      "horizontalThumbDriftNeverIssuesVerticalSteps",
+      "italianEnglishAndExactQueries",
+      "migratesLegacyWithoutExpiryAndDeduplicates",
+      "moreThanThirtyRemainAndOnlyExplicitRemovalDeletes",
+      "pendingTapDoesNotFireInsideANewDrag",
+      "recentGifsSurviveCacheDeletionAndSelectionExpiry",
+      "recentPanelLoadsAllPagesAndReopensOffline",
+      "singleLineEditorDoesNotJumpToEndpointsDuringHorizontalRoll"
+    ],
+    "Recovery743Test": [
+      "allNonPondPresetsRemainTintOnly",
+      "commitExceptionIsNotRetried",
+      "compactActionsFitAndOnlyRunOnExplicitTap",
+      "denyAfterFocusChangeOrInProtectedFields",
+      "explicitNativePasteHasOnlyTheSelectedImage",
+      "lockedStorageAndRecovery",
+      "noAutomaticPasteOrOverwrite",
+      "originalModeKeepsPaletteForTheNewlySelectedTheme",
+      "pondIndependentOfPlates",
+      "previewAndLiveThemeNeverOverwritePersonalSettings",
+      "rejectsWrongMixedOrTextClipboard",
+      "sameImageInAndroidClipboardIsNotReplaced",
+      "voiceBurstsAllStyles"
+    ],
+    "CompositionAcksTest": [
+      "coalescedCallbacksAndUnicode",
+      "deferOptionalReadsOnlyWhileTheEditorIsCatchingUp",
+      "delayedBeforeBackspaceAndAfterTypingAgain",
+      "delayedReversalAtArbitraryOffsets",
+      "dropsExpiredDiscontinuousAndCrossEditorState",
+      "fastProducerDoesNotLosePendingReversalsAtThirtyTwo",
+      "longBurstsEvictOldOffsetsAndAcceptLatest",
+      "newKeysNeverExtendAStalledQueueOrMaskAnotherCursor",
+      "progressingQueueMayOutliveOneEditButNotAStall",
+      "unknownRangeDoesNotSwallowRealMovements"
+    ]
+  }
+}
