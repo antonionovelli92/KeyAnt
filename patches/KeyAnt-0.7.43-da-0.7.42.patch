@@ -1,0 +1,1835 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index f64204a8691f66a67093343475944148b8f1cc2d..1f80e6ac50fd81839f8cc90bb6f0346dec0654db 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 169
+-        versionName = "0.7.42"
++        versionCode = 170
++        versionName = "0.7.43"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index e92530121d526ed923e6ab9d4d4319a720add663..66760252a07464721db57179079bb3aa2688315e 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -106,6 +106,17 @@ public class KeyboardView extends View {
+         c.restoreToCount(checkpoint);
+         if(moving)frame.postInvalidateOnAnimation();
+     }
++    // Ripples outlive key travel. Keep the caps' display list until a cap actually changes.
++    public void drawPondRipples743(View frame,Canvas c,int x,int y){
++        if(pondFrame742!=frame || mKeyboard==null || !usesPond742())return;
++        long now=android.os.SystemClock.uptimeMillis();
++        if(!kinetic.wake742(now))return;
++        int checkpoint=c.save();
++        c.translate(x,y);
++        if(kineticClip && !splitMotion.active(now))c.clipPath(kineticFootprint);
++        kinetic.surface(c,mKeyboard.mOccupiedWidth,mKeyboard.mOccupiedHeight,kineticProfile,kineticDark,now);
++        c.restoreToCount(checkpoint);
++    }
+     private final helium314.keyboard.keyforma.DimensionProfiles697.FrameMetrics metrics =
+             new helium314.keyboard.keyforma.DimensionProfiles697.FrameMetrics();
+     private boolean layoutMoving;
+@@ -257,8 +268,8 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+         splitMotion.setFuseSpace(helium314.keyboard.keyforma.KeyAntPrefs.bool(getContext(),"space_fusion",true));
+         splitMotion.begin(mKeyboard,keyboard,android.os.SystemClock.uptimeMillis(),android.animation.ValueAnimator.areAnimatorsEnabled()&&helium314.keyboard.keyforma.KeyAntPrefs.bool(getContext(),"split_motion",true));
+         mKeyEffects.reload(getContext(),mColors);
+-        glassCorner=helium314.keyboard.keyforma.KeyAntPrefs.number(getContext(),"corner",8)*getResources().getDisplayMetrics().density;
+-        glassOpacity=helium314.keyboard.keyforma.KeyAntPrefs.number(getContext(),"glass_opacity",85)*255/100;
++        glassCorner=helium314.keyboard.keyforma.Original743.number(getContext(),"corner",8)*getResources().getDisplayMetrics().density;
++        glassOpacity=helium314.keyboard.keyforma.Original743.number(getContext(),"glass_opacity",85)*255/100;
+         if (keyboard instanceof MoreSuggestions) {
+             mColors.setBackground(this, ColorType.MORE_SUGGESTIONS_BACKGROUND);
+         } else if (keyboard instanceof PopupKeysKeyboard) {
+@@ -295,7 +306,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+                 }
+             }
+         }
+-        String meterChoice=helium314.keyboard.keyforma.KeyAntPrefs.text(getContext(),"space_meter","theme");
++        String meterChoice=helium314.keyboard.keyforma.Original743.text(getContext(),"space_meter","theme");
+         spaceMeter=helium314.keyboard.keyforma.ThemeCatalog.spaceMeter(meterChoice,kineticProfile);
+ 
+         mKeycapPrint=!(keyboard instanceof PopupKeysKeyboard)&&!(keyboard instanceof MoreSuggestions)&&mColors instanceof helium314.keyboard.keyforma.FormaColors f ? new helium314.keyboard.keyforma.KeycapPrint(getContext(),f.getProfile()):null;
+@@ -434,9 +445,8 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+                 paint.setColor(restore);
+             }
+             // Reactive artwork is one bounded layer behind the actual caps.
+-            if(pondFrame742!=null && usesPond742()){
+-                animateCaps|=kinetic.wake742(frameTime);
+-            }else if(kineticScene){
++            boolean joined=pondFrame742!=null && usesPond742();
++            if(kineticScene && !joined){
+                 canvas.save();canvas.translate(getPaddingLeft(),getPaddingTop());
+                 // Use the same uninterrupted deck for the scene and the wave crests.
+                 if (kineticClip && !layoutMoving) canvas.clipPath(kineticFootprint);
+@@ -446,7 +456,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             for (final Key key : keyboard.getSortedKeys()) {
+                 onDrawKey(key, canvas, paint);
+             }
+-            if (animateCaps && kineticScene) {
++            if (animateCaps && kineticScene && !joined) {
+                 canvas.save();
+                 canvas.translate(getPaddingLeft(),getPaddingTop());
+                 if (kineticClip && !layoutMoving) canvas.clipPath(kineticFootprint);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+index 79597d5054111e555788349efedaf48ecdd7077c..d7d6367a9c9d8daa057b2d87e06f167a42acb3b5 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+@@ -110,6 +110,8 @@ public final class AnimatedThemes {
+    float t=(now-times[i]+1)/(koi?1040f:760f);
+    if(t<0||t>=1)continue;
+    float x=xs[i]<0?w/2:xs[i],y=ys[i]<0?h/2:ys[i];
++   // This pass is clipped to the strip. Skip all lobes that cannot reach it.
++   if(head>0 && y>100*unit)continue;
+    float fade=(1-t)*(1-t);
+    c.save();c.translate(x,y);c.scale(unit,unit);
+    if(t<.5f){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt b/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt
+index 0614f71e0a32cc193296f5e75f4c9a17dfeffc1a..1a437c353daa2e5d6a0c6c54166b05925b8c1363 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/AntSwitches.kt
+@@ -17,6 +17,7 @@ internal object AntSwitches {
+   "Ripensamenti temporali espliciti" to "ka_voice_temporal_repairs",
+   "Ripensamenti numerici espliciti" to "ka_voice_explicit_repairs",
+   "Colori personali degli altri tasti" to "ka_key_color_enabled",
++  "Usa aspetto originale" to Original743.KEY,
+   "Effetti originali del tema" to "ka_theme_touch_effects",
+   "Colore RGB dal tema" to "ka_rgb_theme_overlay",
+   "Coordina barra icone" to "ka_toolbar_match_theme",
+@@ -149,6 +150,7 @@ internal object AntSwitches {
+  } }
+  private val aliases=mapOf(
+   "revisione contestuale" to "Revisione contestuale locale","correzione del paragrafo" to "Revisione contestuale locale","stondatura" to "Angoli arrotondati","angoli tondi" to "Angoli arrotondati",
++  "aspetto originale" to "Usa aspetto originale","tema originale" to "Usa aspetto originale",
+   "effetti originali" to "Effetti originali del tema","effetti del tema" to "Effetti originali del tema","effetti nativi" to "Effetti originali del tema","rgb coordinato" to "Colore RGB dal tema",
+   "barra coordinata" to "Coordina barra icone","barra icone coordinata" to "Coordina barra icone","coordina la barra icone" to "Coordina barra icone","solo icone" to "Solo icone coordinate","icone senza tasti" to "Solo icone coordinate",
+   "rgb" to "Retroilluminazione RGB","luci" to "Retroilluminazione RGB","luci rgb" to "Retroilluminazione RGB","luce sotto i tasti" to "Retroilluminazione RGB",
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+index 724cb094f3f15cdfc2e0b7cb5734aa2c0910ea19..a1251b67d2d66633e9d5152e70df8decd2fb767f 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/BackgroundMaterial.java
+@@ -68,20 +68,20 @@ public final class BackgroundMaterial {
+   return Math.max(caps?15:10,Math.min(caps?100:85,value));
+  }
+  static int crystalOpacity(Context c){
+-  var p=KeyAntPrefs.get(c);
++  var p=Original743.get(c);
+   return (boundedGlass(p)||light(p))?lightPercent(p,false):sharedGlass(p,false);
+  }
+  static int crystalOpacity(Context c,boolean dark){
+-  var p=KeyAntPrefs.get(c);
++  var p=Original743.get(c);
+   return frost(p)?Frost733.BASE.value(p,dark):crystalOpacity(c);
+  }
+  static int lightGlass(Context c,int argb){
+   int pigment=argb&0xffffff;
+   if(pigment!=0xe6e9f4&&pigment!=0x101122)return argb;
+   boolean dark=pigment==0x101122;
+-  if(frost(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xd9dfeb:0x10121b;
+-  else if(prism(KeyAntPrefs.get(c)))pigment=pigment==0xe6e9f4?0xd9deea:0x1c1d26;
+-  else if(KeyAntPrefs.bool(c,"crystal_milk720",true))
++  if(frost(Original743.get(c)))pigment=pigment==0xe6e9f4?0xd9dfeb:0x10121b;
++  else if(prism(Original743.get(c)))pigment=pigment==0xe6e9f4?0xd9deea:0x1c1d26;
++  else if(Original743.bool(c,"crystal_milk720",true))
+    pigment=pigment==0xe6e9f4?0xbac2dc:0x151624;
+   return (crystalOpacity(c,dark)*255/100<<24)|pigment;
+  }
+@@ -90,7 +90,7 @@ public final class BackgroundMaterial {
+   return crystal(c,id)||(mode.equals("glass")&&preset(c).equals("glass")) || (mode.equals("theme")&&lens(id));
+  }
+  public static String preset(Context c){
+-  var p=KeyAntPrefs.get(c);
++  var p=Original743.get(c);
+   String explicit=p.getString("ka_background_preset707",null);
+   if(explicit!=null)return "clear".equals(explicit)?"denser":explicit;
+   // Older builds stored individual controls without a preset. Never discard them.
+@@ -112,7 +112,7 @@ public final class BackgroundMaterial {
+    case "glass",CLEAR,PRISM,FROST -> "glass";
+    case "denser","dense85" -> "transparent";
+    case "theme" -> "theme";
+-   default -> KeyAntPrefs.text(c,"background_material","theme");
++   default -> Original743.text(c,"background_material","theme");
+   };
+  }
+  public static boolean explicit(Context c){return !mode(c).equals("theme");}
+@@ -121,34 +121,34 @@ public final class BackgroundMaterial {
+   String mode=mode(c);
+   if(!mode.equals("theme"))return mode.equals("glass");
+   if(lens(StudioMaterials644.active()))return true;
+-  return SatinCaps.supports(StudioMaterials644.active())||(!automatic(c)&&KeyAntPrefs.bool(c,"surround_blur",false))||SmokeGlassCaps.active()||StudioMaterials644.optical(StudioMaterials644.active());
++  return SatinCaps.supports(StudioMaterials644.active())||(!automatic(c)&&Original743.bool(c,"surround_blur",false))||SmokeGlassCaps.active()||StudioMaterials644.optical(StudioMaterials644.active());
+  }
+  // Independent stronger diffusion. Never rewrite a saved radius or opacity.
+  static boolean deep(Context c){
+-  var p=KeyAntPrefs.get(c);
++  var p=Original743.get(c);
+   return p.getBoolean("ka_deep722",!p.contains("ka_"+crystalKey("blur",clearProfile(p))));
+  }
+  static int effectiveBlur(Context c,String id,boolean dark){
+-  var p=KeyAntPrefs.get(c);
++  var p=Original743.get(c);
+   return frost(p)&&crystal(c,id)?Frost733.BLUR.value(p,dark):effectiveBlur(c,id);
+  }
+  static int effectiveBlur(Context c,String id){
+   if(!crystal(c,id))return blurDp(c,id);
+-  if(frost(KeyAntPrefs.get(c)))return Frost733.BLUR.value(KeyAntPrefs.get(c),Frost733.activeDark());
+-  if(prism(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,PRISM_BLUR,PRISM_DIFFUSION)));
+-  if(light(KeyAntPrefs.get(c)))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,BLUR,LIGHT_BLUR)));
++  if(frost(Original743.get(c)))return Frost733.BLUR.value(Original743.get(c),Frost733.activeDark());
++  if(prism(Original743.get(c)))return Math.max(1,Math.min(48,Original743.number(c,PRISM_BLUR,PRISM_DIFFUSION)));
++  if(light(Original743.get(c)))return Math.max(1,Math.min(48,Original743.number(c,BLUR,LIGHT_BLUR)));
+   if(!deep(c))return blurDp(c,id);
+-  boolean clear=clearProfile(KeyAntPrefs.get(c));
+-  return Math.max(1,Math.min(48,KeyAntPrefs.number(c,crystalKey("deep",clear),clear?19:23)));
++  boolean clear=clearProfile(Original743.get(c));
++  return Math.max(1,Math.min(48,Original743.number(c,crystalKey("deep",clear),clear?19:23)));
+  }
+  public static int blurDp(Context c){return blurDp(c,StudioMaterials644.active());}
+  public static int blurDp(Context c,String id){
+   if(crystal(c,id)){
+-   boolean clear=clearProfile(KeyAntPrefs.get(c));
+-   return Math.max(1,Math.min(48,KeyAntPrefs.number(c,crystalKey("blur",clear),clear?9:11)));
++   boolean clear=clearProfile(Original743.get(c));
++   return Math.max(1,Math.min(48,Original743.number(c,crystalKey("blur",clear),clear?9:11)));
+   }
+-  if(preset(c).equals("glass"))return Math.max(1,Math.min(48,KeyAntPrefs.number(c,"background_lens_blur707",GLASS_BLUR)));
++  if(preset(c).equals("glass"))return Math.max(1,Math.min(48,Original743.number(c,"background_lens_blur707",GLASS_BLUR)));
+   int base=lens(id)?GLASS_BLUR:SatinCaps.supports(id)?8:18;
+-  return automatic(c)?base:Math.max(0,Math.min(48,KeyAntPrefs.number(c,"background_blur",base)));
++  return automatic(c)?base:Math.max(0,Math.min(48,Original743.number(c,"background_blur",base)));
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+index be58a48189340c946521a7033ce57ebaec59894d..0e4f0ac568227b75d09e2f5c99978d4249ce0007 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/CapPreview.java
+@@ -107,7 +107,7 @@ private final GlassCaps glassCaps=new GlassCaps();
+         beginFrame();continuous=false;c.save();c.clipRect(0,0,getWidth(),getHeight());
+         c.drawColor(glass?(dark?0xff22232b:0xffdce0e9):(profile.equals("nova")?(dark?0xff111212:0xffd4d6d3):ThemeCatalog.background(profile,dark)));
+         if(StudioMaterials644.optical(MakeKeyAnt.base(profile))){demoMatrix.setScale(getWidth(),getHeight());demoWallpaper.setLocalMatrix(demoMatrix);demo.setShader(demoWallpaper);c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setShader(null);demo.setColor(ThemeCatalog.background(profile,dark));demo.setAlpha(OpaqueMode660.enabled(getContext())?255:UnifiedTransparency.previewOpacity(getContext(),profile,72)*255/100);c.drawRect(0,0,getWidth(),getHeight(),demo);demo.setAlpha(255);}
+-        boolean prismPreview=BackgroundMaterial.boundedGlass(KeyAntPrefs.get(getContext()))&&!OpaqueMode660.enabled(getContext());
++        boolean prismPreview=BackgroundMaterial.boundedGlass(Original743.get(getContext()))&&!OpaqueMode660.enabled(getContext());
+         if(prismPreview){
+           backgroundSample.draw(c,getContext(),getWidth(),getHeight(),profile,dark,false);
+           satin.profile(getContext(),profile,dark);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ContextActions651.java b/app/src/main/java/helium314/keyboard/keyforma/ContextActions651.java
+index 18c2925aa7948b470e4d3282d955d9c2a95492e6..a73186656107ffcb9c6d9111d22210a89591d412 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ContextActions651.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ContextActions651.java
+@@ -61,8 +61,15 @@ public final class ContextActions651 {
+     }
+     private void refresh(){
+         if(!permitted()){clear();return;}
++        // Some editors deliver selection changes more than 100 ms apart while
++        // still processing a burst. Reading here blocks input behind the whole
++        // queue. changed() replaces this retry, and clear() cancels it.
++        if(ime.deferContextRecognition()){
++            handler.removeCallbacks(refresh);
++            handler.postDelayed(refresh,150);
++            return;
++        }
+         CharSequence before=ime.contextActionText651();
+-        long now=SystemClock.uptimeMillis();
+         var next=ActionModes664.filter(ime,recognize(before));
+         handler.removeCallbacks(expire);
+         // Keep the collapsed icon available while this editor still contains the phrase.
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java b/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3aa11b38a1cf61053be767d7fad18ac37b22d0e
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/ImageRecovery743.java
+@@ -0,0 +1,128 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.app.AlertDialog;
++import android.content.*;
++import android.net.Uri;
++import android.os.*;
++import android.provider.MediaStore;
++import android.view.WindowManager;
++import android.view.inputmethod.*;
++import android.widget.Toast;
++import androidx.core.content.FileProvider;
++import helium314.keyboard.latin.LatinIME;
++import helium314.keyboard.latin.settings.Settings;
++import java.io.*;
++import java.util.concurrent.Executor;
++
++/** Explicit alternatives after an editor rejects rich content. Never copy or export on a timer. */
++final class ImageRecovery743 {
++    private ImageRecovery743() {}
++    private static AlertDialog open;
++    static void close(LatinIME ime) {
++        if (open != null && owner==ime) {
++            AlertDialog old=open;
++            open=null;
++            owner=null;
++            old.dismiss();
++        }
++    }
++    private static LatinIME owner;
++    static boolean active(LatinIME ime,EditorInfo editor,InputConnection input,String value) {
++        return editor!=null && input!=null && editor==ime.getCurrentInputEditorInfo()
++            && input==ime.getCurrentInputConnection() && ime.personalStorageReady()
++            && AuthenticatorBridge700.unlocked(ime) && TouchHeatmap.permitted(editor)
++            && !Settings.getValues().mIncognitoModeEnabled && MediaClipboard.isImage(value)
++            && MediaClipboard.file(ime,value).isFile();
++    }
++    static boolean show(LatinIME ime,EditorInfo editor,InputConnection input,String value,Executor worker,boolean conversionFailed) {
++        if (!active(ime,editor,input,value) || !ime.isInputViewShown() || ime.getWindow()==null) return false;
++        var parent=ime.getWindow().getWindow();
++        if (parent==null || parent.getDecorView().getWindowToken()==null) return false;
++        close(ime);
++        boolean gallery=Build.VERSION.SDK_INT>=29;
++        String reason=conversionFailed?"Conversione non riuscita. ":"Questo campo non ha accettato l’immagine dalla tastiera. ";
++        String[] options=gallery?new String[]{"Copia e incolla con Android","Salva una copia in Galleria"}:
++            new String[]{"Copia e incolla con Android"};
++        AlertDialog dialog=new AlertDialog.Builder(ime,android.R.style.Theme_DeviceDefault_Dialog_Alert)
++            .setItems(options,(d,index)->{
++                if (ime!=owner || open!=d || !ime.isInputViewShown() || !active(ime,editor,input,value)) return;
++                if(index==0) {
++                    boolean requested=nativePaste(ime,editor,input,value);
++                    Toast.makeText(ime,requested?"Controlla l’allegato prima di inviare.":"Incolla non disponibile. Usa il tasto + della chat.",Toast.LENGTH_SHORT).show();
++                } else {
++                    Context app=ime.getApplicationContext();
++                    worker.execute(()->{
++                        boolean saved;
++                        try { saveCopy(app,value);saved=true; }
++                        catch(IOException|RuntimeException failure) { saved=false; }
++                        String message=saved?"Copia in Immagini/KeyAnt. Usa + nella chat per allegarla.":"Salvataggio non riuscito. L’originale resta in KeyAnt.";
++                        new Handler(Looper.getMainLooper()).post(()->Toast.makeText(app,message,Toast.LENGTH_LONG).show());
++                    });
++                }
++            }).setNegativeButton("Annulla",null).create();
++        android.widget.TextView header=new android.widget.TextView(dialog.getContext());
++        int dp=Math.round(ime.getResources().getDisplayMetrics().density*20);
++        header.setPadding(dp,dp,dp,dp/2);
++        header.setTextSize(15);
++        header.setText(reason+"«Copia e incolla» sostituisce gli appunti con questa immagine."+
++            (gallery?" Se non appare in chat, salva una copia e allegala con +.":""));
++        dialog.setCustomTitle(header);
++        var win=dialog.getWindow();
++        if(win==null)return false;
++        var params=win.getAttributes();
++        params.token=parent.getDecorView().getWindowToken();
++        params.type=WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
++        win.setAttributes(params);
++        // The receiving editor must keep window focus to read Android's clipboard.
++        // This is a touch-only IME panel, like the suggestion picker.
++        win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
++        dialog.setOnDismissListener(d->{if(open==dialog){open=null;owner=null;}});
++        try { dialog.show();open=dialog;owner=ime;return true; }
++        catch(WindowManager.BadTokenException invalid){return false;}
++    }
++    // A native paste is a request, not proof of an attachment. Keep the original offer available.
++    static boolean nativePaste(LatinIME ime,EditorInfo editor,InputConnection input,String value) {
++        if (!active(ime,editor,input,value)) return false;
++        try {
++            Uri uri=FileProvider.getUriForFile(ime,ime.getPackageName()+".media",MediaClipboard.file(ime,value));
++            ClipboardManager manager=ime.getSystemService(ClipboardManager.class);
++            ClipData clip=new ClipData("Immagine",new String[]{MediaClipboard.mime(value)},new ClipData.Item(uri));
++            ime.prepareKeyAntGesture();
++            if (!active(ime,editor,input,value))return false;
++            manager.setPrimaryClip(clip);
++            ClipData current=manager.getPrimaryClip();
++            return sameImage(current,uri) && active(ime,editor,input,value)
++                && input.performContextMenuAction(android.R.id.paste);
++        } catch(RuntimeException ignored){return false;}
++    }
++    static boolean sameImage(ClipData clip,Uri uri) {
++        if(clip==null || clip.getItemCount()!=1 || !clip.getDescription().hasMimeType("image/*"))return false;
++        ClipData.Item item=clip.getItemAt(0);
++        return uri.equals(item.getUri()) && item.getText()==null && item.getIntent()==null && item.getHtmlText()==null;
++    }
++    static void saveCopy(Context app,String value)throws IOException {
++        if(Build.VERSION.SDK_INT<29 || !MediaClipboard.isImage(value))throw new IOException();
++        File file=MediaClipboard.file(app,value);
++        ContentResolver resolver=app.getContentResolver();
++        ContentValues meta=new ContentValues();
++        meta.put(MediaStore.MediaColumns.DISPLAY_NAME,"KeyAnt-"+System.currentTimeMillis()+value.substring(value.lastIndexOf('.')));
++        meta.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/KeyAnt");
++        meta.put(MediaStore.MediaColumns.MIME_TYPE,MediaClipboard.mime(value));
++        meta.put(MediaStore.MediaColumns.IS_PENDING,1);
++        Uri uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,meta);
++        if(uri==null)throw new IOException();
++        boolean complete=false;
++        try {
++            try(InputStream in=new FileInputStream(file);OutputStream out=resolver.openOutputStream(uri)){
++                if(out==null)throw new IOException();
++                byte[] buffer=new byte[32768];
++                int n;
++                while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
++            }
++            meta.clear();meta.put(MediaStore.MediaColumns.IS_PENDING,0);
++            complete=resolver.update(uri,meta,null,null)>0;
++            if(!complete)throw new IOException();
++        } finally { if(!complete)resolver.delete(uri,null,null); }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyColorOverrides.java b/app/src/main/java/helium314/keyboard/keyforma/KeyColorOverrides.java
+index 37b76a8d5e5fc714e98eb1e3814cae1f2ebd4baf..334288ab38b111c10fe7f8b2309bceb158d7296a 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyColorOverrides.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyColorOverrides.java
+@@ -41,7 +41,7 @@ public final class KeyColorOverrides {
+  // Rendering only reads the requested slot. An absent legacy switch is
+  // equivalent to enabled when a slot exists and a no-op when it does not.
+  private static boolean useSlot(Context c,String profile){
+-  var p=KeyAntPrefs.get(c);
++  var p=Original743.get(c);
+   return profile.equals(p.getString("ka_key_colors_theme",""))&&p.getBoolean("ka_key_color_enabled",true);
+  }
+  public static void reset(Context c){var p=KeyAntPrefs.get(c);var e=p.edit();for(String k:p.getAll().keySet())if(k.startsWith("ka_key_color_"))e.remove(k);e.remove("ka_saved_key_palette_"+p.getString("ka_key_colors_theme","")).apply();}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java b/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java
+index d4e34391a119d79e3b786765a2c4c790491dba42..b04ca676cda65b446f02c01e202f2fb7854ab8e8 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java
+@@ -16,18 +16,18 @@ public final class KeyEffects {
+  private boolean playPalette,themePalette;private String profile="";private boolean neon;private String mode="off";private boolean outline;private int color,intensity,outlineColor,duration=520,spread=300,speed=50;private final float d;
+  public KeyEffects(Context c){d=c.getResources().getDisplayMetrics().density;reload(c);}
+  public void reload(Context c){reload(c,helium314.keyboard.latin.settings.Settings.getValues()==null?null:helium314.keyboard.latin.settings.Settings.getValues().mColors);}
+- public void reload(Context c,Object colors){led.configure(c);touchFace.configure(c);String palette=KeyAntPrefs.text(c,"rgb_color_choice","");playPalette=palette.equals("playstation");themePalette=palette.equals("theme")||KeyAntPrefs.bool(c,"rgb_theme_overlay",false);mode=effectiveMode(c);outline=KeyAntPrefs.bool(c,"outline",false);outlineColor=KeyAntPrefs.number(c,"outline_color",0xffbb86fc);color=KeyAntPrefs.number(c,"rgb_color",0xfff64b66);intensity=KeyAntPrefs.number(c,"rgb_intensity",70);duration=Math.max(180,KeyAntPrefs.number(c,"rgb_duration",520));spread=KeyAntPrefs.number(c,"rgb_spread",300);speed=KeyAntPrefs.number(c,"rgb_speed",50);
++ public void reload(Context c,Object colors){led.configure(c);touchFace.configure(c);String palette=Original743.text(c,"rgb_color_choice","");playPalette=palette.equals("playstation");themePalette=palette.equals("theme")||Original743.bool(c,"rgb_theme_overlay",false);mode=effectiveMode(c);outline=Original743.bool(c,"outline",false);outlineColor=Original743.number(c,"outline_color",0xffbb86fc);color=Original743.number(c,"rgb_color",0xfff64b66);intensity=Original743.number(c,"rgb_intensity",70);duration=Math.max(180,Original743.number(c,"rgb_duration",520));spread=Original743.number(c,"rgb_spread",300);speed=Original743.number(c,"rgb_speed",50);
+  profile=colors instanceof FormaColors?((FormaColors)colors).getProfile():colors instanceof GlassColors?"glass":"classic";
+  color=configuredColor(c,profile);neon=profile.equals("neon");mode=effectiveMode(c,profile);makerLights.configureTheme(c,profile);var design=MakeKeyAnt.get(profile);if(design!=null)led.selectContour(design.optString("rgbContour","inherit"));active.reload(c,profile);
+  if(ThemeEffects697.enabled(c,profile)){touchFace.nativeOnly();outline=false;}
+  
+  }
+  public static int configuredColor(Context c,String profile){
+-  return (KeyAntPrefs.bool(c,"rgb_theme_overlay",false)||"theme".equals(KeyAntPrefs.text(c,"rgb_color_choice","")))?ThemeCatalog.accent(profile==null||profile.isEmpty()?"classic":profile):KeyAntPrefs.number(c,"rgb_color",0xfff64b66);
++  return (Original743.bool(c,"rgb_theme_overlay",false)||"theme".equals(Original743.text(c,"rgb_color_choice","")))?ThemeCatalog.accent(profile==null||profile.isEmpty()?"classic":profile):Original743.number(c,"rgb_color",0xfff64b66);
+  }
+  public static String resolveMode(String custom,String profile,boolean original){return custom;}
+  public static String effectiveMode(Context c){return effectiveMode(c,StudioMaterials644.active());}
+- public static String effectiveMode(Context c,String base){String effect=KeyAntPrefs.text(c,"rgb",MakeKeyAnt.base(base).equals("ps30")?"ps_pulse":"off");return KeyAntPrefs.bool(c,"rgb_enabled",!effect.equals("off"))?effect:"off";}
++ public static String effectiveMode(Context c,String base){String effect=Original743.text(c,"rgb",MakeKeyAnt.base(base).equals("ps30")?"ps_pulse":"off");return Original743.bool(c,"rgb_enabled",!effect.equals("off"))?effect:"off";}
+  public boolean draw(Canvas c,Key key){boolean active=drawLight(c,key);illuminateFace(c,key);return drawOverlay(c,key)||active;}
+  public void illuminateFace(Canvas c,Key key){
+   if(!led.beforeLabel()||glintAlpha<=.01f)return;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index f7c664f82c5ff94bb9ab7e596331a38404836705..96eaa9017cafaef4a4a87ed8260808438a24b4e5 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -30,9 +30,9 @@ public final class KeyboardBackdrop extends Drawable {
+ 
+  private final View frame;private final Paint paint=new Paint(3);private final RectF rect=new RectF();
+  public KeyboardBackdrop(View frame){this.frame=frame;}
+- public static boolean openingsEnabled(Context c){return !OpaqueMode660.enabled(c)&&KeyAntPrefs.bool(c,"transparent_surround",false)&&!FloatingKeyboard.enabled(c);}
++ public static boolean openingsEnabled(Context c){return !OpaqueMode660.enabled(c)&&Original743.bool(c,"transparent_surround",false)&&!FloatingKeyboard.enabled(c);}
+  public static boolean enabled(Context c){return openingsEnabled(c)||surface(c)||rounded(c);}
+- public static boolean rounded(Context c){return KeyAntPrefs.bool(c,"rounded_keyboard",false)&&!FloatingKeyboard.enabled(c);}
++ public static boolean rounded(Context c){return Original743.bool(c,"rounded_keyboard",false)&&!FloatingKeyboard.enabled(c);}
+  public static boolean surface(Context c){return UnifiedTransparency.surfaceEnabled(c)&&!FloatingKeyboard.enabled(c);}
+  public static void style(View frame){if(enabled(frame.getContext())){if(!(frame.getBackground() instanceof KeyboardBackdrop))frame.setBackground(new KeyboardBackdrop(frame));frame.setOutlineProvider(rounded(frame.getContext())?ROUNDED:ViewOutlineProvider.BACKGROUND);frame.setClipToOutline(rounded(frame.getContext()));frame.setElevation(0);frame.invalidate();}else if(frame.getBackground() instanceof KeyboardBackdrop){frame.setClipToOutline(false);frame.setOutlineProvider(ViewOutlineProvider.BACKGROUND);frame.setBackground(null);Settings.getValues().mColors.setBackground(frame,ColorType.MAIN_BACKGROUND);frame.invalidate();}}
+  /** Body-only transparent openings, keeping suggestions, controls and all key hitboxes intact. */
+@@ -80,7 +80,7 @@ public final class KeyboardBackdrop extends Drawable {
+   Rect keyBounds=new Rect(0,0,keys.getWidth(),keys.getHeight());((ViewGroup)frame).offsetDescendantRectToMyCoords(keys,keyBounds);int dx=keyBounds.left,dy=keyBounds.top;
+   canvas.save();for(Rect hole:holes){Rect moved=new Rect(hole);moved.offset(dx,dy);canvas.clipOutRect(moved);}drawBase(canvas,color,keys);canvas.restore();
+   // Split center is clear. Unified side margins get a controllable translucent tint.
+-  if(!keys.getKeyboard().mId.mIsSplitLayout){int opacity=KeyAntPrefs.number(frame.getContext(),"surround_opacity",35);paint.setColor((color&0xffffff)|(Math.max(0,Math.min(90,opacity))*255/100<<24));
++  if(!keys.getKeyboard().mId.mIsSplitLayout){int opacity=Original743.number(frame.getContext(),"surround_opacity",35);paint.setColor((color&0xffffff)|(Math.max(0,Math.min(90,opacity))*255/100<<24));
+    for(Rect hole:holes){rect.set(hole);rect.offset(dx,dy);canvas.drawRect(rect,paint);}
+   }
+  }
+@@ -148,13 +148,13 @@ public final class KeyboardBackdrop extends Drawable {
+  // With system blur keep docked Prisma bounded to its content. One UI's separate
+  // view effect and the other presets keep their existing full-height popup host.
+  public static boolean fitPrismWindow(Context c){
+-  return BackgroundMaterial.boundedGlass(KeyAntPrefs.get(c))&&BackgroundMaterial.glass(c)
++  return BackgroundMaterial.boundedGlass(Original743.get(c))&&BackgroundMaterial.glass(c)
+       &&!FloatingKeyboard.enabled(c)&&Lens708.available(c);
+  }
+  public static boolean boundedPrism(View view){
+   return view.getRootView().getLayoutParams() instanceof WindowManager.LayoutParams p
+       &&p.type==WindowManager.LayoutParams.TYPE_INPUT_METHOD&&p.height==ViewGroup.LayoutParams.WRAP_CONTENT
+-      &&BackgroundMaterial.boundedGlass(KeyAntPrefs.get(view.getContext()));
++      &&BackgroundMaterial.boundedGlass(Original743.get(view.getContext()));
+  }
+  // The IME root can still be MATCH_PARENT while switching editors or blur modes.
+  // Prisma must start at the actual toolbar, not at the top of the editor.
+@@ -188,18 +188,18 @@ public final class KeyboardBackdrop extends Drawable {
+   int requested=wantsBlur&&keys!=null&&state.vendor.allowed(ime)?Lens708.radius(true,split,
+     openingsEnabled(ime),BackgroundMaterial.effectiveBlur(ime,StudioMaterials644.active()),ime.getResources().getDisplayMetrics().density):0;
+   int radius=requested>0&&Lens708.available(ime)?requested:0;
+-  if(radius>0&&BackgroundMaterial.boundedGlass(KeyAntPrefs.get(ime))
++  if(radius>0&&BackgroundMaterial.boundedGlass(Original743.get(ime))
+       &&w.getAttributes().height==ViewGroup.LayoutParams.MATCH_PARENT)radius=0;
+   View body=input.findViewById(R.id.main_keyboard_frame);
+   boolean joined=UnifiedTransparency.joined(ime);
+   int top=keys==null?w.getDecorView().getHeight():KeyboardGeometry.windowBounds(keys).top;
+   if(keys!=null&&joined){
+-   top=joinedBlurTop(input,body,top,BackgroundMaterial.boundedGlass(KeyAntPrefs.get(ime)));
++   top=joinedBlurTop(input,body,top,BackgroundMaterial.boundedGlass(Original743.get(ime)));
+   }
+   int bottom=joined||keys==null?0:Math.max(0,w.getDecorView().getHeight()-KeyboardGeometry.windowBounds(keys).bottom);
+-  state.top=Math.max(0,top);state.bottom=bottom;String signature=top+":"+bottom+":"+radius+":"+NavigationSurface.opacity(ime)+":"+BackgroundMaterial.boundedGlass(KeyAntPrefs.get(ime));
++  state.top=Math.max(0,top);state.bottom=bottom;String signature=top+":"+bottom+":"+radius+":"+NavigationSurface.opacity(ime)+":"+BackgroundMaterial.boundedGlass(Original743.get(ime));
+   if(!state.signature.equals(signature)){
+-   boolean prism=radius>0&&BackgroundMaterial.boundedGlass(KeyAntPrefs.get(ime));
++   boolean prism=radius>0&&BackgroundMaterial.boundedGlass(Original743.get(ime));
+    if(!prism)w.setBackgroundDrawable(radius>0||NavigationSurface.enabled(ime)?new BlurWindowBackground(Math.max(0,top),bottom,w):new ColorDrawable(Color.TRANSPARENT));
+    if(Build.VERSION.SDK_INT>=31){
+     try{w.setBackgroundBlurRadius(radius);}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
+index 49940d97b49990d4a16cceb9515b3bf1e08cdc05..6639413662c5ee1524d59454b0a7973bb5a10988 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardLayoutPreview.java
+@@ -136,7 +136,14 @@ public final class KeyboardLayoutPreview extends View {
+     private int heightForPreview(){if(sizingProfile!=null)return DimensionProfiles697.height(getContext(),sizingProfile,rowDp,numbers);if(deviceLayout)return heightForTheme(getContext(),trial);return KeyboardGeometry.bodyHeight(getResources().getDisplayMetrics().density,(floatingWidth>0?Math.max(38,Math.min(46,Math.round(floatingWidth*.125f))):rowDp),numbers)+Math.round(4*getResources().getDisplayMetrics().density*(Settings.getValues().mBottomPaddingScale-1f));}
+     @Override protected void onMeasure(int w,int h){int width=MeasureSpec.getSize(w);float scale=(float)width/widthForPreview();setMeasuredDimension(width,resolveSize(Math.round((heightForPreview()+header())*scale),h));}
+     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){if(w>0)rebuild();}
++    private Boolean originals;
++    public KeyboardLayoutPreview originals(boolean original){ originals=original; return this; }
+     private void rebuild(){
++        if(originals==null){buildPreview();return;}
++        Boolean prior=Original743.enter(originals);
++        try {buildPreview();} finally {Original743.enter(prior);}
++    }
++    private void buildPreview(){
+         Context themed=new ContextThemeWrapper(getContext(),KeyboardTheme.getKeyboardTheme(getContext()).mStyleId);
+         nativeWidth=widthForPreview();nativeHeight=heightForPreview();
+         if(keyboard==null){
+@@ -158,6 +165,11 @@ public final class KeyboardLayoutPreview extends View {
+         keyboard.layout(0,0,nativeWidth,nativeHeight);
+     }
+     @Override protected void onDraw(Canvas c){
++        if(originals==null){drawPreview(c);return;}
++        Boolean prior=Original743.enter(originals);
++        try {drawPreview(c);} finally {Original743.enter(prior);}
++    }
++    private void drawPreview(Canvas c){
+         if(keyboard==null)return;
+         String id=trial==null?StudioMaterials644.active():MakeKeyAnt.base(trial);
+         if(BackgroundMaterial.crystal(getContext(),id)){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java b/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java
+index e64ca03f058e25426578729716f2cf284c2983d4..4095bce8b8fae39d3011455c854e8e66e9193d57 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java
+@@ -32,12 +32,13 @@ public final class LanguagePill {
+  private boolean waveShown742;
+  private void voiceState742(String next){
+   if(closed)return;
+-  header.removeCallbacks(reconnect742);
++  boolean pending=holdWave742(waveShown742,voiceState);
+   voiceState=next;
+   // A recognizer can recycle between utterances. Leave the wave mounted for a
+   // brief gap, but show an ongoing retry and never delay stop/error/result.
+   if(holdWave742(waveShown742,next)){
+-   header.postDelayed(reconnect742,480);
++   // Repeated "starting" events belong to one gap. Do not extend it forever.
++   if(!pending)header.postDelayed(reconnect742,480);
+    return;
+   }
+   render();
+@@ -141,7 +142,7 @@ public final class LanguagePill {
+   if(closed)return;
+   if(voice!=null){voice.stop();return;}
+   if(ime.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){VoicePermissionActivity.ask(ime,()->{if(!closed&&header.isShown())dictate();});return;}
+-  invalidateRequest();if(dictation&&KeyAntPrefs.text(ime,"voice_destination","field").equals("field")){live703=LiveDictation703.begin(ime);fieldMode703=live703!=null;}voiceState="Avvio microfono…";voice=new PillVoice(ime,new PillVoice.Listener(){public void state(String text){voiceState742(text);}public void partial(String text){if(!closed){if(!source.equals(text)){source=text;if(fieldMode703&&!live703.update(text)){liveInterrupted703();return;}if(!fieldMode703||!waveShown742)render();}}}public void level(float value){if(closed||mic==null)return;voiceHalo.level(value);wave.level(value);((VoicePillLayout703)content).level(value);}public void ready(String text){voiceState="";voice=null;acceptVoiceResult(text);}public void error(String message){voiceState=message;voice=null;if(fieldMode703){finishLive703();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();return;}if(!closed){render();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();}}});render();voice.start(translate?from:"it",!translate&&!dictation&&mode.equals("web"));
++  invalidateRequest();if(dictation&&KeyAntPrefs.text(ime,"voice_destination","field").equals("field")){live703=LiveDictation703.begin(ime);fieldMode703=live703!=null;}voiceState="Avvio microfono…";voice=new PillVoice(ime,new PillVoice.Listener(){public void state(String text){voiceState742(text);}public void partial(String text){if(!closed){if(!source.equals(text)){source=text;if(fieldMode703&&!live703.update(text)){liveInterrupted703();return;}if(!fieldMode703||!waveShown742)render();}}}public void level(float value){if(closed||mic==null)return;voiceHalo.level(value);if(waveShown742 && "glass".equals(wave.style()))((VoicePillLayout703)content).level(value);else wave.level(value);}public void ready(String text){voiceState="";voice=null;acceptVoiceResult(text);}public void error(String message){voiceState=message;voice=null;if(fieldMode703){finishLive703();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();return;}if(!closed){render();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();}}});render();voice.start(translate?from:"it",!translate&&!dictation&&mode.equals("web"));
+  }
+  void acceptVoiceResult(String text){if(closed)return;if(text==null||text.isBlank()){if(fieldMode703)finishLive703();return;}if(fieldMode703){if(!live703.update(VoiceText700.live(ime,text,VoiceOptions.language(ime,"it")))){source=text;liveInterrupted703();return;}finishLive703();return;}invalidateRequest();source=text.trim();if(dictation){
+   String cleanMode=KeyAntPrefs.text(ime,"voice_cleanup","light");
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LetterLighting.java b/app/src/main/java/helium314/keyboard/keyforma/LetterLighting.java
+index c4bbf6daef6e2435cae92f0ea533da06deadb324..62b7e11aa1bae456b82dad7952db36dcd7898486 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LetterLighting.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LetterLighting.java
+@@ -19,13 +19,13 @@ public final class LetterLighting {
+     public void configure(Context c,Object colors){
+         String profile=colors instanceof FormaColors f?f.getProfile():colors instanceof GlassColors?"glass":ThemeCatalog.profile(KeyAntPrefs.get(c).getString(helium314.keyboard.latin.settings.Settings.PREF_THEME_COLORS,"forma_dark"));
+         materialBloom=ReferenceCollection691.letterBloom(profile);
+-        mode=KeyAntPrefs.text(c,"letter_effect","off");
+-        String source=KeyAntPrefs.text(c,"letter_source","theme");
++        mode=Original743.text(c,"letter_effect","off");
++        String source=Original743.text(c,"letter_source","theme");
+         theme=mode.equals("neon")||source.equals("theme");spectrum=!mode.equals("neon")&&source.equals("spectrum");
+-        color=source.equals("custom")?KeyAntPrefs.number(c,"letter_color",0xffa982ff):TouchFace.colorFor(c,source);
++        color=source.equals("custom")?Original743.number(c,"letter_color",0xffa982ff):TouchFace.colorFor(c,source);
+         if(ThemeEffects697.enabled(c,profile)){mode="off";theme=true;spectrum=false;}
+         density=c.getResources().getDisplayMetrics().density;
+-        int level=switch(KeyAntPrefs.text(c,"display_boost","off")){
++        int level=switch(Original743.text(c,"display_boost","off")){
+             case "1"->1;case "2"->2;case "3"->3;case "4"->4;default->0;};
+         brightness=null;
+         if(level>0){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+index 4ba7f963d0619b16f0029747ddf52671c714f7d5..0883b5d884c7456fe22bdfb56aa753a30a1baa0e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LiquidMaterial.java
+@@ -5,7 +5,7 @@ import helium314.keyboard.latin.settings.Settings;
+ /** Independent glass family. Transmits the actual backing surface; no screenshot capture or fake app content. */
+ public final class LiquidMaterial {
+  private static SharedPreferences prefs;
+- public static void init(Context c){prefs=KeyAntPrefs.get(c);OpaqueMode660.init(c);}
++ public static void init(Context c){prefs=Original743.get(c);OpaqueMode660.init(c);}
+  public static int surfaceCap(String id){return surfaceCap(id,Frost733.activeDark());}
+  public static int surfaceCap(String id,boolean dark){
+   if(prefs==null || OpaqueMode660.enabled() || BackgroundMaterial.CLEAR.equals(MakeKeyAnt.base(id))
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java b/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java
+index 2439350bac537d9c47bdb332b479be474bef1148..f86d6b14ff105322a3a4bb39c97bca9fe3248fd1 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/MediaClipboard.java
+@@ -86,7 +86,7 @@ public final class MediaClipboard {
+  private static final java.util.Map<LatinIME,Object> pendingPastes=new java.util.WeakHashMap<>();
+  private static final ExecutorService TRANSFERS=Executors.newSingleThreadExecutor();
+  /** Called on every input-session boundary, including restarts of the same field. */
+- public static void cancelPendingPaste(LatinIME ime){pendingPastes.remove(ime);}
++ public static void cancelPendingPaste(LatinIME ime){pendingPastes.remove(ime);ImageRecovery743.close(ime);}
+  public static void deliver(LatinIME ime,String value,Consumer<Boolean> done){
+   if(!isMedia(value)){done.accept(false);return;}
+   File original=file(ime,value);
+@@ -113,10 +113,17 @@ public final class MediaClipboard {
+    CommitResult originalResult=commit(ime,editor,connection,original,originalMime);
+    if(originalResult==CommitResult.ACCEPTED){accepted(ime,value);done.accept(true);return;}
+    // An exception is not an explicit rejection: do not risk sending a duplicate attachment.
+-   if(originalResult==CommitResult.FAILED){pasteFailure(ime);done.accept(false);return;}
++   if(originalResult==CommitResult.FAILED){
++    Toast.makeText(ime,"Verifica l’allegato nella chat prima di riprovare.",Toast.LENGTH_SHORT).show();
++    done.accept(false);return;
++   }
++   if(editor!=ime.getCurrentInputEditorInfo()||connection!=ime.getCurrentInputConnection()){done.accept(false);return;}
+   }
+   String compatible=ImagePasteCompatibility.targetMime(editor,originalMime);
+-  if(compatible==null){pasteFailure(ime);done.accept(false);return;}
++  if(compatible==null){
++   if(!ImageRecovery743.show(ime,editor,connection,value,TRANSFERS,false))pasteFailure(ime);
++   done.accept(false);return;
++  }
+   Object ticket=new Object();pendingPastes.put(ime,ticket);
+   Toast.makeText(ime,"Preparo l’immagine compatibile…",Toast.LENGTH_SHORT).show();
+   Context app=ime.getApplicationContext();
+@@ -129,8 +136,14 @@ public final class MediaClipboard {
+     if(pendingPastes.get(ime)!=ticket){done.accept(false);return;}
+     pendingPastes.remove(ime);
+     if(ime.getCurrentInputEditorInfo()!=editor||ime.getCurrentInputConnection()!=connection){done.accept(false);return;}
+-    boolean ok=transfer!=null&&original.isFile()&&accepts(editor,compatible)&&commit(ime,editor,connection,transfer,compatible)==CommitResult.ACCEPTED;
+-    if(ok)accepted(ime,value);else pasteFailure(ime);
++    if(!original.isFile()){done.accept(false);return;}
++    CommitResult result=transfer!=null&&accepts(editor,compatible)
++        ?commit(ime,editor,connection,transfer,compatible):CommitResult.REJECTED;
++    boolean ok=result==CommitResult.ACCEPTED;
++    if(ok)accepted(ime,value);
++    else if(result==CommitResult.FAILED)
++     Toast.makeText(ime,"Verifica l’allegato nella chat prima di riprovare.",Toast.LENGTH_SHORT).show();
++    else if(!ImageRecovery743.show(ime,editor,connection,value,TRANSFERS,transfer==null))pasteFailure(ime);
+     done.accept(ok);
+     if(ok)ime.refreshKeyAntExternalSuggestions();
+    });
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/OpaqueMode660.java b/app/src/main/java/helium314/keyboard/keyforma/OpaqueMode660.java
+index a98f1128e227e3bc18f296066f19e7526efe95ef..fa37583c5e2c5f1254addddab42fb83da5ce2655 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/OpaqueMode660.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/OpaqueMode660.java
+@@ -8,9 +8,9 @@ import android.content.SharedPreferences;
+ public final class OpaqueMode660 {
+     private static SharedPreferences preferences;
+     private OpaqueMode660() {}
+-    public static void init(Context context) { preferences = KeyAntPrefs.get(context); }
++    public static void init(Context context) { preferences = Original743.get(context); }
+     public static boolean enabled() {
+         return preferences != null && preferences.getBoolean("ka_force_opaque", false);
+     }
+-    public static boolean enabled(Context context) { return KeyAntPrefs.bool(context, "force_opaque", false); }
++    public static boolean enabled(Context context) { return Original743.bool(context, "force_opaque", false); }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/Original743.kt b/app/src/main/java/helium314/keyboard/keyforma/Original743.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3be1f8a4b3d49645e0ccbfa36651c1863481212
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/Original743.kt
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma
++
++import android.content.Context
++import android.content.SharedPreferences
++
++/** Render-only preferences. Never migrate, copy, delete or rewrite a user's palette. */
++internal class Original743 private constructor(private val raw:SharedPreferences):SharedPreferences by raw {
++    companion object {
++        const val KEY="ka_theme_original743"
++        private val preview=ThreadLocal<Boolean>()
++        @Volatile private var last:Original743?=null
++        @JvmStatic fun get(c:Context):SharedPreferences {
++            val p=KeyAntPrefs.get(c)
++            val old=last
++            return if(old!=null && old.raw===p) old else Original743(p).also{last=it}
++        }
++        @JvmStatic fun bool(c:Context,k:String,d:Boolean)=get(c).getBoolean("ka_"+k,d)
++        @JvmStatic fun number(c:Context,k:String,d:Int)=get(c).getInt("ka_"+k,d)
++        @JvmStatic fun text(c:Context,k:String,d:String)=get(c).getString("ka_"+k,d)?:d
++
++        // Rebuild and draw are synchronous, including the static LiquidMaterial readers.
++        // Nested previews restore their caller's rendering policy even after an exception.
++        @JvmStatic fun enter(original:Boolean?):Boolean? {
++            val before=preview.get()
++            if(original==null)preview.remove() else preview.set(original)
++            return before
++        }
++    }
++
++    private fun active()=preview.get()?:raw.getBoolean(KEY,false)
++    override fun contains(key:String?)=if(active()) key=="ka_background_preset707" || key=="ka_theme_touch_effects" else raw.contains(key)
++    override fun getString(key:String?,defValue:String?):String? {
++        if(!active())return raw.getString(key,defValue)
++        return if(key=="ka_background_preset707")"theme" else defValue
++    }
++    override fun getBoolean(key:String?,defValue:Boolean)=if(active()) when(key){
++        "ka_theme_touch_effects","ka_crystal_focus727" -> true
++        else -> defValue
++    } else raw.getBoolean(key,defValue)
++    override fun getInt(key:String?,defValue:Int)=if(active()) defValue else raw.getInt(key,defValue)
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java b/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
+index 47639b49aa519c25e72a7d4e5f16d277921c0f3b..09ce7cd431af87de1c4a2a799ce110163ea3ecb7 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
+@@ -37,11 +37,12 @@ public final class PondFrame742 extends LinearLayout {
+         wrapper=findViewById(R.id.keyboard_view_wrapper);
+     }
+     static boolean matches(ToolbarLook look){
+-        return look.enabled && look.showSurface && KoiPond.ID.equals(AnimatedThemes.source(look.material));
++        // Icons-only removes the little button plates, never the pond below the whole row.
++        return look.enabled && KoiPond.ID.equals(AnimatedThemes.source(look.material));
+     }
+     private void resolve(){
+         ToolbarLook look=new ToolbarLook(getContext());
+-        coordinated=matches(look) && KeyAntPrefs.bool(getContext(),"toolbar",true);
++        coordinated=matches(look);
+         tint=tint742(look.materialDark);
+         invalidate();
+     }
+@@ -60,7 +61,7 @@ public final class PondFrame742 extends LinearLayout {
+         if(keys==null || strip==null)return;
+         boolean active=coordinated && keys.getVisibility()==VISIBLE &&
+             wrapper.getVisibility()==VISIBLE && host.getVisibility()==VISIBLE &&
+-            strip.getVisibility()==VISIBLE && host.getHeight()>0 && host.getBottom()==wrapper.getTop()
++            strip.getVisibility()==VISIBLE && host.getHeight()>0 && host.getBottom()<=wrapper.getTop()
+             && keys.getWidth()>0 && keys.getHeight()>0;
+         boolean join=active && keys.usesPond742();
+         tinted=active && !join;
+@@ -78,7 +79,8 @@ public final class PondFrame742 extends LinearLayout {
+             int x=wrapper.getLeft()+keys.getLeft()+keys.getPaddingLeft();
+             int y=wrapper.getTop()+keys.getTop()+keys.getPaddingTop();
+             keys.drawJoinedPond742(this,canvas,x,y,y-host.getTop());
+-        }
+-        super.dispatchDraw(canvas);
++            super.dispatchDraw(canvas);
++            keys.drawPondRipples743(this,canvas,x,y);
++        } else super.dispatchDraw(canvas);
+     }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/Satin725.java b/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
+index 065d4943be0857cf6816670b777344e0559dc7c1..1ec6e6db6e9c6d1b51b3038d7442d293d7a75023 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/Satin725.java
+@@ -22,7 +22,7 @@ final class Satin725 {
+     private int softening;
+     private Boolean profileNight;
+     void profile(Context ctx,String id,boolean night){
+-        ThemeBackdrop next=BackgroundMaterial.boundedGlass(KeyAntPrefs.get(ctx))?source.resolve(id,night):null;
++        ThemeBackdrop next=BackgroundMaterial.boundedGlass(Original743.get(ctx))?source.resolve(id,night):null;
+         profileNight=night;
+         int blur=next==null?0:BackgroundMaterial.effectiveBlur(ctx,id,night);
+         if(artwork!=next||blur!=softening){artwork=next;softening=blur;relief=null;}
+@@ -32,9 +32,9 @@ final class Satin725 {
+     }
+     void draw(Canvas out,Context context,int w,int h,int argb,Keyboard keyboard,float x,float y,float zoom){
+         if(w<=0||h<=0)return;
+-        boolean nextFrost=BackgroundMaterial.frost(KeyAntPrefs.get(context));
+-        boolean nextPrism=nextFrost||BackgroundMaterial.prism(KeyAntPrefs.get(context));
+-        if(OpaqueMode660.enabled(context)||(!nextPrism&&!KeyAntPrefs.bool(context,"crystal_light725",true))){
++        boolean nextFrost=BackgroundMaterial.frost(Original743.get(context));
++        boolean nextPrism=nextFrost||BackgroundMaterial.prism(Original743.get(context));
++        if(OpaqueMode660.enabled(context)||(!nextPrism&&!Original743.bool(context,"crystal_light725",true))){
+             out.drawColor(argb);
+             return;
+         }
+@@ -47,7 +47,7 @@ final class Satin725 {
+                 new int[]{tone(.23f),tone(.055f),argb,tone(-.115f),tone(.048f)},
+                 new float[]{0,.17f,.43f,.81f,1},Shader.TileMode.CLAMP));
+         }
+-        int amount=frost?Frost733.RIM.value(KeyAntPrefs.get(context),profileNight!=null?profileNight:Frost733.activeDark()):Math.max(0,Math.min(100,KeyAntPrefs.number(context,prism?"prism_relief728":"crystal_relief726",75)));
++        int amount=frost?Frost733.RIM.value(Original743.get(context),profileNight!=null?profileNight:Frost733.activeDark()):Math.max(0,Math.min(100,Original743.number(context,prism?"prism_relief728":"crystal_relief726",75)));
+         if(amount==0&&(!prism||artwork==null)){
+             if(prism)out.drawColor(argb);else out.drawRect(0,0,w,h,paint);
+             return;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index aa342924aa2c4676c27396bfc41d78351a98745f..bb9452f227ed422434ef67ccf31000a0d9e15c1e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -25,7 +25,10 @@ internal fun Modifier.settingAnchor(title:String):Modifier=composed {
+ }
+ data class SettingResult @JvmOverloads constructor(val page:String,val title:String,val keywords:String="",val themeId:String?=null){val path:String get()=SettingsSearch.paths[page]?:page}
+ object SettingsSearch {
+- val toolbar667=listOf(SettingResult("themes","Coordina barra icone","abbina materiale colori tastiera barra stock coordinata"),SettingResult("themes","Solo icone coordinate","senza tasti dietro superficie contorno barra coordinata"),SettingResult("bars","Ordine degli strumenti","ANT chat assistente locale icona collegamento barra puntini"),SettingResult("effects","Profilo della luce sotto il tasto","rgb lineetta base metà perimetro lati luce sotto la tastiera"),SettingResult("effects","Effetto aggiuntivo al tocco","superficie tasti alone riflesso dito impulso"),SettingResult("key_style","Decorazione della barra spaziatrice","barra spazio pulita rimuovere loghi Doom Iron disegno simbolo"),SettingResult("effects","Finitura della luce","RGB vetro LED glow luminosità luce intensa"),SettingResult("effects","Effetto sulle lettere","neon illumina caratteri colore originale lettere al tocco"),SettingResult("privacy","Dimensione dei riquadri","appunti griglia piccoli grandi fold cronologia"),SettingResult("trackball","Abbina al tema della tastiera","sfera trackball materiale colore xbox"),SettingResult("bars","Indicatore sulla barra spaziatrice","ritmo velocità scrittura punti volume"),SettingResult("effects","Luce sulla superficie dei tasti","colore pieno LED vetro contorno anteprima tocco"),SettingResult("size","Larghezza per sezione","maniglie palette lettere funzioni spazio numeri simboli"),SettingResult("panel_appearance","Larghezza del calendario","compatto standard mese"),SettingResult("bars","Zona di partenza verso le parole","ultime icone swipe inverso margine"),SettingResult("bars","Attivazione swipe barra","premi trascina immediato"),SettingResult("bars","Risposta dello swipe","morbida rapida bilanciata"),SettingResult("trackball","PIDDU","Barbie Sailor Moon Hello Kitty Kuromi My Melody rosa"),SettingResult("trackball","Volti anime","Luffy Takemichi Hinata Naruto testa miniatura rotazione"),SettingResult("maker","Animazione della barra","manopola meccanica cassetto lamelle ventaglio"),SettingResult("privacy","Pillola anche in incognito e nei login","incolla password privata appunti anonimo"),SettingResult("gestures","Gesti da una coppia di tasti","Q P due dita barra mostra nascondi scorciatoia personalizzata"),SettingResult("gestures","Primo tasto della coppia"),SettingResult("gestures","Secondo tasto della coppia"),SettingResult("gestures","Coppia · verso l’alto"),SettingResult("gestures","Coppia · verso il basso"),SettingResult("gestures","Coppia · verso sinistra"),SettingResult("gestures","Coppia · verso destra"),SettingResult("bars","Swipe verso gli strumenti","animazioni barra freccia parole gesto attiva disattiva"),SettingResult("bars","Swipe verso i suggerimenti","animazioni barra ultima icona gesto attiva disattiva"),SettingResult("edge_panels","Affianca il pannello sinistro sul Fold","PC calendario insieme lettere"),SettingResult("bars","Visualizzazione della barra","classica manopola carosello automatica nascosta"),SettingResult("bars","Apri la manopola","tocco pressione lunga"),SettingResult("edge_panels","Gesto sul tasto Invio","swipe immediato tieni premuto trascina numeri"),SettingResult("edge_panels","Gesto sul tasto ?123 / ABC","swipe immediato ABC simboli prima icona barra"),SettingResult("themes","Luminosità del tema","chiaro scuro sistema"))
++ val toolbar667=listOf(
++ SettingResult("themes","Mostra temi originali","anteprima galleria confronta sfondi senza personalizzazioni"),
++ SettingResult("themes","Usa aspetto originale","tastiera tema di fabbrica ripristina sfondo barra colori effetti reversibile"),
++ SettingResult("themes","Coordina barra icone","abbina materiale colori tastiera barra stock coordinata"),SettingResult("themes","Solo icone coordinate","senza tasti dietro superficie contorno barra coordinata"),SettingResult("bars","Ordine degli strumenti","ANT chat assistente locale icona collegamento barra puntini"),SettingResult("effects","Profilo della luce sotto il tasto","rgb lineetta base metà perimetro lati luce sotto la tastiera"),SettingResult("effects","Effetto aggiuntivo al tocco","superficie tasti alone riflesso dito impulso"),SettingResult("key_style","Decorazione della barra spaziatrice","barra spazio pulita rimuovere loghi Doom Iron disegno simbolo"),SettingResult("effects","Finitura della luce","RGB vetro LED glow luminosità luce intensa"),SettingResult("effects","Effetto sulle lettere","neon illumina caratteri colore originale lettere al tocco"),SettingResult("privacy","Dimensione dei riquadri","appunti griglia piccoli grandi fold cronologia"),SettingResult("trackball","Abbina al tema della tastiera","sfera trackball materiale colore xbox"),SettingResult("bars","Indicatore sulla barra spaziatrice","ritmo velocità scrittura punti volume"),SettingResult("effects","Luce sulla superficie dei tasti","colore pieno LED vetro contorno anteprima tocco"),SettingResult("size","Larghezza per sezione","maniglie palette lettere funzioni spazio numeri simboli"),SettingResult("panel_appearance","Larghezza del calendario","compatto standard mese"),SettingResult("bars","Zona di partenza verso le parole","ultime icone swipe inverso margine"),SettingResult("bars","Attivazione swipe barra","premi trascina immediato"),SettingResult("bars","Risposta dello swipe","morbida rapida bilanciata"),SettingResult("trackball","PIDDU","Barbie Sailor Moon Hello Kitty Kuromi My Melody rosa"),SettingResult("trackball","Volti anime","Luffy Takemichi Hinata Naruto testa miniatura rotazione"),SettingResult("maker","Animazione della barra","manopola meccanica cassetto lamelle ventaglio"),SettingResult("privacy","Pillola anche in incognito e nei login","incolla password privata appunti anonimo"),SettingResult("gestures","Gesti da una coppia di tasti","Q P due dita barra mostra nascondi scorciatoia personalizzata"),SettingResult("gestures","Primo tasto della coppia"),SettingResult("gestures","Secondo tasto della coppia"),SettingResult("gestures","Coppia · verso l’alto"),SettingResult("gestures","Coppia · verso il basso"),SettingResult("gestures","Coppia · verso sinistra"),SettingResult("gestures","Coppia · verso destra"),SettingResult("bars","Swipe verso gli strumenti","animazioni barra freccia parole gesto attiva disattiva"),SettingResult("bars","Swipe verso i suggerimenti","animazioni barra ultima icona gesto attiva disattiva"),SettingResult("edge_panels","Affianca il pannello sinistro sul Fold","PC calendario insieme lettere"),SettingResult("bars","Visualizzazione della barra","classica manopola carosello automatica nascosta"),SettingResult("bars","Apri la manopola","tocco pressione lunga"),SettingResult("edge_panels","Gesto sul tasto Invio","swipe immediato tieni premuto trascina numeri"),SettingResult("edge_panels","Gesto sul tasto ?123 / ABC","swipe immediato ABC simboli prima icona barra"),SettingResult("themes","Luminosità del tema","chiaro scuro sistema"))
+  val selectionTitles=setOf("Effetto del perimetro","Colore del perimetro","Spessore del perimetro · dp","Intensità della luce · %")
+  val movementTitles=setOf("Precisione · dp per carattere","Accelerazione della sfera","Inerzia della sfera","Tocco singolo sulla sfera")
+  val voiceTextTitles=setOf("Anteprima vocale leggibile","Ripensamenti temporali espliciti","Ripensamenti numerici espliciti","Punteggiatura automatica","Domande prudenti","Pausa nella dettatura · secondi","Comandi di punteggiatura","Pulizia della dettatura")
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index c370bf18f1a88c1dbac7d4a81081355cf726e657..8ea754b30c562f06f02abbb3daf0b81a66626a61 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -94,9 +94,11 @@ class StudioActivity : ComponentActivity() {
+  if(shownPage !in setOf("home","search","maker","maker_library","ant")){
+   val parent=StudioNavigation.parent(shownPage)
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+-   TextButton(onClick={page=parent;searchTarget=""}){Text(titles[parent]?:"Impostazioni",style=MaterialTheme.typography.labelMedium)}
+-   Text("›",color=MaterialTheme.colorScheme.onSurfaceVariant)
+-   Text(titles[shownPage]?:shownPage,Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,maxLines=2)
++   FilledTonalButton(onClick={page=parent;searchTarget=""},contentPadding=PaddingValues(horizontal=14.dp,vertical=6.dp)){
++    Text(titles[parent]?:"Impostazioni",style=MaterialTheme.typography.labelLarge)
++   }
++   StudioArrow743(false)
++   Text(titles[shownPage]?:shownPage,Modifier.weight(1f).padding(start=6.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   }
+  }
+  CompositionLocalProvider(LocalSettingTarget provides searchTarget){
+@@ -159,7 +161,7 @@ class StudioActivity : ComponentActivity() {
+  groups.forEach{(group,sections)->Text(group,Modifier.padding(top=12.dp,start=4.dp),style=MaterialTheme.typography.titleMedium);StudioDestinations(sections){page=it}}
+  StudioCard{Choice("Brillantezza dei colori","display_boost","off",listOf("off" to "Naturale · tema originale","1" to "1 · Leggera","2" to "2 · Luminosa","3" to "3 · Intensa","4" to "4 · Massima"))}
+  Text("Tipografia e comandi di sistema",style=MaterialTheme.typography.titleMedium)
+- StudioCard{listOf(Triple("appearance","Tipografia e dettagli","Caratteri, etichette e simboli"),Triple("layouts","Layout avanzati","Disposizioni e alfabeti"),Triple("toolbar","Comandi di sistema","Opzioni della barra Android")).forEach{(route,label,detail)->Row(Modifier.fillMaxWidth().clickable{c.startActivity(Intent(c,helium314.keyboard.settings.SettingsActivity::class.java).putExtra("keyant_page",route))}.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(label,style=MaterialTheme.typography.titleSmall);Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Text("›")}}}
++ StudioCard{listOf(Triple("appearance","Tipografia e dettagli","Caratteri, etichette e simboli"),Triple("layouts","Layout avanzati","Disposizioni e alfabeti"),Triple("toolbar","Comandi di sistema","Opzioni della barra Android")).forEach{(route,label,detail)->Row(Modifier.fillMaxWidth().clickable{c.startActivity(Intent(c,helium314.keyboard.settings.SettingsActivity::class.java).putExtra("keyant_page",route))}.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(label,style=MaterialTheme.typography.titleSmall);Text(detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};StudioArrow743(false)}}}
+ 
+ 
+  }
+@@ -347,11 +349,11 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+  }
+ }
+ @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+-@Composable private fun ThemeGalleryPreview(id:String,night:Boolean,favorite:Boolean,onPreview:()->Unit,onFavorite:()->Unit){
++@Composable private fun ThemeGalleryPreview(id:String,night:Boolean,originals:Boolean,favorite:Boolean,onPreview:()->Unit,onFavorite:()->Unit){
+  val interaction=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
+  val pressed by interaction.collectIsPressedAsState()
+  Box(Modifier.fillMaxWidth()){
+- AndroidView(factory={KeyboardLayoutPreview(it).thumbnail(id,night)},update={it.alpha=if(pressed).87f else 1f},modifier=Modifier.fillMaxWidth().aspectRatio(themeKeyboardRatio(id)).padding(6.dp).combinedClickable(interactionSource=interaction,indication=null,onClick=onPreview,onClickLabel="Prova il tema",onLongClick=onFavorite,onLongClickLabel=if(favorite)"Rimuovi dai Preferiti" else "Aggiungi ai Preferiti").semantics{contentDescription="Anteprima ${ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(id)]}"})
++ AndroidView(factory={KeyboardLayoutPreview(it).originals(originals).thumbnail(id,night)},update={it.alpha=if(pressed).87f else 1f},modifier=Modifier.fillMaxWidth().aspectRatio(themeKeyboardRatio(id)).padding(horizontal=7.dp,vertical=5.dp).clip(RoundedCornerShape(10.dp)).combinedClickable(interactionSource=interaction,indication=null,onClick=onPreview,onClickLabel="Prova il tema",onLongClick=onFavorite,onLongClickLabel=if(favorite)"Rimuovi dai Preferiti" else "Aggiungi ai Preferiti").semantics{contentDescription="Anteprima ${ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(id)]}"})
+   androidx.compose.animation.AnimatedVisibility(favorite,modifier=Modifier.align(Alignment.TopEnd),enter=fadeIn(tween(180))+androidx.compose.animation.scaleIn(tween(220)),exit=fadeOut(tween(150))){Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.primaryContainer,modifier=Modifier.padding(6.dp)){Text("★",Modifier.padding(horizontal=10.dp,vertical=4.dp),color=MaterialTheme.colorScheme.onPrimaryContainer)} }
+  }
+ 
+@@ -360,6 +362,15 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+ @Composable fun ThemePicker(){
+  var previewTheme by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+  val c=LocalContext.current;val p=c.prefs()
++ var originals by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
++ var liveOriginal by remember(p){mutableStateOf(p.getBoolean(Original743.KEY,false))}
++ DisposableEffect(p){
++  val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{data,name->
++   if(name==Original743.KEY)liveOriginal=data.getBoolean(Original743.KEY,false)
++  }
++  p.registerOnSharedPreferenceChangeListener(listener)
++  onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}
++ }
+  var favoriteRevision by remember { mutableIntStateOf(0) }
+  fun favorite(id:String){val added=ThemeUsage.toggleFavorite(c,id);favoriteRevision++;android.widget.Toast.makeText(c,if(added)"Aggiunto ai Preferiti" else "Rimosso dai Preferiti",android.widget.Toast.LENGTH_SHORT).show()}
+  var family by remember{mutableStateOf(MakeKeyAnt.base(ThemeCatalog.profile(p.getString(Settings.PREF_THEME_COLORS, "forma_light")!!)))}
+@@ -383,17 +394,18 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+  val pager = key(collection,columns) { rememberPagerState(initialPage=maxOf(0,collectionIds.indexOf(targetTheme?:family))/pageSize,pageCount={ maxOf(1,(collectionIds.size+pageSize-1)/pageSize) }) }; val themeScope=rememberCoroutineScope()
+  StudioCard{
+   Row(Modifier.fillMaxWidth().settingAnchor("Catalogo temi").padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+-   key(family,night){AndroidView(factory={KeyboardLayoutPreview(it).thumbnail(family,night)},modifier=Modifier.width(86.dp).aspectRatio(themeKeyboardRatio(family)))}
+-   Column(Modifier.weight(1f).padding(start=12.dp)){Text("Tema attivo",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(family)],style=MaterialTheme.typography.titleSmall)}
++   key(family,night,liveOriginal){AndroidView(factory={KeyboardLayoutPreview(it).thumbnail(family,night)},modifier=Modifier.width(86.dp).aspectRatio(themeKeyboardRatio(family)))}
++   Column(Modifier.weight(1f).padding(start=12.dp)){Text(if(liveOriginal)"Attivo · originale" else "Tema attivo",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(family)],style=MaterialTheme.typography.titleSmall)}
+    TextButton(onClick={previewTheme=family}){Text("Prova")}
+   }
+- }
+- StudioCard{
+-  Text("Modalità del tema",Modifier.padding(horizontal=12.dp,vertical=4.dp),style=MaterialTheme.typography.titleSmall)
++  HorizontalDivider(Modifier.padding(horizontal=12.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.4f))
+   Box(Modifier.fillMaxWidth().settingAnchor("Luminosità del tema")){
+    ThemeDial741(mode){mode=it;apply()}
+   }
+  }
++ StudioCard{
++  StudioSwitch697("Mostra temi originali","Solo nelle anteprime",originals){originals=it}
++ }
+  var chooseCollection by remember{mutableStateOf(false)}
+  if(chooseCollection)ThemeCollection665(collection,requestedNight,{chooseCollection=false}){collection=it;chooseCollection=false}
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+@@ -410,32 +422,71 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+   Note("Il punto attiva i salti al tocco. Prova e stop comandano il display, i numeri cambiano il volo. Orbita affina la forma con il tocco adattivo attivo dopo più parole confermate.")
+  }
+  if(collection=="Stile Apple") Toggle("Mostra i 5 temi Apple precedenti","show_legacy_apple715",false,"Perla calda, Cristallo, Ghiaccio, Liquid · Fumé e Vetro piatto. Restano disponibili nella ricerca e nei preferiti."){favoriteRevision++}
+- Text(collection+" · "+collectionIds.size+" temi",Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
+  if(collectionIds.isEmpty())Note("Tieni premuta l’anteprima di un tema per aggiungerlo ai Preferiti. Tienila premuta di nuovo per rimuoverlo.")
+  LaunchedEffect(searchTarget,collection,columns){pager.scrollToPage(maxOf(0,collectionIds.indexOf(targetTheme?:family))/pageSize)}
+  val pageCount=(collectionIds.size+pageSize-1)/pageSize
+  LaunchedEffect(pageCount){if(pager.currentPage>=maxOf(1,pageCount))pager.scrollToPage(maxOf(0,pageCount-1))}
+- if(pageCount>1)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={themeScope.launch{pager.animateScrollToPage(pager.currentPage-1)}},enabled=pager.currentPage>0){Text("‹ Precedenti")};Text("${pager.currentPage+1} / $pageCount · ${collectionIds.size} temi");TextButton(onClick={themeScope.launch{pager.animateScrollToPage(pager.currentPage+1)}},enabled=pager.currentPage+1<pageCount){Text("Successivi ›")}}
+- Box(Modifier.fillMaxWidth()){
++ Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(start=6.dp),verticalAlignment=Alignment.CenterVertically){
++  Column(Modifier.weight(1f)){
++   Text(collection,style=MaterialTheme.typography.titleMedium)
++   Text(if(collectionIds.size==1)"1 tema" else "${collectionIds.size} temi",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
++  }
++  if(pageCount>1){
++   IconButton(onClick={themeScope.launch{pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0))}},enabled=pager.currentPage>0,modifier=Modifier.semantics{contentDescription="Precedenti"}){Box(Modifier.graphicsLayer{alpha=if(pager.currentPage>0)1f else .38f}){StudioIcon("arrow_left")}}
++   Text("${pager.currentPage+1} / $pageCount",style=MaterialTheme.typography.labelLarge)
++   IconButton(onClick={themeScope.launch{pager.animateScrollToPage((pager.currentPage+1).coerceAtMost(pageCount-1))}},enabled=pager.currentPage+1<pageCount,modifier=Modifier.semantics{contentDescription="Successivi"}){Box(Modifier.graphicsLayer{rotationZ=180f;alpha=if(pager.currentPage+1<pageCount)1f else .38f}){StudioIcon("arrow_left")}}
++  }
++ }
++ val arrival=remember{androidx.compose.animation.core.Animatable(1f)}
++ var previous by remember{mutableStateOf(collection to originals)}
++ LaunchedEffect(collection,originals){
++  if(previous!=(collection to originals)){
++   previous=collection to originals
++   arrival.snapTo(0f)
++   arrival.animateTo(1f,tween(220))
++  }
++ }
++ Box(Modifier.fillMaxWidth().animateContentSize().graphicsLayer{
++  val rest=1f-arrival.value
++  alpha=1f-.42f*rest
++  translationY=8.dp.toPx()*rest
++ }){
+  HorizontalPager(state=pager,modifier=Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,key={"$collection-$it"}){pageIndex->Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+  collectionIds.drop(pageIndex*pageSize).take(pageSize).chunked(columns).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+-  pair.forEach{id->val index=ThemeCatalog.IDS.indexOf(id);Card(modifier=Modifier.weight(1f).settingAnchor(ThemeCatalog.NAMES[index]),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=if(family==id)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)){
+-   Row(Modifier.fillMaxWidth().combinedClickable(onClick={previewTheme=id},onLongClick={favorite(id)},onLongClickLabel=if(ThemeUsage.favorite(c,id))"Rimuovi dai Preferiti" else "Aggiungi ai Preferiti").heightIn(min=46.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(family==id,onClick={family=id;ThemeUsage.record(c,id);apply()},modifier=Modifier.semantics{contentDescription="Applica tema "+ThemeCatalog.NAMES[index]});Text((if(ThemeUsage.favorite(c,id))"★ " else "")+ThemeCatalog.NAMES[index]+" · "+ThemeCatalog.appearanceLabel(id),fontSize=13.sp,fontWeight=FontWeight.SemiBold)}
+-   key(id,ThemeCatalog.effectiveDark(id,requestedNight)){ThemeGalleryPreview(id,ThemeCatalog.effectiveDark(id,requestedNight),ThemeUsage.favorite(c,id),onPreview={previewTheme=id},onFavorite={favorite(id)})}
+-  }}
++  pair.forEach{id->val index=ThemeCatalog.IDS.indexOf(id)
++   val selected=family==id
++   val color=MaterialTheme.colorScheme
++   val rim by animateColorAsState(if(selected)accent717().copy(alpha=.72f) else color.outlineVariant.copy(alpha=.36f),tween(220))
++   val wash by animateColorAsState(if(selected)accent717().copy(alpha=.16f) else color.surfaceVariant.copy(alpha=.13f),tween(220))
++   Card(modifier=Modifier.weight(1f).settingAnchor(ThemeCatalog.NAMES[index]),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,rim),colors=CardDefaults.cardColors(containerColor=color.surfaceContainerLow)){
++   Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(wash,Color.Transparent))).padding(bottom=3.dp)){
++   Row(Modifier.fillMaxWidth().combinedClickable(onClick={previewTheme=id},onLongClick={favorite(id)},onLongClickLabel=if(ThemeUsage.favorite(c,id))"Rimuovi dai Preferiti" else "Aggiungi ai Preferiti").heightIn(min=46.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(family==id,onClick={family=id;ThemeUsage.record(c,id);apply()},modifier=Modifier.semantics{contentDescription="Applica tema "+ThemeCatalog.NAMES[index]});Column(Modifier.weight(1f).padding(top=9.dp,bottom=9.dp,end=4.dp)){
++    Text((if(ThemeUsage.favorite(c,id))"★ " else "")+ThemeCatalog.NAMES[index],fontSize=13.sp,lineHeight=17.sp,minLines=2,fontWeight=FontWeight.SemiBold)
++    Text(ThemeCatalog.appearanceLabel(id),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
++   }}
++   key(id,ThemeCatalog.effectiveDark(id,requestedNight),originals,selected){ThemeGalleryPreview(id,ThemeCatalog.effectiveDark(id,requestedNight),originals,ThemeUsage.favorite(c,id),onPreview={previewTheme=id},onFavorite={favorite(id)})}
++  }}}
+   repeat(columns-pair.size){Spacer(Modifier.weight(1f))}
+  }}
+  }}}
+- ThemeAppearance697(family)
+- previewTheme?.let{id->ThemeTrialDialog(id,ThemeCatalog.effectiveDark(id,requestedNight),onApply={family=id;ThemeUsage.record(c,id);apply()}){previewTheme=null}}
+- if(LiquidMaterial.family(family)&&collection==ThemeCatalog.collection(family)){
++ StudioCard{
++  StudioSwitch697("Usa aspetto originale",if(liveOriginal)"Disattiva per ritrovare le tue regolazioni sul tema scelto." else "Applica sfondo, tasti, barra ed effetti del tema alla tastiera.",liveOriginal){
++   p.edit().putBoolean(Original743.KEY,it).apply()
++   Settings.getInstance().loadSettings(c)
++   helium314.keyboard.keyboard.KeyboardLayoutSet.onKeyboardThemeChanged()
++   KeyboardSwitcher.getInstance().setThemeNeedsReload()
++  }
++ }
++ ThemeAppearance697(family,liveOriginal)
++ previewTheme?.let{id->ThemeTrialDialog(id,ThemeCatalog.effectiveDark(id,requestedNight),originals,liveOriginal,onApply={family=id;ThemeUsage.record(c,id);apply()}){previewTheme=null}}
++ if(!liveOriginal&&LiquidMaterial.family(family)&&collection==ThemeCatalog.collection(family)){
+   var adjust by remember(family,liquidTarget,smokeTarget){mutableStateOf(smokeTarget||liquidTarget&&searchTarget!="Liquid Glass Android")}
+   OutlinedButton(onClick={adjust=!adjust},modifier=Modifier.fillMaxWidth()){Text(if(SatinCaps.supports(family)){if(adjust)"Chiudi regolazione superfici" else "Regola le superfici del tema"}else if(adjust)"Chiudi regolazione vetro" else "Regola il vetro del tema attivo")}
+   if(adjust)LiquidControls(family,night)
+  }
+  if(smokeTarget&&family!=SmokeGlassCaps.ID)LiquidControls(SmokeGlassCaps.ID,true)
+  if(liquidTarget&&collection=="Stile Apple"&&!LiquidMaterial.family(family))Note("Scegli un tema Liquid Glass per regolare sfondo e tasti.")
+- if(family=="glass"&&collection==ThemeCatalog.collection(family))StudioCard{Range("Angoli dei tasti Glass","corner",8,4,24){KeyMaterialSample(true)};Range("Opacità dei tasti Glass","glass_opacity",85,35,100){KeyMaterialSample(true)}}
++ if(!liveOriginal&&family=="glass"&&collection==ThemeCatalog.collection(family))StudioCard{Range("Angoli dei tasti Glass","corner",8,4,24){KeyMaterialSample(true)};Range("Opacità dei tasti Glass","glass_opacity",85,35,100){KeyMaterialSample(true)}}
+  if(collection=="Plastica traslucida")Note("Scocche traslucide, riflessi e tasti scolpiti. Xbox verde conserva esattamente il suo aspetto originale.")
+  if(collection=="Animati")Note("Tocca punti diversi dell’anteprima. Le carpe seguono le dita e i meccanismi accelerano con il ritmo dei tocchi. Il movimento si ferma da solo.")
+  if(collection=="Stile Apple")Note("Tutte le finiture Apple e Liquid Glass, raccolte insieme. I materiali e le trasparenze esistenti restano conservati.")
+@@ -650,7 +701,7 @@ private fun configureBilingual(c:android.content.Context){
+  StudioCard{Text("Anteprima completa",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge);ToolbarDemo737(revision)
+  Choice("Tema delle icone","toolbar_look","current",toolbarThemes647){ToolbarCoordination693.manual(c,it)}
+  if(ToolbarCoordination693.selection(c)=="cap_motion_koi" || StudioMaterials644.active()=="motion_koi")
+-  Note("Con Koi su tastiera e barra lo stagno continua dietro le icone. Su altre tastiere la barra Koi è azzurra e semitrasparente. Con una barra diversa i pesci restano sotto.")
++  Note("Con Koi su tastiera e barra lo stagno continua anche dietro i suggerimenti e in modalità Solo icone. Su altre tastiere la barra Koi è azzurra e semitrasparente. Con una barra diversa i pesci restano sotto.")
+  Note("Tema corrente segue la tastiera anche quando la cambi. Scegli un altro stile per abbinarlo a mano.")
+  if(!ToolbarCoordination693.controlled(c,MakeKeyAnt.get(MakeKeyAnt.active())))Toggle("Contorno e superficie dei pulsanti","toolbar_key_outline",true,"Disattiva per tenere solo le icone del tema, con i loro colori, disegni e luci. Non cambia le aree di tocco.")
+  Toggle("Animazioni al tocco","toolbar_animation",true)
+@@ -686,7 +737,7 @@ private fun configureBilingual(c:android.content.Context){
+  Choice("Dimensione riquadri del menu ⋯","tool_grid_size","compact",listOf("compact" to "Compatta","original" to "Originale","large" to "Grande"))
+  var open by remember{mutableStateOf(false)}
+  val ink=MaterialTheme.colorScheme.onSurface;val bg=MaterialTheme.colorScheme.surfaceContainer
+- StudioCard{Row(Modifier.fillMaxWidth().settingAnchor("Organizza strumenti · panchina e comandi attivi").clickable{open=true}.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Organizza il pannello ⋯",style=MaterialTheme.typography.titleSmall);Text("Aggiungi, rimuovi e trascina gli strumenti. Disponibile anche tenendo premuta un’icona nel pannello.",style=MaterialTheme.typography.bodySmall)};Text("›")}}
++ StudioCard{Row(Modifier.fillMaxWidth().settingAnchor("Organizza strumenti · panchina e comandi attivi").clickable{open=true}.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Organizza il pannello ⋯",style=MaterialTheme.typography.titleSmall);Text("Aggiungi, rimuovi e trascina gli strumenti. Disponibile anche tenendo premuta un’icona nel pannello.",style=MaterialTheme.typography.bodySmall)};StudioArrow743(false)}}
+  if(open)GlassPanel717("Organizza il pannello ⋯",{open=false}){AndroidView(factory={c->android.widget.ScrollView(c).apply{addView(ToolPanelEditor(c,ink.toArgb(),bg.toArgb(),true,{}, {open=false}).settingsMode())}},modifier=Modifier.fillMaxWidth().heightIn(max=500.dp))}
+ }
+ 
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
+index ec833121c4603c7db9d1fb636c6b74a3f8b70bf4..7884375565339e0b5729998f885d238a4a1b81a3 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
+@@ -15,36 +15,135 @@ import androidx.compose.ui.*
+ import androidx.compose.ui.graphics.*
+ import androidx.compose.ui.unit.dp
+ 
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.selection.selectableGroup
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.collectIsPressedAsState
++import androidx.compose.ui.draw.*
++import androidx.compose.ui.geometry.*
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.layout.*
++import androidx.compose.ui.platform.LocalLayoutDirection
++import androidx.compose.ui.semantics.*
++import androidx.compose.ui.unit.LayoutDirection
++
++import kotlin.math.roundToInt
++import kotlinx.coroutines.launch
++
++/** Bounds in the row's coordinates. The highlight travels with the contents during a swipe. */
+ @Composable internal fun StudioTabs697(selected:String,items:List<Pair<String,String>>,choose:(String)->Unit){
+- val state=rememberLazyListState();val index=items.indexOfFirst{it.first==selected}
+- LaunchedEffect(index){if(index>=0)state.animateScrollToItem(index)}
+- LazyRow(state=state,horizontalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=4.dp)){
+-  items(items,key={it.first}){(id,label)->
+-   val active=id==selected;val color by animateColorAsState(if(active)accent717() else MaterialTheme.colorScheme.surfaceContainerLow,label="Sezione")
+-   Surface(onClick={choose(id)},selected=active,shape=RoundedCornerShape(24.dp),color=color,
+-    contentColor=if(active)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+-    border=BorderStroke(.5.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.35f))){
+-    Box(Modifier.glint717().heightIn(min=48.dp).padding(horizontal=14.dp,vertical=8.dp),contentAlignment=Alignment.Center){
+-     Text(label,style=MaterialTheme.typography.labelLarge)
++ val scroll=rememberScrollState()
++ val bounds=remember(items){mutableStateMapOf<String,Pair<Int,Int>>()}
++ val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
++ var viewport by remember{mutableIntStateOf(0)}
++ var total by remember{mutableIntStateOf(0)}
++
++ val target=bounds[selected]
++ val left=remember{Animatable(0f)}
++ val right=remember{Animatable(0f)}
++ var ready by remember{mutableStateOf(false)}
++ val shape=RoundedCornerShape(50)
++ val tint=accent717()
++ val palette=MaterialTheme.colorScheme
++ val dark=palette.surface.luminance()<.45f
++ val rim=palette.outlineVariant.copy(alpha=.42f)
++ LaunchedEffect(target,viewport,total,rtl){
++  if(target==null || viewport==0 || total==0)return@LaunchedEffect
++  val x=target.first.toFloat()
++  val end=x+target.second
++  val offset=(if(rtl)total-end else x) - (viewport-target.second)*.5f
++  val dest=offset.roundToInt().coerceIn(0,(total-viewport).coerceAtLeast(0))
++  if(!ready){
++   left.snapTo(x);right.snapTo(end);scroll.scrollTo(dest);ready=true
++  }else{
++   // Lead with the front edge of the lens. One new selection cancels all three motions.
++   val forward=x>=left.value
++   launch{left.animateTo(x,tween(if(forward)310 else 235,easing=FastOutSlowInEasing))}
++   launch{right.animateTo(end,tween(if(forward)235 else 310,easing=FastOutSlowInEasing))}
++   launch{scroll.animateScrollTo(dest,tween(285,easing=FastOutSlowInEasing))}
++  }
++ }
++ Box(Modifier.fillMaxWidth().wrapContentWidth(Alignment.Start).clip(shape).background(palette.surfaceContainerLow)
++  .border(.75.dp,rim,shape).onSizeChanged{viewport=it.width}
++  .drawWithContent{
++   drawContent()
++   val edge=minOf(size.width*.14f,29.dp.toPx())
++   val bg=palette.surfaceContainerLow
++   val clear=bg.copy(alpha=0f)
++   if(if(rtl)scroll.canScrollForward else scroll.canScrollBackward)
++    drawRect(Brush.horizontalGradient(listOf(bg,bg.copy(alpha=.78f),clear),0f,edge),size=Size(edge,size.height))
++   if(if(rtl)scroll.canScrollBackward else scroll.canScrollForward)
++    drawRect(Brush.horizontalGradient(listOf(clear,bg.copy(alpha=.78f),bg),size.width-edge,size.width),topLeft=Offset(size.width-edge,0f),size=Size(edge,size.height))
++  }.horizontalScroll(scroll)){
++  Row(Modifier.selectableGroup().onSizeChanged{total=it.width}.drawBehind{
++   if(!ready)return@drawBehind
++   val h=size.height-8.dp.toPx()
++   val w=(right.value-left.value).coerceAtLeast(1f)
++   val start=Offset(left.value,4.dp.toPx())
++   val rect=Size(w,h)
++   val r=CornerRadius(h/2)
++   val base=if(dark)Color(0xff174776) else Color(0xffcbe6ff)
++   drawRoundRect(Brush.verticalGradient(listOf(lerp(base,Color.White,.12f),base,lerp(base,tint,.2f))),start,rect,r)
++   drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(alpha=.77f),tint.copy(alpha=.42f),Color.White.copy(alpha=.36f)),start,start+Offset(w,h)),start,rect,r,style=Stroke(.85.dp.toPx()))
++  }.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
++   Spacer(Modifier.width(4.dp))
++   items.forEach{(id,label)->key(id){
++    val active=id==selected
++    val ink by animateColorAsState(if(active) (if(dark)Color.White else Color(0xff09386b)) else palette.onSurfaceVariant,tween(145),label="Categoria")
++    val press=remember{MutableInteractionSource()}
++    val down by press.collectIsPressedAsState()
++    val scale by animateFloatAsState(if(down).94f else 1f,spring(.72f,540f),label="Pressione")
++    Box(Modifier.onPlaced{
++     bounds[id]=(it.positionInParent().x.roundToInt()) to it.size.width
++    }.heightIn(min=48.dp).clip(shape).selectable(active,interactionSource=press,indication=null,role=Role.Tab){if(!active)choose(id)}
++     .padding(horizontal=15.dp,vertical=8.dp),contentAlignment=Alignment.Center){
++     Text(label,Modifier.graphicsLayer{scaleX=scale;scaleY=scale},style=MaterialTheme.typography.labelLarge,color=ink,maxLines=1)
+     }
+-   }
++   }}
++   Spacer(Modifier.width(4.dp))
+   }
+  }
+ }
++
++@Composable internal fun StudioLink743(title:String,icon:String,action:()->Unit){
++ val scheme=MaterialTheme.colorScheme
++ val shape=RoundedCornerShape(16.dp)
++ Row(Modifier.fillMaxWidth().clip(shape)
++  .background(Brush.horizontalGradient(listOf(accent717().copy(alpha=.115f),scheme.surfaceContainerHigh.copy(alpha=.55f))))
++  .border(.7.dp,scheme.outlineVariant.copy(alpha=.36f),shape)
++  .clickable(role=Role.Button,onClick=action).heightIn(min=52.dp).padding(horizontal=14.dp,vertical=10.dp),
++  verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
++   StudioIcon(icon)
++   Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
++   if(icon!="refresh")StudioArrow743(false)
++ }
++}
++
++@Composable internal fun StudioArrow743(open:Boolean){
++ val angle by animateFloatAsState(if(open)90f else 0f,tween(225),label="Apertura")
++ val ink=MaterialTheme.colorScheme.onSurfaceVariant
++ val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
++ Canvas(Modifier.size(18.dp).graphicsLayer{rotationZ=if(rtl)180-angle else angle}){
++  val a=Offset(size.width*.36f,size.height*.22f)
++  val b=Offset(size.width*.64f,size.height*.5f)
++  drawLine(ink,a,b,1.8.dp.toPx(),StrokeCap.Round)
++  drawLine(ink,b,Offset(a.x,size.height-a.y),1.8.dp.toPx(),StrokeCap.Round)
++ }
++}
+ @Composable internal fun StudioFold697(title:String,description:String,initial:Boolean=false,content:@Composable ColumnScope.()->Unit){
+  var expanded by rememberSaveable(title){mutableStateOf(initial)}
+  val target=LocalSettingTarget.current
+  LaunchedEffect(target){if(target==title || title=="Aspetto del tema" && target in setOf("Colori personali degli altri tasti","Coordina barra icone","Solo icone coordinate","Angoli arrotondati","Effetti originali del tema","RGB","Colore RGB dal tema","Suono","Vibrazione"))expanded=true}
+  StudioCard{
+-  Surface(onClick={expanded=!expanded},color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().settingAnchor(title)){
+-   Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleSmall);Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Text(if(expanded)"−" else "+",style=MaterialTheme.typography.titleLarge)}
++  Surface(onClick={expanded=!expanded},color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().settingAnchor(title).semantics{stateDescription=if(expanded)"Aperto" else "Chiuso"}){
++   Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleSmall);Text(description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Box(Modifier.size(34.dp).background(accent717().copy(alpha=.11f),RoundedCornerShape(50)),contentAlignment=Alignment.Center){StudioArrow743(expanded)}}
+   }
+   AnimatedVisibility(expanded){Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
+  }
+ }
+ @Composable internal fun StudioSwitch697(title:String,subtitle:String,on:Boolean,enabled:Boolean=true,change:(Boolean)->Unit){
+- Row(Modifier.fillMaxWidth().settingAnchor(title).toggleable(value=on,enabled=enabled,role=Role.Switch,onValueChange=change).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
++ Row(Modifier.fillMaxWidth().settingAnchor(title).clip(RoundedCornerShape(16.dp)).heightIn(min=56.dp).toggleable(value=on,enabled=enabled,role=Role.Switch,onValueChange=change).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+   Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleSmall,color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant);if(subtitle.isNotEmpty())Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+-  Switch(on,null,enabled=enabled)
++  GlassSwitch(on,null,enabled=enabled)
+  }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeAppearance697.kt b/app/src/main/java/helium314/keyboard/keyforma/ThemeAppearance697.kt
+index 488ede908ec018ab46f15795342d3bdb1dd2c375..db32fd206eed780aa215d6290204b0d275931134 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeAppearance697.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeAppearance697.kt
+@@ -10,33 +10,38 @@ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.viewinterop.AndroidView
+ import helium314.keyboard.latin.settings.Settings
+-@Composable internal fun ThemeAppearance697(profile:String){
++@Composable internal fun ThemeAppearance697(profile:String,original:Boolean=false){
+  val c=LocalContext.current;val p=KeyAntPrefs.get(c);var revision by remember{mutableIntStateOf(0)}
+  DisposableEffect(p){val l=SharedPreferences.OnSharedPreferenceChangeListener{_,_->revision++};p.registerOnSharedPreferenceChangeListener(l);onDispose{p.unregisterOnSharedPreferenceChangeListener(l)}}
+  fun bool(key:String,default:Boolean=false)=p.getBoolean(key,default)
+  fun change(key:String,value:Boolean){val edit=p.edit().putBoolean(key,value);if(key.startsWith("ka_rgb"))edit.putString("ka_rgb_setting_profile",profile);edit.apply();Settings.getInstance().loadSettings(c);helium314.keyboard.keyboard.KeyboardLayoutSet.onKeyboardThemeChanged();helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()}
+  revision
+- StudioFold697("Aspetto del tema","Barra, angoli, effetti e feedback",false){
++ StudioFold697("Aspetto del tema",if(original)"Aspetto originale · suono e vibrazione" else "Barra, angoli, effetti e feedback",false){
++  if(!original){
+   StudioSwitch697("Coordina barra icone",if(bool("ka_toolbar_match_theme"))"Materiale e colori del tema" else "Barra stock",bool("ka_toolbar_match_theme")){change("ka_toolbar_match_theme",it)}
+   if(bool("ka_toolbar_match_theme"))StudioSwitch697("Solo icone coordinate","Conserva il colore, senza copritasti",bool("ka_toolbar_theme_icons_only")){change("ka_toolbar_theme_icons_only",it)}
+   StudioSwitch697("Colori personali degli altri tasti",if(KeyColorOverrides.enabled(c,profile))"Personalizzato · virgola, punto e funzioni" else "Colori originali del tema",KeyColorOverrides.enabled(c,profile)){KeyColorOverrides.selectTheme(c,profile);change("ka_key_color_enabled",it)}
+-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+-   TextButton(onClick={KeyColorOverrides.choose(c,profile,"comma","palette_0");KeyColorOverrides.choose(c,profile,"period","palette_0");change("ka_key_color_enabled",true)}){Text("Punto e virgola come lettere")}
+-   TextButton(onClick={c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","keycolors"))}){Text("Colori ›")}
++  StudioLink743("Punto e virgola come lettere","refresh"){
++   KeyColorOverrides.choose(c,profile,"comma","palette_0")
++   KeyColorOverrides.choose(c,profile,"period","palette_0")
++   change("ka_key_color_enabled",true)
+   }
++  StudioLink743("Colori dei tasti","theme"){c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","keycolors"))}
+   StudioSwitch697("Angoli arrotondati","Stondatura del bordo della tastiera",bool("ka_rounded_keyboard")){change("ka_rounded_keyboard",it)}
+   StudioSwitch697("Effetti originali del tema",if(ThemeEffects697.enabled(c,profile))ThemeEffects697.description(profile) else "Usa i tuoi effetti personali",ThemeEffects697.enabled(c,profile)){change("ka_theme_touch_effects",it)}
+   Text("Disattivando gli effetti originali ritrovi le tue regolazioni. RGB, suono e vibrazione restano indipendenti.",Modifier.padding(horizontal=12.dp),style=MaterialTheme.typography.bodySmall)
+   val rgb=KeyEffects.effectiveMode(c,profile)!="off"
+   StudioSwitch697("RGB",if(rgb)"Acceso" else "Spento · regolazioni conservate",rgb){if(it){p.edit().putBoolean("ka_rgb_enabled",true).putString("ka_rgb_setting_profile",profile).apply();if(KeyAntPrefs.text(c,"rgb","off")=="off")p.edit().putString("ka_rgb","fixed").apply()}else ThemeRgb694.off(c)}
+   if(rgb)StudioSwitch697("Colore RGB dal tema","Segue i cambi di tema senza perdere il colore personale",bool("ka_rgb_theme_overlay")){change("ka_rgb_theme_overlay",it)}
++  }
+   StudioSwitch697("Suono","Click dei tasti",bool(Settings.PREF_SOUND_ON,Settings.getValues().mSoundOn)){change(Settings.PREF_SOUND_ON,it)}
+   StudioSwitch697("Vibrazione","Feedback al tocco",bool(Settings.PREF_VIBRATE_ON,Settings.getValues().mVibrateOn)){change(Settings.PREF_VIBRATE_ON,it)}
+   AndroidView(factory={ToolbarSampleView(it,false)},update={it.refresh(revision)},modifier=Modifier.fillMaxWidth().height(52.dp))
+   Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){
+-   key(profile){AndroidView(factory={KeyboardLayoutPreview(it)},update={it.configureCurrent(revision,true)},modifier=Modifier.widthIn(max=520.dp).fillMaxWidth(.9f))}
++   key(profile,original){AndroidView(factory={KeyboardLayoutPreview(it)},update={it.configureCurrent(revision,true)},modifier=Modifier.widthIn(max=520.dp).fillMaxWidth(.9f))}
+   }
+-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){TextButton(onClick={c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","effects"))}){Text("Luci e tocco")};TextButton(onClick={c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","sounds"))}){Text("Suono e vibrazione")}}
++  if(!original)StudioLink743("Luci e tocco","rgb"){c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","effects"))}
++  StudioLink743("Suono e vibrazione","sound"){c.startActivity(Intent(c,StudioActivity::class.java).putExtra("page","sounds"))}
+  }
+- StudioFold697("Superfici","Vetro, opacità e trasparenza"){OpaqueModeSwitch660()}
++ if(!original)StudioFold697("Superfici","Vetro, opacità e trasparenza"){OpaqueModeSwitch660()}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeEffects697.java b/app/src/main/java/helium314/keyboard/keyforma/ThemeEffects697.java
+index 9e8f3be3a8c5fa4b2535a22035e0cc3472621d0a..b43614dae00ea5f4b2fa54c4d67370acc37f16ed 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeEffects697.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeEffects697.java
+@@ -5,7 +5,7 @@ import android.content.Context;
+ public final class ThemeEffects697 {
+  private ThemeEffects697(){}
+  public static boolean enabled(Context c,String profile){
+-  var draft=MakeKeyAnt.get(profile);if(profile!=null&&profile.startsWith("preview_")&&draft!=null&&draft.has("nativeTouch"))return draft.optBoolean("nativeTouch");return KeyAntPrefs.bool(c,"theme_touch_effects",draft!=null&&draft.optBoolean("nativeTouch"));
++  var draft=MakeKeyAnt.get(profile);if(profile!=null&&profile.startsWith("preview_")&&draft!=null&&draft.has("nativeTouch"))return draft.optBoolean("nativeTouch");return Original743.bool(c,"theme_touch_effects",draft!=null&&draft.optBoolean("nativeTouch"));
+  }
+  public static String description(String profile){
+   if(MakeKeyAnt.is(profile))return "Risposta e corsa definite nella creazione Maker";
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeTrialDialog.kt b/app/src/main/java/helium314/keyboard/keyforma/ThemeTrialDialog.kt
+index fd082fd7a77fbfae58ac61eba160f84d1e0c4a50..8479738f1df0d371da16b29f16c9d5e573e920d1 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeTrialDialog.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeTrialDialog.kt
+@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.delay
+ internal val LocalTrialBlur669=compositionLocalOf<MutableState<Boolean>?>{null}
+ /** An isolated trial: keys edit this selection only; neither preferences nor the IME are touched. */
+-@Composable internal fun ThemeTrialDialog(id:String,dark:Boolean,onApply:(()->Unit)?=null,onClose:()->Unit){
++@Composable internal fun ThemeTrialDialog(id:String,dark:Boolean,originals:Boolean,liveOriginal:Boolean,onApply:(()->Unit)?=null,onClose:()->Unit){
+  var entered by remember{mutableStateOf(false)};var closing by remember{mutableStateOf(false)}
+  var value by remember(id){mutableStateOf(TextFieldValue(""))}
+  var shift by remember(id){mutableStateOf(false)};var symbols by remember(id){mutableStateOf(false)}
+@@ -44,7 +44,7 @@ internal val LocalTrialBlur669=compositionLocalOf<MutableState<Boolean>?>{null}
+     Surface(shape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp),shadowElevation=12.dp,tonalElevation=8.dp,modifier=Modifier.widthIn(max=900.dp).fillMaxWidth().clickable(remember{MutableInteractionSource()},indication=null){}){
+      Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+       Row(Modifier.padding(start=16.dp,end=6.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically){
+-       Column(Modifier.weight(1f)){Text(ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(id)],style=MaterialTheme.typography.titleMedium);Text("Prova prima di confermare",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
++       Column(Modifier.weight(1f)){Text(ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(id)],style=MaterialTheme.typography.titleMedium);Text(if(originals==liveOriginal)"Prova prima di confermare" else if(originals)"Conferma mantiene le tue regolazioni" else "Conferma usa l’aspetto originale",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        IconButton(onClick=::dismiss,modifier=Modifier.semantics{contentDescription="Chiudi anteprima"}){StudioIcon("close")}
+       }
+       Row(Modifier.padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+@@ -53,7 +53,7 @@ internal val LocalTrialBlur669=compositionLocalOf<MutableState<Boolean>?>{null}
+        }
+        if(onApply!=null)Button(onClick={if(!closing){onApply();dismiss()}},modifier=Modifier.semantics{contentDescription="Usa questo tema"}){Text("Conferma")}
+       }
+-      key(id,dark){AndroidView(factory={KeyboardLayoutPreview(it).apply{trialTheme(id,dark)}},update={preview->preview.trialLayer(shift,symbols);preview.pick=java.util.function.IntConsumer{code->press(if(code in 97..122)code-32 else if(code == -201 || code == -202)-10001 else code)}},modifier=Modifier.fillMaxWidth().heightIn(max=availableKeyboardHeight).semantics{contentDescription="Tastiera di prova"})}
++      key(id,dark){AndroidView(factory={KeyboardLayoutPreview(it).originals(originals).apply{trialTheme(id,dark)}},update={preview->preview.trialLayer(shift,symbols);preview.pick=java.util.function.IntConsumer{code->press(if(code in 97..122)code-32 else if(code == -201 || code == -202)-10001 else code)}},modifier=Modifier.fillMaxWidth().heightIn(max=availableKeyboardHeight).semantics{contentDescription="Tastiera di prova"})}
+      }
+     }
+    }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarCoordination693.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarCoordination693.java
+index 5ef6d4a357ab227e4a86fd080fcbc499fcbf64f4..b89f8a8de913e31cba9481ca6633ce3a73e824fd 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarCoordination693.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarCoordination693.java
+@@ -7,16 +7,16 @@ import org.json.JSONObject;
+ /** One policy for the live bar, samples, Maker and assistant. Explicit global choices win. */
+ public final class ToolbarCoordination693 {
+  private ToolbarCoordination693(){}
+- public static boolean controlled(Context c,JSONObject draft){return KeyAntPrefs.get(c).contains("ka_toolbar_match_theme")||draft!=null&&draft.has("toolbar_match_theme");}
++ public static boolean controlled(Context c,JSONObject draft){return Original743.get(c).contains("ka_toolbar_match_theme")||draft!=null&&draft.has("toolbar_match_theme");}
+  public static boolean enabled(Context c){return enabled(c,MakeKeyAnt.get(MakeKeyAnt.active()));}
+  public static boolean enabled(Context c,JSONObject draft){
+-  var p=KeyAntPrefs.get(c);if(p.contains("ka_toolbar_match_theme"))return p.getBoolean("ka_toolbar_match_theme",false);
++  var p=Original743.get(c);if(p.contains("ka_toolbar_match_theme"))return p.getBoolean("ka_toolbar_match_theme",false);
+   if(draft!=null&&draft.has("toolbar_match_theme"))return draft.optBoolean("toolbar_match_theme",false);
+-  return (draft!=null?draft.optString("toolbar_look",KeyAntPrefs.text(c,"toolbar_look","current")):KeyAntPrefs.text(c,"toolbar_look","current")).equals("match_theme");
++  return (draft!=null?draft.optString("toolbar_look",Original743.text(c,"toolbar_look","current")):Original743.text(c,"toolbar_look","current")).equals("match_theme");
+  }
+  public static boolean iconsOnly(Context c){return iconsOnly(c,MakeKeyAnt.get(MakeKeyAnt.active()));}
+  public static boolean iconsOnly(Context c,JSONObject draft){
+-  var p=KeyAntPrefs.get(c);return p.contains("ka_toolbar_theme_icons_only")?p.getBoolean("ka_toolbar_theme_icons_only",false):draft!=null&&draft.optBoolean("toolbar_theme_icons_only",false);
++  var p=Original743.get(c);return p.contains("ka_toolbar_theme_icons_only")?p.getBoolean("ka_toolbar_theme_icons_only",false):draft!=null&&draft.optBoolean("toolbar_theme_icons_only",false);
+  }
+  public static String selection(Context c){
+   var design=MakeKeyAnt.get(MakeKeyAnt.active());
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+index 72b4df2281cf0996da4ecba26572c161038c5bf2..f811b8098a64107764f0ede6764c0f22e2e8a562 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+@@ -24,7 +24,7 @@ public final class ToolbarLook {
+   koiKeyboard742=KoiPond.ID.equals(base);
+   // The unconfigured instrument follows its keyboard. A deliberate Classic choice stays stock.
+   boolean autoMaterial=(SpecialCaps720.synth(base)||AnimatedThemes.supports(base))&&requested.equals("current")&&!stock
+-      &&!"toolbar_look".equals(key)&&!KeyAntPrefs.get(c).contains("ka_toolbar_look")
++      &&!"toolbar_look".equals(key)&&!Original743.get(c).contains("ka_toolbar_look")
+       &&(design==null||!design.optString("toolbar_look").equals("current"));
+   boolean matched=requested.equals("match_theme")||autoMaterial;
+   String profile=matched && design!=null?MakeKeyAnt.preview(design):matched?base:requested.startsWith("cap_")?requested.substring(4):"";
+@@ -33,7 +33,7 @@ public final class ToolbarLook {
+   if(design!=null&&!design.optString("mode","system").equals("system"))requestedDark=design.optString("mode").equals("dark");
+   materialDark=!(matched||cap)||ThemeCatalog.effectiveDark(profile,requestedDark);
+   id=stock?"current":cap?"cap_"+profile:requested.equals("current")?(Companion660.supports(base)?base:(SatinCaps.supports(base)||QuietGlass650.supports(base)||MaterialStudio651.supports(base))?"plain":base.equals("ps30")?"ps30":StudioMaterials644.optical(base)?"luma":XboxAnniversary.active(c)?"xbox_led":requested):requested;
+-  material=cap?profile:Companion660.supports(id)?id:"";showSurface=!stock&&(coordinate?!(draftPolicy?design.optBoolean("toolbar_theme_icons_only",false):ToolbarCoordination693.iconsOnly(c,design)):KeyAntPrefs.bool(c,"toolbar_key_outline",true));
++  material=cap?profile:Companion660.supports(id)?id:"";showSurface=!stock&&(coordinate?!(draftPolicy?design.optBoolean("toolbar_theme_icons_only",false):ToolbarCoordination693.iconsOnly(c,design)):Original743.bool(c,"toolbar_key_outline",true));
+   synth=cap&&SpecialCaps720.synth(MakeKeyAnt.base(profile));
+   String defaultGlyph=KoiPond.ID.equals(MakeKeyAnt.base(material))?"rounded":!material.isEmpty()?Companion660.glyph(id):switch(id){case "filo718"->"filo718";case "plain"->"standard";case "himym647"->"rounded";case "lost647"->"terminal";case "chuck647"->"technical";case "karasuno647"->"stencil";case "ps30"->"silkscreen";case "luma"->"technical";case "perk"->"rounded";case "manhattan","scranton"->"engraved";case "hatch"->"terminal";case "intersect"->"technical";case "prism"->"duoline";case "ivory"->"rounded";case "terminal"->"terminal";case "copper"->"engraved";case "orbit"->"orbit";case "stencil"->"stencil";case "duoline"->"duoline";case "mechanical"->"mechanical";case "silkscreen"->"silkscreen";case "pixel"->"pixel";case "blueprint"->"technical";default->"standard";};String requestedGlyph=choice(c,"toolbar_glyph","preset",key,value);glyphStyle=stock?"standard":requestedGlyph.equals("preset")?defaultGlyph:requestedGlyph;
+   String selectedFinish=choice(c,"toolbar_finish","flat",key,value);
+@@ -46,12 +46,12 @@ public final class ToolbarLook {
+   if(id.equals("luma")&&StudioMaterials644.optical(base))primary=AtelierThemes.get(base).accent();
+   secondary=switch(id){case "plain"->0xff737a86;case "himym647"->0xff367ec7;case "lost647"->0xff354a35;case "chuck647"->0xffdbe2e5;case "karasuno647"->0xff404754;case "ps30"->0xff686c74;case "luma"->0xff8b532e;case "manhattan"->0xff365d88;case "hatch"->0xff384e38;case "intersect"->0xff6d252f;case "perk"->0xff796189;case "scranton"->0xff526777;case "prism"->0xffdb56b4;case "ivory"->0xffc8bca4;case "terminal"->0xff1c6045;case "copper"->0xff734b31;case "orbit"->0xff4b588f;case "stencil"->0xff59604a;case "duoline"->0xff376a92;case "eva"->0xff7e48ca;case "arcade"->0xff43dfed;case "ember"->0xffff4764;case "chrome"->0xff7599bb;case "laser"->0xff3374cc;case "candy"->0xffb1a0ef;default->0xff8962ff;};
+   String color=choice(c,"toolbar_fx_color","preset",key,value);
+-  accent=switch(color){case "rgb"->ThemeAccent.color(c);case "violet"->0xffb776ff;case "emerald"->0xff48f6a2;case "pink"->0xffff62ca;case "gold"->0xffffc94f;case "lime"->0xffa8ff39;case "cyan"->0xff36e6ff;case "blue"->0xff549dff;case "red"->0xffff555c;case "white"->Color.WHITE;case "custom"->KeyAntPrefs.number(c,"toolbar_fx_custom_color",0xffa8ff39)|0xff000000;default->primary;};
+-  strength=Math.max(0,Math.min(100,KeyAntPrefs.number(c,"toolbar_fx_glow",75)))/100f;
+-  shadowStrength=Math.max(0,Math.min(100,KeyAntPrefs.number(c,"toolbar_fx_shadow",70)))/100f;
+-  glow=KeyAntPrefs.bool(c,"toolbar_fx_glow_enabled",(!material.isEmpty()?Companion660.luminous(id):!java.util.List.of("mechanical","silkscreen","blueprint","ivory","copper","stencil","ps30","plain","filo718","himym647","chuck647","karasuno647").contains(id)));shadow=KeyAntPrefs.bool(c,"toolbar_fx_shadow_enabled",material.isEmpty()&&!id.equals("plain")&&!id.equals("filo718"));
++  accent=switch(color){case "rgb"->ThemeAccent.color(c);case "violet"->0xffb776ff;case "emerald"->0xff48f6a2;case "pink"->0xffff62ca;case "gold"->0xffffc94f;case "lime"->0xffa8ff39;case "cyan"->0xff36e6ff;case "blue"->0xff549dff;case "red"->0xffff555c;case "white"->Color.WHITE;case "custom"->Original743.number(c,"toolbar_fx_custom_color",0xffa8ff39)|0xff000000;default->primary;};
++  strength=Math.max(0,Math.min(100,Original743.number(c,"toolbar_fx_glow",75)))/100f;
++  shadowStrength=Math.max(0,Math.min(100,Original743.number(c,"toolbar_fx_shadow",70)))/100f;
++  glow=Original743.bool(c,"toolbar_fx_glow_enabled",(!material.isEmpty()?Companion660.luminous(id):!java.util.List.of("mechanical","silkscreen","blueprint","ivory","copper","stencil","ps30","plain","filo718","himym647","chuck647","karasuno647").contains(id)));shadow=Original743.bool(c,"toolbar_fx_shadow_enabled",material.isEmpty()&&!id.equals("plain")&&!id.equals("filo718"));
+  }
+- private String choice(Context c,String name,String fallback,String key,String value){if(name.equals(key))return value;if(design!=null&&design.has(name)&&!design.optString(name).equals("inherit"))return design.optString(name,fallback);return KeyAntPrefs.text(c,name,fallback);}
++ private String choice(Context c,String name,String fallback,String key,String value){if(name.equals(key))return value;if(design!=null&&design.has(name)&&!design.optString(name).equals("inherit"))return design.optString(name,fallback);return Original743.text(c,name,fallback);}
+  private static void halo(Canvas canvas,Bitmap mask,int color,float radius,float x,float y,int alpha){
+   Paint blur=new Paint(3);blur.setMaskFilter(new BlurMaskFilter(radius,BlurMaskFilter.Blur.NORMAL));int[] offset=new int[2];Bitmap pixels=mask.extractAlpha(blur,offset);
+   Paint tint=new Paint(3);tint.setColor(color);tint.setAlpha(alpha);canvas.drawBitmap(pixels,x+offset[0],y+offset[1],tint);pixels.recycle();
+@@ -60,7 +60,7 @@ public final class ToolbarLook {
+  private static final android.util.LruCache<String,Bitmap> ICONS=new android.util.LruCache<>(2*1024*1024){protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}};
+  public static Drawable icon(Context c,String type,int ink,int size){return icon(c,type,ink,size,new ToolbarLook(c));}
+  static Drawable icon(Context c,String type,int ink,int size,ToolbarLook look){if(CustomApps.has(type))return CustomApps.icon(c,type,ink,size);
+-  int opacity=OpaqueMode660.enabled(c)?255:Math.max(15,Math.min(100,KeyAntPrefs.number(c,"toolbar_opacity",100)))*255/100;if(!look.enabled){if(opacity==255)return new ToolbarIcon(type,ink,size);String plainKey="plain:"+type+":"+ink+":"+size+":"+c.getResources().getDisplayMetrics().densityDpi;Bitmap plain=ICONS.get(plainKey);if(plain==null){plain=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Drawable glyph=new ToolbarIcon(type,ink,size);glyph.setBounds(0,0,size,size);glyph.draw(new Canvas(plain));plain.setDensity(c.getResources().getDisplayMetrics().densityDpi);ICONS.put(plainKey,plain);}Drawable glyph=new BitmapDrawable(c.getResources(),plain);glyph.setAlpha(opacity);return glyph;}
++  int opacity=OpaqueMode660.enabled(c)?255:Math.max(15,Math.min(100,Original743.number(c,"toolbar_opacity",100)))*255/100;if(!look.enabled){if(opacity==255)return new ToolbarIcon(type,ink,size);String plainKey="plain:"+type+":"+ink+":"+size+":"+c.getResources().getDisplayMetrics().densityDpi;Bitmap plain=ICONS.get(plainKey);if(plain==null){plain=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Drawable glyph=new ToolbarIcon(type,ink,size);glyph.setBounds(0,0,size,size);glyph.draw(new Canvas(plain));plain.setDensity(c.getResources().getDisplayMetrics().densityDpi);ICONS.put(plainKey,plain);}Drawable glyph=new BitmapDrawable(c.getResources(),plain);glyph.setAlpha(opacity);return glyph;}
+   int psColor=PlayPalette645.color(PlayPalette645.iconIndex(c,type));
+   String materialFingerprint=look.material.isEmpty()?"":ThemeCatalog.face(look.material,look.materialDark,0)+":"+ThemeCatalog.ink(look.material,look.materialDark,0)+":"+ThemeCatalog.background(look.material,look.materialDark);
+   String key=materialFingerprint+":"+psColor+":"+type+":"+ink+":"+size+":"+c.getResources().getDisplayMetrics().densityDpi+":"+look.id+":"+look.materialDark+":"+look.skin+":"+look.showSurface+":"+look.accent+":"+look.secondary+":"+look.strength+":"+look.shadowStrength+":"+look.glow+":"+look.shadow+":"+look.finish+":"+look.glyphStyle;Bitmap cached=ICONS.get(key);if(cached!=null){Drawable out=new BitmapDrawable(c.getResources(),cached);out.setAlpha(opacity);return out;}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/TouchFace.java b/app/src/main/java/helium314/keyboard/keyforma/TouchFace.java
+index 5f556c39d93a787183dbc337a42ef9410e809cba..24a08ce4ef44f8f27027ac5a2c561f7ebc8e3b83 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/TouchFace.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/TouchFace.java
+@@ -14,20 +14,20 @@ final class TouchFace {
+     private int tint;
+ 
+     void configure(Context context){
+-        configure(context,KeyAntPrefs.text(context,"touch_face","off"));
++        configure(context,Original743.text(context,"touch_face","off"));
+     }
+     void configure(Context context,String option){
+-        mode=option;effect=KeyAntPrefs.text(context,"touch_face_effect","off");
+-        tint=colorFor(context,KeyAntPrefs.text(context,"touch_face_source","custom"));
++        mode=option;effect=Original743.text(context,"touch_face_effect","off");
++        tint=colorFor(context,Original743.text(context,"touch_face_source","custom"));
+         glow=new RadialGradient(0,0,1,tint|0xff000000,tint&0xffffff,Shader.TileMode.CLAMP);
+     }
+     static int colorFor(Context context,String source){
+-        int color=KeyAntPrefs.number(context,"touch_face_color",0xffa982ff);
++        int color=Original743.number(context,"touch_face_color",0xffa982ff);
+         if(source.startsWith("palette_")){
+             int slot=switch(source){case "palette_1"->1;case "palette_2"->2;case "palette_3"->3;default->0;};
+             var settings=helium314.keyboard.latin.settings.Settings.getValues();
+             if(settings!=null){var colors=settings.mColors;boolean dark=colors instanceof FormaColors f&&f.getDark()||colors instanceof GlassColors g&&g.getDark();
+-                String active=StudioMaterials644.active();if(active.isEmpty())active=colors instanceof GlassColors?"glass":ThemeCatalog.profile(KeyAntPrefs.get(context).getString(helium314.keyboard.latin.settings.Settings.PREF_THEME_COLORS,"forma_light"));
++                String active=StudioMaterials644.active();if(active.isEmpty())active=colors instanceof GlassColors?"glass":ThemeCatalog.profile(Original743.get(context).getString(helium314.keyboard.latin.settings.Settings.PREF_THEME_COLORS,"forma_light"));
+                 color=ThemeCatalog.face(active,dark,slot);}
+         }else if(source.equals("accent"))color=ThemeAccent.color(context);
+         return color;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java b/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java
+index e0faf3d8497aa1163fc0f4ad519a8f124b452dc7..390240176bf1628c507d5caee80daa424deed385 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java
+@@ -11,8 +11,8 @@ public final class VoiceWave extends View {
+  public void style(String id){if(style.equals(id))return;if(drop!=null&&!"voice_drop".equals(id))drop.reset();style=java.util.Arrays.asList(IDS).contains(id)?id:"classic";invalidate();}
+  public String style(){return style;}
+  public void preview(boolean value){preview=value;listening(value);}
+- public void listening(boolean active){listening=active;if(!active){if(drop!=null)drop.reset();current=target=0;frame=0;}invalidate();}
+- public void level(float value){target=Math.max(0,Math.min(1,value));last=SystemClock.uptimeMillis();invalidate();}
++ public void listening(boolean active){if(listening==active)return;listening=active;if(!active){if(drop!=null)drop.reset();current=target=0;frame=0;}invalidate();}
++ public void level(float value){if(!Float.isFinite(value))return;target=Math.max(0,Math.min(1,value));last=SystemClock.uptimeMillis();invalidate();}
+  @Override protected void onSizeChanged(int w,int h,int ow,int oh){rainbow=new LinearGradient(0,0,Math.max(1,w),0,new int[]{0xff247bff,0xff9c51ff,0xffff49ae,0xffffb13d,0xffa7d947,0xff29d8be,0xff247bff},null,Shader.TileMode.MIRROR);}
+  @Override protected void onDraw(Canvas c){super.onDraw(c);if(!listening)return;long now=SystemClock.uptimeMillis();boolean motion=android.animation.ValueAnimator.areAnimatorsEnabled()&&KeyAntPrefs.bool(getContext(),"pill_motion",true);float t=motion?now*.001f:0;float dt=frame==0?16:Math.min(64,now-frame);frame=now;float energy=preview?.45f+.35f*(float)Math.sin(t*1.7):now-last>250?0:target;if(!motion)current=energy;else current+=(energy-current)*(1-(float)Math.exp(-dt/(energy>current?65:180)));float d=getResources().getDisplayMetrics().density,w=Math.max(0,getWidth()-20*d),x=10*d,mid=getHeight()/2f,h=Math.min(getHeight()*.34f,18*d),a=h*(.10f+.9f*current);
+  paint.setShader(null);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.8f*d);paint.setColor(color);paint.setAlpha(230);
+diff --git a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+index 76750e7e7f5bbb2bf0f9596ae307e9b0002eae97..6e6abe1cb77f203531772e42ad37a407b2b53b8f 100644
+--- a/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
++++ b/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt
+@@ -43,6 +43,7 @@ class ClipboardHistoryManager(
+     }
+     fun onCreate() {
+         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
++        if (!latinIME.personalStorageReady()) return
+         clipboardManager.addPrimaryClipChangedListener(this)
+         clipboardDao = ClipboardDao.getInstance(latinIME)
+         screenshotImporter = ScreenshotImporter(latinIME, { publicSession() }) {
+@@ -102,6 +103,7 @@ class ClipboardHistoryManager(
+         }
+     }
+     fun retryAfterFocus711() {
++        if (!latinIME.personalStorageReady()) return
+         secondProbe714 = false
+         retryHandler.removeCallbacks(retryOffer711)
+         if (!destroyed && latinIME.mSettings.current.mSuggestClipboardContent)
+@@ -124,6 +126,7 @@ class ClipboardHistoryManager(
+     }
+ 
+     fun refreshPrimaryClip() {
++        if (!latinIME.personalStorageReady()) return
+         nextProbe711 = 0L
+         screenshotImporter?.refresh()
+         recordingImporter?.refresh()
+@@ -473,6 +476,7 @@ class ClipboardHistoryManager(
+     }
+ 
+     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
++        if (!latinIME.personalStorageReady()) return null
+ 
+         // get the content, or return null
+         if (!latinIME.mSettings.current.mSuggestClipboardContent) return null
+diff --git a/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java b/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java
+index 1f777004d4c68df738914bab9688dfeadca08e85..b19990f0ec7a3e5ef7cccf2551c9365a3fd5219c 100644
+--- a/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java
++++ b/app/src/main/java/helium314/keyboard/latin/CompositionAcks.java
+@@ -9,8 +9,16 @@ package helium314.keyboard.latin;
+  * Used on the input thread. A selection or unexpected edit drops the history.
+  */
+ final class CompositionAcks {
+-    private static final int CAPACITY = 32;
+-    private static final long MAX_AGE_MS = 750;
++    // A live queue can outgrow 32 offsets when the IME is faster than the editor.
++    // Keep the conservative window until the first matching callback. No allocations
++    // while typing, even when the editor catches up in a single large batch.
++    private static final int UNCONFIRMED = 32;
++    private static final int CAPACITY = 128;
++    private static final long MAX_IDLE_MS = 750;
++    // A slow editor can keep acknowledging changes in order while individual edits
++    // have spent longer than 750 ms in its queue. A new key is never proof of progress.
++    private static final long MAX_BACKLOG_MS = 8000;
++    private long lastConfirmed;
+     private final int[] ends = new int[CAPACITY];
+     private final int[] starts = new int[CAPACITY];
+     private final long[] times = new long[CAPACITY];
+@@ -18,22 +26,35 @@ final class CompositionAcks {
+ 
+     void clear() {
+         first = count = 0;
++        lastConfirmed = -1;
+     }
+ 
+     private int index(int offset) {
+         return (first + offset) % CAPACITY;
+     }
+ 
++    private boolean fresh(long now) {
++        long age = now - times[first];
++        return age <= MAX_IDLE_MS || (age <= MAX_BACKLOG_MS
++                && lastConfirmed >= times[first] && now - lastConfirmed <= MAX_IDLE_MS);
++    }
++
++    // A read on the IME thread would wait behind these edits. Let the next
++    // selection update reschedule optional context recognition instead.
++    boolean hasBacklog(long now) {
++        return count > 1 && fresh(now);
++    }
++
+     void record(int from, int to, int length, long now) {
+         if (from < 0 || to < length || length < 0) {
+             clear();
+             return;
+         }
+-        if (count > 0 && (now - times[first] > MAX_AGE_MS
++        if (count > 0 && (!fresh(now)
+                 || ends[index(count - 1)] != from)) clear();
+         if (from == to) return;
+-        if (count == CAPACITY) consume(1);
+-        if (count == 0) previous = from;
++        if (count == CAPACITY || (count == UNCONFIRMED && lastConfirmed < 0)) consume(1);
++        if (count == 0) { previous = from; lastConfirmed = -1; }
+         int slot = index(count++);
+         ends[slot] = to;
+         starts[slot] = length == 0 ? -1 : to - length;
+@@ -49,13 +70,14 @@ final class CompositionAcks {
+     boolean acknowledge(int old, int cursor, int start, int end, int expected, long now) {
+         if (count == 0) return false;
+         if (old == previous && expected == ends[index(count - 1)]
+-                && now - times[first] <= MAX_AGE_MS) {
++                && fresh(now)) {
+             // Callbacks can be coalesced. Never accept a real cursor movement
+             // inside a word: an acknowledged composition ends at its cursor.
+             for (int i = 0; i < count; i++) {
+                 int slot = index(i);
+                 if (ends[slot] == cursor && starts[slot] == start
+                         && end == (start < 0 ? -1 : cursor)) {
++                    lastConfirmed = now;
+                     consume(i + 1);
+                     return true;
+                 }
+diff --git a/app/src/main/java/helium314/keyboard/latin/LatinIME.java b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+index 21c86f409a4f55abed494a5c11282f299ec325e0..972aee4b7715cedc3bbd5f365529b9ba726308cf 100644
+--- a/app/src/main/java/helium314/keyboard/latin/LatinIME.java
++++ b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+@@ -550,9 +550,13 @@ public class LatinIME extends InputMethodService implements
+     @Override
+     public void onCreate() {
+         helium314.keyboard.keyforma.KeyAntPrefs.migrate(this);
+-        helium314.keyboard.keyforma.AdaptiveTyping.init(this);
+-        helium314.keyboard.keyforma.TouchHeatmap.init(this);
+-        helium314.keyboard.keyforma.TypingMetrics.init(this);
++        // The unlock receiver below restarts this process. Never migrate these
++        // personal stores to device-protected storage to start the IME early.
++        if (personalStorageReady()) {
++            helium314.keyboard.keyforma.AdaptiveTyping.init(this);
++            helium314.keyboard.keyforma.TouchHeatmap.init(this);
++            helium314.keyboard.keyforma.TypingMetrics.init(this);
++        }
+         helium314.keyboard.keyforma.AdaptiveTouch.init(this);
+         mSettings.startListener();
+         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
+@@ -597,6 +601,11 @@ public class LatinIME extends InputMethodService implements
+         StatsUtils.onCreate(mSettings.getCurrent(), mRichImm);
+     }
+ 
++    public boolean personalStorageReady() {
++        android.os.UserManager users = getSystemService(android.os.UserManager.class);
++        return users != null && users.isUserUnlocked();
++    }
++
+     private void loadSettings() {
+         final Locale locale = mRichImm.getCurrentSubtypeLocale();
+         final EditorInfo editorInfo = getCurrentInputEditorInfo();
+@@ -1085,6 +1094,7 @@ public class LatinIME extends InputMethodService implements
+ 
+     @Override
+     public void onWindowHidden() {
++        helium314.keyboard.keyforma.MediaClipboard.cancelPendingPaste(this);
+         mKeyboardSwitcher.resetSynthSession();
+         helium314.keyboard.keyforma.KeyboardBackdrop.hidden(this);
+         super.onWindowHidden();
+@@ -1668,6 +1678,10 @@ public class LatinIME extends InputMethodService implements
+         mSuggestionStripView.setExternalSuggestionView(correctionRow716,false);
+     }
+ 
++    public boolean deferContextRecognition() {
++        return mInputLogic.mConnection.hasCompositionBacklog();
++    }
++
+     public CharSequence contextActionText651() {
+         var contextConnection=getCurrentInputConnection();
+         CharSequence selected=contextConnection==null?null:contextConnection.getSelectedText(0);
+diff --git a/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java b/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
+index 272589a926ffb944a672f85b5c8d13d4f2d6da49..bfb8f4e06d37e8b56c291dd33ec16ff14bd6f837 100644
+--- a/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
++++ b/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
+@@ -1198,6 +1198,11 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+         return mExpectedSelEnd;
+     }
+ 
++    public boolean hasCompositionBacklog() {
++        return !hasSelection() && compositionAcks.hasBacklog(SystemClock.uptimeMillis())
++                && mParent.getCurrentInputConnection() == mIC;
++    }
++
+     // Only skip a synchronous editor round trip during a fresh, matching
+     // composition. A known selection, stale cache or different editor wins.
+     public boolean isRecentComposition(final String word) {
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntStudio643Test.kt b/app/src/test/java/helium314/keyboard/keyforma/KeyAntStudio643Test.kt
+index 7ecc5461062d0c7a3e630233cff127d1291b35d4..5935a0ccb5903c5ae43868a782ed275971924727 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntStudio643Test.kt
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntStudio643Test.kt
+@@ -35,7 +35,7 @@ class KeyAntStudio643Test {
+  @Test fun trialKeysAndOutsideDismissDoNotSelectTheme(){
+   Robolectric.buildActivity(StudioActivity::class.java).setup().visible().use{a->
+    var open by mutableStateOf(true);val before=HashMap(KeyAntPrefs.get(c).all)
+-   a.get().setContent{Theme{if(open)ThemeTrialDialog("series_friends",true){open=false}}};KeyAntV42Test.layout(a.get().window.decorView,420,900);compose.waitForIdle()
++   a.get().setContent{Theme{if(open)ThemeTrialDialog("series_friends",true,originals=true,liveOriginal=false){open=false}}};KeyAntV42Test.layout(a.get().window.decorView,420,900);compose.waitForIdle()
+    compose.onNodeWithContentDescription("Tastiera di prova",useUnmergedTree=true).performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.05f,height*.16f))};compose.waitForIdle()
+    compose.onNodeWithContentDescription("Testo di prova",useUnmergedTree=true).assertTextEquals("q");assertEquals(before,KeyAntPrefs.get(c).all)
+    compose.onNodeWithContentDescription("Chiudi anteprima toccando lo sfondo",useUnmergedTree=true).performTouchInput{click(androidx.compose.ui.geometry.Offset(4f,4f))};compose.waitForIdle();assertFalse(open);assertEquals(before,KeyAntPrefs.get(c).all)
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java b/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java
+index 7034a242d3ca2f85f19c06c435eebffcf5bf0ade..80f791a04392a3f005bfafffee8908e64d269e6a 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java
+@@ -41,7 +41,8 @@ public class Pond742Test {
+         ToolbarCoordination693.manual(c,"match_theme");
+         assertTrue(PondFrame742.matches(new ToolbarLook(c)));
+         p.edit().putBoolean("ka_toolbar_theme_icons_only",true).apply();
+-        assertFalse(PondFrame742.matches(new ToolbarLook(c)));
++        assertFalse(new ToolbarLook(c).showSurface);
++        assertTrue(PondFrame742.matches(new ToolbarLook(c)));
+         p.edit().putBoolean("ka_toolbar_theme_icons_only",false).apply();
+         theme("iosglass718",false);
+         assertFalse(PondFrame742.matches(new ToolbarLook(c)));
+@@ -145,7 +146,12 @@ public class Pond742Test {
+             loop.idleFor(java.time.Duration.ofMillis(170));
+             assertEquals(View.GONE,field.getVisibility());
+             state(pill,"Riprovo l’ascolto…");
+-            loop.idleFor(java.time.Duration.ofMillis(530));
++            for(int i=0;i<5;i++){
++                loop.idleFor(java.time.Duration.ofMillis(85));
++                state(pill,"Avvio microfono…");
++            }
++            assertEquals(View.GONE,field.getVisibility());
++            loop.idleFor(java.time.Duration.ofMillis(105));
+             assertEquals(View.VISIBLE,field.getVisibility());
+             state(pill,"Ascolto…");state(pill,"Avvio microfono…");state(pill,"Completo il testo…");
+             assertEquals(View.VISIBLE,field.getVisibility());
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java b/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d8b8c084e2b80187b98d2729f351c88fb19ed8c7
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/Recovery743Test.java
+@@ -0,0 +1,191 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.*;
++import android.net.Uri;
++import android.view.inputmethod.*;
++import android.graphics.*;
++import android.os.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-port-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class Recovery743Test {
++    KeyAntV612Test f;
++    InputConnection ic;
++    String value;
++    org.mockito.MockedStatic<androidx.core.content.FileProvider> provider;
++    @Before public void init() throws Exception {
++        f=new KeyAntV612Test();
++        f.setup();
++        provider=ProviderPaths715.install();
++        value=f.image(743,"png");
++        ic=f.ime.getCurrentInputConnection();
++        doNothing().when(f.ime).prepareKeyAntGesture();
++    }
++    @After public void close(){try{f.close();}finally{if(provider!=null)provider.close();}}
++
++    @Test public void previewAndLiveThemeNeverOverwritePersonalSettings(){
++        var p=KeyAntPrefs.get(f.ime);
++        p.edit().putString("ka_background_preset707",BackgroundMaterial.FROST)
++            .putBoolean("ka_toolbar_match_theme",false).putString("ka_rgb","fixed")
++            .putBoolean("ka_rgb_enabled",true).putInt("ka_frost_base732",34)
++            .putBoolean("ka_force_opaque",true).putBoolean(Original743.KEY,false).apply();
++        LiquidMaterial.init(f.ime);
++        var saved=p.getAll();
++        for(int i=0;i<100;i++){
++            boolean live=(i%2==1);
++            p.edit().putBoolean(Original743.KEY,live).apply();
++            var before=Original743.enter(!live);
++            try {
++                assertEquals(live?BackgroundMaterial.FROST:"theme",BackgroundMaterial.preset(f.ime));
++                assertEquals(live,OpaqueMode660.enabled());
++                assertEquals(live,ToolbarCoordination693.controlled(f.ime,null));
++                assertEquals(live?"fixed":"off",KeyEffects.effectiveMode(f.ime,"classic"));
++                var nested=Original743.enter(live);
++                try{assertEquals(!live,OpaqueMode660.enabled());}finally{Original743.enter(nested);}
++                assertEquals(live,OpaqueMode660.enabled());
++            }finally{Original743.enter(before);}
++            assertEquals(!live,OpaqueMode660.enabled());
++            assertEquals(live?"theme":BackgroundMaterial.FROST,BackgroundMaterial.preset(f.ime));
++        }
++        p.edit().putBoolean(Original743.KEY,false).apply();
++        for(var e:saved.entrySet())if(e.getKey().startsWith("ka_"))assertEquals(e.getValue(),p.getAll().get(e.getKey()));
++    }
++
++    @Test public void originalModeKeepsPaletteForTheNewlySelectedTheme(){
++        var p=KeyAntPrefs.get(f.ime);
++        KeyColorOverrides.choose(f.ime,"classic","comma","palette_1");
++        KeyColorOverrides.choose(f.ime,KoiPond.ID,"comma","palette_2");
++        KeyColorOverrides.selectTheme(f.ime,"classic");
++        p.edit().putBoolean(Original743.KEY,true).apply();
++        KeyColorOverrides.selectTheme(f.ime,KoiPond.ID);
++        assertEquals("palette_2",p.getString("ka_key_color_comma",""));
++        assertTrue(ThemeEffects697.enabled(f.ime,KoiPond.ID));
++        p.edit().putBoolean(Original743.KEY,false).apply();
++        assertTrue(KeyColorOverrides.enabled(f.ime,KoiPond.ID));
++        assertEquals("palette_2",p.getString("ka_key_color_comma",""));
++        KeyColorOverrides.selectTheme(f.ime,"classic");
++        assertEquals("palette_1",p.getString("ka_key_color_comma",""));
++    }
++
++    @Test public void rejectsWrongMixedOrTextClipboard(){
++        var uri=Uri.parse("content://test/photo");
++        var clip=new ClipData("test",new String[]{"image/png"},new ClipData.Item(uri));
++        assertTrue(ImageRecovery743.sameImage(clip,uri));
++        assertFalse(ImageRecovery743.sameImage(clip,Uri.parse("content://test/other")));
++        clip.addItem(new ClipData.Item(uri));
++        assertFalse(ImageRecovery743.sameImage(clip,uri));
++        assertFalse(ImageRecovery743.sameImage(ClipData.newPlainText("test","old"),uri));
++        assertFalse(ImageRecovery743.sameImage(new ClipData("test",new String[]{"image/png"},new ClipData.Item("text",null,uri)),uri));
++    }
++
++    @Test public void explicitNativePasteHasOnlyTheSelectedImage(){
++        when(ic.performContextMenuAction(android.R.id.paste)).thenReturn(true);
++        assertTrue(ImageRecovery743.nativePaste(f.ime,f.editor,ic,value));
++        ClipData clip=f.clipboard.getPrimaryClip();
++        assertNotNull(clip);
++        assertEquals(value,MediaClipboard.ownedValue(f.ime,clip.getItemAt(0).getUri()));
++        assertNull(clip.getItemAt(0).getText());
++        verify(ic,times(1)).performContextMenuAction(android.R.id.paste);
++        verify(ic,never()).commitText(any(),anyInt());
++    }
++
++    @Test public void denyAfterFocusChangeOrInProtectedFields(){
++        f.clipboard.setPrimaryClip(ClipData.newPlainText("test","unchanged"));
++        assertFalse(ImageRecovery743.nativePaste(f.ime,new EditorInfo(),ic,value));
++        assertFalse(ImageRecovery743.nativePaste(f.ime,f.editor,mock(InputConnection.class),value));
++        f.editor.imeOptions=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
++        assertFalse(ImageRecovery743.nativePaste(f.ime,f.editor,ic,value));
++        f.editor.imeOptions=0;
++        f.editor.inputType=android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
++        assertFalse(ImageRecovery743.nativePaste(f.ime,f.editor,ic,value));
++        assertEquals("unchanged",f.clipboard.getPrimaryClip().getItemAt(0).getText());
++        verify(ic,never()).performContextMenuAction(anyInt());
++    }
++
++    @Test public void noAutomaticPasteOrOverwrite(){
++        f.clipboard.setPrimaryClip(ClipData.newPlainText("test","old"));
++        f.editor.contentMimeTypes=new String[0];
++        for(int i=0;i<120;i++)assertFalse(MediaClipboard.deliver(f.ime,value));
++        assertEquals("old",f.clipboard.getPrimaryClip().getItemAt(0).getText());
++        verify(ic,never()).performContextMenuAction(anyInt());
++        verify(ic,never()).commitContent(any(),anyInt(),any());
++    }
++
++    @Test public void commitExceptionIsNotRetried(){
++        f.editor.contentMimeTypes=new String[]{"image/*"};
++        when(ic.commitContent(any(),anyInt(),any())).thenThrow(new IllegalStateException());
++        assertFalse(MediaClipboard.deliver(f.ime,value));
++        verify(ic,times(1)).commitContent(any(),anyInt(),any());
++        verify(ic,never()).performContextMenuAction(anyInt());
++    }
++
++    @Test public void lockedStorageAndRecovery(){
++        var um=Shadows.shadowOf(f.c.getSystemService(UserManager.class));
++        try{
++            um.setUserUnlocked(false);
++            assertFalse(f.ime.personalStorageReady());
++            assertFalse(ImageRecovery743.active(f.ime,f.editor,ic,value));
++            f.history.refreshPrimaryClip();
++            assertNull(f.offer());
++        } finally {um.setUserUnlocked(true);}
++        assertTrue(f.ime.personalStorageReady());
++    }
++
++    @Test public void pondIndependentOfPlates(){
++        var prefs=KeyAntPrefs.get(f.c);
++        for(boolean dark:new boolean[]{false,true}){
++            prefs.edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(KoiPond.ID,dark)).apply();
++            Settings.getInstance().loadSettings(f.c);
++            for(boolean plates:new boolean[]{true,false})for(boolean toolbar:new boolean[]{true,false}){
++                prefs.edit().putBoolean("ka_toolbar_key_outline",plates).putBoolean("ka_toolbar",toolbar)
++                    .putBoolean("ka_toolbar_theme_icons_only",!plates).apply();
++                for(String option:new String[]{"match_theme","cap_motion_koi","current","cap_iosglass718"}){
++                    prefs.edit().putString("ka_toolbar_look",option).apply();
++                    ToolbarCoordination693.manual(f.c,option);
++                    var look=new ToolbarLook(f.c);
++                    assertEquals(option.equals("match_theme")||option.equals("cap_motion_koi"),PondFrame742.matches(look));
++                    if(PondFrame742.matches(look))assertEquals(plates,look.showSurface);
++                }
++            }
++        }
++    }
++
++    @Test public void allNonPondPresetsRemainTintOnly(){
++        var prefs=KeyAntPrefs.get(f.c);
++        ToolbarCoordination693.manual(f.c,"cap_motion_koi");
++        prefs.edit().putString("ka_toolbar_look","cap_motion_koi").apply();
++        for(String profile:ThemeCatalog.IDS){
++            var draft=new org.json.JSONObject(java.util.Map.of("base",profile,"style","preset"));
++            var look=new ToolbarLook(f.c,true,"toolbar_look","cap_motion_koi",draft);
++            assertTrue(PondFrame742.matches(look));
++            assertEquals(profile.equals(KoiPond.ID),look.koiKeyboard742);
++        }
++    }
++    @Test public void voiceBurstsAllStyles() {
++        var wave=new VoiceWave(f.c,Color.WHITE);
++        wave.layout(0,0,320,64);
++        var bmp=Bitmap.createBitmap(320,64,Bitmap.Config.ARGB_8888);
++        var canvas=new Canvas(bmp);
++        for(String style:VoiceWave.IDS){
++            wave.style(style);
++            wave.listening(true);
++            for(int i=0;i<75;i++){
++                for(int j=0;j<20;j++)wave.level(j/19f);
++                wave.level(Float.NaN);
++                wave.draw(canvas);
++                assertEquals(1,canvas.getSaveCount());
++            }
++            wave.listening(false);
++        }
++        bmp.recycle();
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java b/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java
+index 42f48cb5fd544712ebb3e7e580189541874e35bc..a708420cf2479bb823f53f411b4c6209d0c50bd8 100644
+--- a/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java
++++ b/app/src/test/java/helium314/keyboard/latin/CompositionAcksTest.java
+@@ -5,6 +5,82 @@ import org.junit.Test;
+ import static org.junit.Assert.*;
+ 
+ public class CompositionAcksTest {
++    @Test public void progressingQueueMayOutliveOneEditButNotAStall() {
++        CompositionAcks a = new CompositionAcks();
++        int[] pattern = {1,2,3,4,5,4,3,2,3,4,5,4,3,2,1,0};
++        for (int round=0; round<10000; round++) {
++            int from=0;
++            for (int i=0;i<pattern.length;i++) {
++                a.record(from,pattern[i],pattern[i],10+i*41);
++                from=pattern[i];
++            }
++            for (int i=0;i<pattern.length;i++) {
++                int to=pattern[i];
++                assertTrue(a.acknowledge(from,to,to==0?-1:0,to==0?-1:to,0,500+i*96));
++                from=to;
++            }
++        }
++        a.record(0,1,1,2000);
++        a.record(1,2,2,2050);
++        assertTrue(a.acknowledge(0,1,0,1,2,2400));
++        assertFalse(a.acknowledge(1,2,0,2,2,3151));
++    }
++
++    @Test public void newKeysNeverExtendAStalledQueueOrMaskAnotherCursor() {
++        CompositionAcks a = new CompositionAcks();
++        a.record(0,1,1,1);
++        a.record(1,2,2,500);
++        a.record(2,3,3,700);
++        assertFalse(a.acknowledge(0,1,0,1,3,800));
++        for (int i=0;i<16;i++) a.record(i,i+1,i+1,900+i);
++        for (int i=0;i<13;i++) assertTrue(a.acknowledge(i,i+1,0,i+1,16,1400+i*600));
++        assertFalse(a.acknowledge(13,14,0,14,16,9200));
++        a.record(5,4,4,4500);
++        a.record(4,3,3,4550);
++        assertTrue(a.acknowledge(5,4,0,4,3,5100));
++        assertFalse(a.acknowledge(4,3,0,4,3,5500));
++    }
++
++    @Test public void fastProducerDoesNotLosePendingReversalsAtThirtyTwo() {
++        int[] pattern={1,2,3,4,5,4,3,2,3,4,5,4,3,2,1,0};
++        for(int lag:new int[]{60,80,95}) {
++            CompositionAcks a=new CompositionAcks();
++            int sent=0, head=0, cursor=0, old=0;
++            while(head<96) {
++                int confirmation=(head+1)*lag+(head>=65?470:0);
++                if(sent<96 && sent*33<confirmation) {
++                    int to=pattern[sent%16];
++                    a.record(cursor,to,to,sent*33);
++                    cursor=to;sent++;
++                } else {
++                    int to=pattern[head%16];
++                    assertTrue("lag="+lag+" sent="+sent+" ack="+head,
++                         a.acknowledge(old,to,to==0?-1:0,to==0?-1:to,cursor,confirmation));
++                    old=to;head++;
++                }
++            }
++            assertEquals(0,cursor);
++        }
++    }
++
++    @Test public void deferOptionalReadsOnlyWhileTheEditorIsCatchingUp() {
++        CompositionAcks a=new CompositionAcks();
++        assertFalse(a.hasBacklog(0));
++        a.record(0,1,1,10);
++        assertFalse(a.hasBacklog(20));
++        a.record(1,2,2,30);
++        a.record(2,1,1,50);
++        assertTrue(a.hasBacklog(150));
++        assertTrue(a.acknowledge(0,1,0,1,1,500));
++        assertTrue(a.hasBacklog(920));
++        assertTrue(a.acknowledge(1,2,0,2,1,980));
++        assertFalse(a.hasBacklog(990));
++        a.record(1,2,2,1000);
++        assertFalse(a.hasBacklog(1800));
++        a.clear();
++        assertFalse(a.hasBacklog(1801));
++    }
++
+     @Test public void delayedReversalAtArbitraryOffsets() {
+         int[] pattern = {1,2,3,4,3,2,3,4,3,2,1,0};
+         CompositionAcks a = new CompositionAcks();

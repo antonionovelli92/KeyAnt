@@ -1,3 +1,17 @@
+# KeyAnt 0.7.43
+
+**[Scarica KeyAnt 0.7.43 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.43/KeyAnt-0.7.43.apk)**
+
+**Aspetto e temi**. Una lente segue la categoria selezionata. I nomi e le modalità dei temi hanno righe separate. **Mostra temi originali** cambia solo la galleria e la prova a schermo intero. Sotto le schede, **Usa aspetto originale** applica lo stile del tema alla tastiera. Spegnilo per riavere le regolazioni personali sul tema selezionato, anche se nel frattempo lo hai cambiato. Suono, vibrazione, dimensioni e modalità chiara o scura rimangono indipendenti. Apri **Aspetto del tema** per gli interruttori in vetro e i collegamenti a colori, luci e suoni.
+
+Con **Koi · Giardino d’acqua** vai in **Aspetto › Barra delle icone › Tema delle icone** e scegli **Tema corrente**. Lo stagno ora prosegue dietro i suggerimenti anche con **Solo icone**. Una barra scelta a mano resta separata. La barra Koi su un’altra tastiera applica soltanto la tinta.
+
+**Immagini**. Se il campo rifiuta l’immagine, puoi scegliere **Copia e incolla con Android**. Questa azione sostituisce gli appunti. Controlla se è comparso l’allegato. Da Android 10 puoi anche scegliere **Salva una copia in Galleria** e allegarla con **+** da Immagini/KeyAnt. L’app ricevente decide quali allegati accettare.
+
+Durante scrittura e cancellazioni rapide la tastiera segue le conferme dell’editor anche se arrivano in ritardo. La tastiera rinvia l’apertura degli archivi personali al primo sblocco. Durante la dettatura gestisce le ripartenze consecutive del riconoscitore senza prolungare l’attesa dell’indicatore.
+
+[Prove e continuità](docs/CONTINUITA-0.7.43.md) · [Test](docs/TEST-0.7.43.json) · [Firma e integrità](releases/KeyAnt-0.7.43.json) · [Patch dalla 0.7.42](patches/KeyAnt-0.7.43-da-0.7.42.patch)
+
 # KeyAnt 0.7.42
 
 **[Scarica KeyAnt 0.7.42 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.42/KeyAnt-0.7.42.apk)**
