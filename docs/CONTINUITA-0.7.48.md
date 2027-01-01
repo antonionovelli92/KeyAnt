@@ -34,3 +34,7 @@ Eseguire `python tools/restore_0748.py KeyAnt-0.6.97-sorgenti.zip ricostruzione`
 ## Limiti
 
 Le prove visive sono state svolte su Android 16 emulato. Sul dispositivo fisico restano da confrontare lo schermo interno ed esterno, il font emoji del produttore e la frequenza effettiva. La pillola apre il pannello GIF esistente. Nessuna generazione di emoji. Liquid Glass, Prisma e Aurora mantengono le impostazioni del fondo. Nessun nuovo tema Duo in questa versione.
+
+## Download verificato
+
+Pubblicata su GitHub Releases con tag v0.7.48. Scaricato integralmente l'APK dal link diretto HTTPS in apertura senza login né cookie, seguendo soltanto redirect HTTPS. HTTP 200, 229.474.998 byte e SHA-256 `b780378e7086786955ec803aa3f27621ad6aeb08cca743b3890ae1b21c649774` identici al file firmato locale. Confermati pacchetto `it.keyant.keyboard`, versione 0.7.48 (175), firme v2 e v3 con lo stesso certificato della 0.7.47 e allineamento a 16 KB. Installazione sul Fold non verificata.
