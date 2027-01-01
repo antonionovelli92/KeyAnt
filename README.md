@@ -1,3 +1,13 @@
+# KeyAnt 0.7.46
+
+**[Scarica KeyAnt 0.7.46 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.46/KeyAnt-0.7.46.apk)**
+
+**Koi.** Con i tasti traslucidi la tastiera riutilizza il disegno dei tasti non premuti di uguale dimensione. Pesci, onde, illuminazione e pressione mantengono le stesse animazioni.
+
+**Emoji.** Recenti, Faccine e comandi inferiori condividono un solo fondo neutro. Questa modifica riguarda la fascia scura che poteva comparire dietro le righe occupate. Il comportamento sul Fold resta da confermare.
+
+Si installa sopra la 0.7.45. [Verifiche e continuità](docs/CONTINUITA-0.7.46.md) · [Test](docs/TEST-0.7.46.json) · [Firma e integrità](releases/KeyAnt-0.7.46.json) · [Patch](patches/KeyAnt-0.7.46-da-0.7.45.patch)
+
 # KeyAnt 0.7.45
 
 **[Scarica KeyAnt 0.7.45 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.45/KeyAnt-0.7.45.apk)**

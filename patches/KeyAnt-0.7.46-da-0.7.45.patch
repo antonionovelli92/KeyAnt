@@ -1,0 +1,239 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index da60f4b09a4d97329c472852782e0aa752359b7d..5f97101d150397c2e4cb3886ad1fdf4fbd711d61 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 172
+-        versionName = "0.7.45"
++        versionCode = 173
++        versionName = "0.7.46"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index 2ea20abefabff186a8e2f94ebc5deddf14861e7f..4ce26115838a1c3e865a44fff73a802726497692 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -59,6 +59,47 @@ public class KeyboardView extends View {
+     private final float mVerticalCorrection;
+     private final helium314.keyboard.keyforma.LetterLighting letterLighting=new helium314.keyboard.keyforma.LetterLighting();
+     private boolean animateCaps;
++    private RestingCaps restingCaps;
++    private boolean reuseCaps;
++
++    // Only the unpressed, untinted Koi face is shared. Labels, effects and
++    // moving keys still use their own positions and clocks. No text is cached.
++    @android.annotation.TargetApi(29)
++    private static final class RestingCaps {
++        private final android.graphics.RenderNode[] faces = new android.graphics.RenderNode[4];
++        private final int alpha;
++        private final boolean dark;
++        RestingCaps(int alpha, boolean dark) {
++            this.alpha=alpha;
++            this.dark=dark;
++        }
++        boolean draw(Canvas canvas, int width, int height) {
++            if (width<=0 || height<=0 || width>256 || height>256) return false;
++            for (int i=0;i<faces.length;i++) {
++                android.graphics.RenderNode face=faces[i];
++                if (face==null) {
++                    face=new android.graphics.RenderNode("Koi key");
++                    face.setPosition(0,0,width,height);
++                    face.setUseCompositingLayer(true,null);
++                    face.setAlpha(alpha/255f);
++                    faces[i]=face;
++                }
++                if (face.getWidth()!=width || face.getHeight()!=height) continue;
++                if (!face.hasDisplayList()) {
++                    Canvas tile=face.beginRecording(width,height);
++                    try {
++                        helium314.keyboard.keyforma.AnimatedThemes.cap(tile,width,height,
++                                "motion_koi",dark,0,0,null);
++                    } finally {
++                        face.endRecording();
++                    }
++                }
++                canvas.drawRenderNode(face);
++                return true;
++            }
++            return false;
++        }
++    }
+     private boolean spaceMeter;
+     private long lastMeterTap;
+     private float meterLevel;
+@@ -285,10 +326,9 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             mColors.setBackground(this, ColorType.MORE_SUGGESTIONS_BACKGROUND);
+         } else if (keyboard instanceof PopupKeysKeyboard) {
+             mColors.setBackground(this, ColorType.POPUP_KEYS_BACKGROUND);
+-        } else if (mediaPanel) {
+-            setBackgroundColor(mColors.get(ColorType.MAIN_BACKGROUND));
+         } else {
+-            // actual background color/drawable is applied to main_keyboard_frame
++            // Only the parent paints the continuous surface. A recycled Recents page
++            // may occupy just one row. Never tint that row or the ABC deck separately.
+             setBackgroundColor(Color.TRANSPARENT);
+         }
+ 
+@@ -431,6 +471,18 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+     private void onDrawKeyboard(@NonNull final Canvas canvas) {
+         frameTime=android.os.SystemClock.uptimeMillis();
+         layoutMoving=splitMotion.active(frameTime);
++        // Avoid one saveLayerAlpha per idle letter on translucent Koi keyboards.
++        // Opaque keys already draw directly. Keep previews and popups on their normal path.
++        reuseCaps=false;
++        if (android.os.Build.VERSION.SDK_INT>=29 && canvas.isHardwareAccelerated()
++                && this instanceof MainKeyboardView && "motion_koi".equals(kineticProfile)) {
++            int alpha=helium314.keyboard.keyforma.LiquidMaterial.surfaceCap(kineticProfile,kineticDark);
++            reuseCaps=alpha<255 && !layoutMoving;
++            if (reuseCaps && (restingCaps==null || restingCaps.dark!=kineticDark || restingCaps.alpha!=alpha))
++                restingCaps=new RestingCaps(alpha,kineticDark);
++        } else {
++            restingCaps=null;
++        }
+         mKeyEffects.beginFrame(getKeyboard());
+         final Keyboard keyboard = getKeyboard();
+         if (keyboard == null) {
+@@ -568,7 +620,10 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             helium314.keyboard.keyforma.MaterialResponse654.deform(canvas,profile,key.getDrawWidth(),key.getHeight(),materialPress,key.formaMotion.touchX,key.formaMotion.touchY);
+             canvas.translate(0,helium314.keyboard.keyforma.MakerGeometry.travel(profile,press,key.getHeight()));
+             if(profile.equals("nova")&&pigment==null&&helium314.keyboard.keyforma.LiquidMaterial.surfaceCap(profile)==255)mFormaCaps.draw(canvas, key.getDrawWidth(), key.getHeight(), formaKind(key), dark, press);
+-            else mMaterialCaps.draw(canvas,key.getDrawWidth(),key.getHeight(),profile,dark,kind,materialPress,pigment);
++            else if (!(reuseCaps && kind==0 && pigment==null && materialPress==0 && themeProgress>=1
++                    && metrics.unscaled(getContext(),key.getCode())
++                    && restingCaps.draw(canvas,key.getDrawWidth(),key.getHeight())))
++                mMaterialCaps.draw(canvas,key.getDrawWidth(),key.getHeight(),profile,dark,kind,materialPress,pigment);
+             mKeyEffects.illuminateFace(canvas,key);
+             if(mKeyEffects.drawTouchFace(canvas,key,kind))animateCaps=true;
+             if(mKeycapPrint!=null)mKeycapPrint.draw(canvas,key.getCode(),key.getDrawX(),key.getY(),key.getDrawWidth(),key.getHeight(),materialPress);
+@@ -1003,6 +1058,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+     }
+     @Override
+     protected void onDetachedFromWindow() {
++        restingCaps=null;
+         helium314.keyboard.keyforma.KeyAntPrefs.get(getContext()).unregisterOnSharedPreferenceChangeListener(letteringPreference);
+         kinetic.stop();
+         super.onDetachedFromWindow();
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java b/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
+index 548763c70d8ef56978be30379e6ce47a0e455853..b16b1d22f571e6406b9e490bdc815a3e78d57fc5 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
+@@ -97,6 +97,10 @@ public final class DimensionProfiles697 {
+    return size;
+   }
+   public float inkScale(Context c,int code){return read(c,code)[2];}
++  public boolean unscaled(Context c,int code){
++   float[] size=read(c,code);
++   return size[0]==1f && size[1]==1f;
++  }
+   public void transform(Context c,Canvas canvas,int code,float width,float height){
+    float[] size=read(c,code);
+    if(size[0]!=1f||size[1]!=1f)canvas.scale(size[0],size[1],width/2,height/2);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java b/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
+index 4f3918b129d055c8f64c4e370a067c79beea56fe..2bc0628f3d4273fb6978c5be2e8535f5e48de6fb 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
+@@ -25,7 +25,61 @@ public class KeyboardEdgesTest {
+     @Test @Config(qualifiers="w760dp-h900dp-mdpi")
+     public void split(){ check(true); }
+ 
+-    @Test public void emojiPagesAndBottomRowUseThePanelColorAndLeaveTypingAnimated(){
++    @Test public void customDimensionsBypassSharedFacesAndReset(){
++        var ime=fixture.ime;
++        var metrics=new DimensionProfiles697.FrameMetrics();
++        String profile=DimensionProfiles697.current(ime);
++        var prefs=KeyAntPrefs.get(ime);
++        for(String axis:new String[]{"width","height"}){
++            String key=DimensionProfiles697.key(profile,"letters_"+axis);
++            prefs.edit().putInt(key,76).apply();
++            metrics.begin(profile);
++            assertFalse(metrics.unscaled(ime,'a'));
++            assertTrue(metrics.unscaled(ime,'2'));
++            prefs.edit().remove(key).apply();
++            metrics.invalidate();
++            metrics.beginObserved(profile);
++            assertTrue(metrics.unscaled(ime,'a'));
++        }
++    }
++
++    @Test public void hardwareKoiRetainsOnlyIdleFaceAndReplacesItOnOpacityChange(){
++        var ime=fixture.ime;
++        var prefs=KeyAntPrefs.get(ime);
++        for(boolean dark:new boolean[]{false,true}){
++            String name=ThemeCatalog.preference(KoiPond.ID,dark);
++            String alpha="ka_"+Frost733.CAP.key(dark);
++            prefs.edit().putString(Settings.PREF_THEME_COLORS,name)
++                    .putString(Settings.PREF_THEME_COLORS_NIGHT,name)
++                    .putString("ka_background_preset707",BackgroundMaterial.FROST)
++                    .putBoolean("ka_force_opaque",false).putInt(alpha,66).apply();
++            Settings.getInstance().loadSettings(ime);
++            KeyboardLayoutSet.onKeyboardThemeChanged();
++            View input=ime.onCreateInputView();
++            ime.setInputView(input);
++            KeyboardSwitcher.getInstance().loadKeyboard(fixture.editor,Settings.getValues(),0,-1,null);
++            MainKeyboardView host=input.findViewById(R.id.keyboard_view);
++            host.finishLayoutMotion();
++            KeyAntV42Test.layout(host,400,240);
++            var frame=new RenderNode("test");
++            Object first=null;
++            for(int step=0;step<4;step++){
++                if(step==2)prefs.edit().putInt(alpha,48).apply();
++                if(step==3)prefs.edit().putBoolean("ka_force_opaque",true).apply();
++                Canvas canvas=frame.beginRecording(400,240);
++                try {host.draw(canvas);} finally {frame.endRecording();}
++                boolean reuse=org.robolectric.util.ReflectionHelpers.getField(host,"reuseCaps");
++                assertEquals(step!=3,reuse);
++                Object cache=org.robolectric.util.ReflectionHelpers.getField(host,"restingCaps");
++                if(step==0){assertNotNull(cache);first=cache;}
++                if(step==1)assertSame(first,cache);
++                if(step==2)assertNotSame(first,cache);
++            }
++            host.cancelAllOngoingEvents();
++        }
++    }
++
++    @Test public void emojiPagesAndBottomRowShareOnePanelAndLeaveTypingAnimated(){
+         var ime=fixture.ime;
+         for(boolean dark:new boolean[]{false,true}){
+             String name=ThemeCatalog.preference(KoiPond.ID,dark);
+@@ -41,7 +95,7 @@ public class KeyboardEdgesTest {
+             int panel=Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND);
+             View palette=input.findViewById(R.id.emoji_palettes_view);
+             assertEquals(panel,((android.graphics.drawable.ColorDrawable)palette.getBackground()).getColor());
+-            MainKeyboardView bottom=input.findViewById(R.id.bottom_row_keyboard);
++            MainKeyboardView bottom=palette.findViewById(R.id.bottom_row_keyboard);
+             var row=KeyboardLayoutSet.Builder.buildEmojiClipBottomRow(ime,fixture.editor,400)
+                     .getKeyboard(KeyboardId.ELEMENT_EMOJI_BOTTOM_ROW);
+             var page=new helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView(ime,null);
+@@ -51,11 +105,27 @@ public class KeyboardEdgesTest {
+             var pages=builder.build();
+             for(int id:new int[]{KeyboardId.ELEMENT_EMOJI_RECENTS,KeyboardId.ELEMENT_EMOJI_CATEGORY1,
+                     KeyboardId.ELEMENT_EMOJI_RECENTS}){
++                // Simulate a recycled page and deck with a stale dark surface.
++                page.setBackgroundColor(Color.BLACK);
++                bottom.setBackgroundColor(Color.BLACK);
+                 page.setKeyboard(pages.getKeyboard(id));
+                 bottom.setKeyboard(row);
+                 for(KeyboardView v:new KeyboardView[]{page,bottom}){
+                     assertFalse(v.usesPond742());
+-                    assertEquals(panel,((android.graphics.drawable.ColorDrawable)v.getBackground()).getColor());
++                    assertEquals(Color.TRANSPARENT,((android.graphics.drawable.ColorDrawable)v.getBackground()).getColor());
++                    int height = v == bottom ? 56 : id == KeyboardId.ELEMENT_EMOJI_RECENTS ? 44 : 200;
++                    KeyAntV42Test.layout(v,400,height);
++                    var image=Bitmap.createBitmap(400,200,Bitmap.Config.ARGB_8888);
++                    var out=new Canvas(image);
++                    var base=palette.getBackground();
++                    var bounds=new Rect(base.getBounds());
++                    base.setBounds(0,0,400,200);
++                    base.draw(out);
++                    base.setBounds(bounds);
++                    v.draw(out);
++                    for(int y:new int[]{0,height/2,height-1,199})
++                        assertEquals("id="+id+" height="+height+" y="+y,panel,image.getPixel(0,y));
++                    image.recycle();
+                 }
+                 assertTrue(typing.usesPond742());
+             }
