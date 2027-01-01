@@ -1,3 +1,15 @@
+# KeyAnt 0.7.49
+
+**[Scarica KeyAnt 0.7.49 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.49/KeyAnt-0.7.49.apk)**
+
+**EmojiF.** Un solo pulsante continua a dare accesso a emoji e GIF. Nella vista Stile iOS i pannelli lasciano filtrare il vetro attivo lungo i bordi. Il centro resta più coprente per facilitare la lettura. Il passaggio fra le due sezioni avviene senza mostrare prima le lettere. La vista Classica rimane disponibile.
+
+**GIF.** I Recenti locali lasciano più spazio alla ricerca. L'attribuzione di GIPHY compare nella ricerca online e nei risultati, con un marchio statico monocromatico adatto al fondo chiaro o scuro.
+
+**Koi.** La tastiera riutilizza le forme fisse dei pesci e salta i riflessi invisibili. Animazioni, tema scelto e preferenze restano invariati. Sotto carico elevato l'emulatore può ancora perdere fotogrammi. La fluidità sul Fold resta da verificare.
+
+Si installa sopra la 0.7.48. [Verifiche e continuità](docs/CONTINUITA-0.7.49.md) · [Test](docs/TEST-0.7.49.json) · [Firma e integrità](releases/KeyAnt-0.7.49.json) · [Patch](patches/KeyAnt-0.7.49-da-0.7.48.patch)
+
 # KeyAnt 0.7.48
 
 **[Scarica KeyAnt 0.7.48 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.48/KeyAnt-0.7.48.apk)**
