@@ -49,3 +49,7 @@ Sul Fold resta da verificare la fluidità a 120 Hz dopo una pausa, digitando con
 ## Riproducibilità
 
 Eseguire `python tools/restore_0747.py KeyAnt-0.6.97-sorgenti.zip ricostruzione` con [l’archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Verificato l’albero `1617ca3ab23443b93d37f2f4566fb2c48cb2f55f`. I 2.265 file di produzione e configurazione del modulo coincidono con la copia usata per la build. [Istruzioni di compilazione](CONTINUITA-0.7.19.md). Firma esterna al progetto.
+
+## Download verificato
+
+Pubblicata su GitHub Releases con tag v0.7.47. Scaricato integralmente l'APK dal link diretto HTTPS in apertura senza login né cookie, seguendo soltanto redirect HTTPS. HTTP 200, 229.454.518 byte e SHA-256 `88c99a78532196e3992ab5f9c8e4aea272473100f4f7843cddcf1728d543a8d4` identici al file firmato locale. Confermati pacchetto `it.keyant.keyboard`, versione 0.7.47 (174), firme v2 e v3 con lo stesso certificato della 0.7.46 e allineamento a 16 KB. Installazione sul Fold non verificata.
