@@ -1,0 +1,1227 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 1f80e6ac50fd81839f8cc90bb6f0346dec0654db..1936eda83b7df36c17a3aa9a22d2a9a1895bd6bc 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 170
+-        versionName = "0.7.43"
++        versionCode = 171
++        versionName = "0.7.44"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index 66760252a07464721db57179079bb3aa2688315e..f41216e62cb4f33303ac6737a4a2e2ee32710120 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -85,6 +85,9 @@ public class KeyboardView extends View {
+     public boolean usesPond742(){
+         return kineticScene && "motion_koi".equals(helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile));
+     }
++    public boolean drawsContinuousPond(View frame) {
++        return frame != null && frame == pondFrame742 && usesPond742() && !kineticClip;
++    }
+     public void joinPond742(View frame){
+         if(pondFrame742==frame)return;
+         pondFrame742=frame;
+@@ -420,7 +423,8 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             return;
+         }
+ 
+-        metrics.begin(sizingProfile());
++        if (isAttachedToWindow()) metrics.beginObserved(sizingProfile());
++        else metrics.begin(sizingProfile());
+         mShowsHints = helium314.keyboard.keyforma.KeyAppearance.hints(mColors instanceof helium314.keyboard.keyforma.FormaColors f?f.getProfile():"glass", Settings.getValues().mShowsHints);
+         final float scale = Settings.getValues().mKeyboardHeightScale;
+         mIconScaleFactor = scale < 0.8f ? scale + 0.2f : 1f;
+@@ -967,12 +971,17 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+     private void reloadLetterEffects(){letterLighting.configure(getContext(),mColors);}
+     private void reloadKeyEffects(){mKeyEffects.reload(getContext(),mColors);}
+     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener letteringPreference=(prefs,key)->{
++        // Include inherited dimensions (trackball, split and symbol layers).
++        if(key==null || key.startsWith("ka_dim_")){
++            metrics.invalidate();
++            invalidateAllKeys();
++        }
+         if(key!=null&&(key.startsWith("ka_rgb")||key.startsWith("ka_outline")||key.startsWith("ka_touch_face")||key.equals("ka_theme_touch_effects"))){reloadKeyEffects();invalidateAllKeys();}
+         if("ka_space_decoration".equals(key))invalidateAllKeys();
+         if(key!=null&&(key.startsWith("ka_letter_")||key.equals("ka_display_boost")||key.equals("ka_theme_touch_effects"))){reloadLetterEffects();invalidateAllKeys();}
+     };
+     @Override protected void onAttachedToWindow(){
+-        super.onAttachedToWindow();mKeyEffects.reload(getContext(),mColors);letterLighting.configure(getContext(),mColors);
++        super.onAttachedToWindow();metrics.invalidate();mKeyEffects.reload(getContext(),mColors);letterLighting.configure(getContext(),mColors);
+         helium314.keyboard.keyforma.KeyAntPrefs.get(getContext()).registerOnSharedPreferenceChangeListener(letteringPreference);
+     }
+     @Override
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java b/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
+index 25b86e62a2411d45187e754e39231b5ee0bd4a63..548763c70d8ef56978be30379e6ce47a0e455853 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/DimensionProfiles697.java
+@@ -72,11 +72,15 @@ public final class DimensionProfiles697 {
+  public static float shape(Context c,String profile,int code,String axis){return Math.max(55,Math.min(100,value(c,profile,MakerGeometry.group(code)+"_"+axis,100)))/100f;}
+  public static float ink(Context c,String profile,int code){return Math.max(70,Math.min(135,value(c,profile,MakerGeometry.group(code)+"_ink",100)))/100f;}
+  public static void transform(Context c,Canvas canvas,String profile,int code,float w,float h){canvas.scale(shape(c,profile,code,"width"),shape(c,profile,code,"height"),w/2,h/2);}
+- // One read per key group per frame. Never reuse metrics across a settings,
+- // layout, rotation or layer change. Retain the five small buffers, not a Context.
++ // One set of five numeric buffers per view. Reuse across animation frames
++ // only while the host observes dimension edits. Previews can render detached.
+  public static final class FrameMetrics {
+   private final java.util.HashMap<String,float[]> groups=new java.util.HashMap<>(8);
+   private String profile;
++  public void invalidate(){profile=null;}
++  public void beginObserved(String profile){
++   if(!profile.equals(this.profile))begin(profile);
++  }
+   public void begin(String profile){
+    this.profile=profile;
+    for(float[] dimensions:groups.values())dimensions[0]=0;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java b/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java
+index b04ca676cda65b446f02c01e202f2fb7854ab8e8..c0b5d032924dcacb28f2c4dd719959a2b4271cab 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyEffects.java
+@@ -35,7 +35,12 @@ public final class KeyEffects {
+   led.emitter(c,key.getDrawWidth(),key.getHeight(),Math.min(d,key.getHeight()/44f),glintColor,glintAlpha,profile,CapGeometry.kind(key.getCode()),press);
+  }
+  public boolean drawOverlay(Canvas c,Key key){
+-  long now=SystemClock.uptimeMillis();boolean moving=android.animation.ValueAnimator.areAnimatorsEnabled();float press=moving?key.formaMotion.value(now):key.formaMotion.target();
++  long now=SystemClock.uptimeMillis();
++  boolean moving=android.animation.ValueAnimator.areAnimatorsEnabled();
++  // Preserve the redraw signal even if this key has no overlay to paint.
++  if(!outline && glintAlpha<=.01f && active.state(key)==0)
++   return moving&&key.formaMotion.isMoving(now);
++  float press=moving?key.formaMotion.value(now):key.formaMotion.target();
+   if(glintAlpha>.01f&&!led.beforeLabel())led.emitter(c,key.getDrawWidth(),key.getHeight(),Math.min(d,key.getHeight()/44f),glintColor,glintAlpha,profile,CapGeometry.kind(key.getCode()),press);
+   if(neon&&key.getCode()==32&&glintAlpha>.01f){p.setShader(null);p.setStyle(Paint.Style.FILL);float width=key.getDrawWidth(),step=3*d,y=key.getHeight()-10*d+press*2*d;int count=Math.min(60,(int)((width-18*d)/step));for(int i=0;i<count;i++){p.setColor(glintColor);p.setAlpha((int)(glintAlpha*(45+70*(1+Math.sin(i*.43+press*4)))));rect.set(9*d+i*step,y,10.5f*d+i*step,y+1.3f*d);c.drawRoundRect(rect,.3f*d,.3f*d,p);}}
+   p.setShader(null);p.setColorFilter(null);p.setStyle(Paint.Style.STROKE);p.setAlpha(255);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+index 96eaa9017cafaef4a4a87ed8260808438a24b4e5..146568a1256e107804e37561d55621a2e2662a6f 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KeyboardBackdrop.java
+@@ -72,6 +72,19 @@ public final class KeyboardBackdrop extends Drawable {
+   return null;
+  }
+  @Override public void draw(Canvas canvas){
++  // The IME deliberately leaves children unclipped for popups. drawColor fills
++  // the entire current clip, including the host editor and the system buttons.
++  // Limit only the material layer, never the suggestions or touchable region.
++  int checkpoint=canvas.save();
++  try{
++   Rect area=getBounds();
++   if(area.isEmpty()){
++    if(!canvas.clipRect(0,0,frame.getWidth(),frame.getHeight()))return;
++   }else if(!canvas.clipRect(area))return;
++   drawMaterial(canvas);
++  }finally{canvas.restoreToCount(checkpoint);}
++ }
++ private void drawMaterial(Canvas canvas){
+   int color=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);MainKeyboardView keys=materialKeys(frame);
+   if(surface(frame.getContext()))color=(color&0xffffff)|(UnifiedTransparency.surfaceOpacity(frame.getContext())*255/100<<24);
+   if(keys==null){drawBase(canvas,color,keys);return;}
+@@ -169,7 +182,7 @@ public final class KeyboardBackdrop extends Drawable {
+   if(!enabled){if(state!=null){state.vendor.clear();unlisten(w,state);if(state.blurClip!=null)w.getDecorView().getViewTreeObserver().removeOnPreDrawListener(state.blurClip);if(Build.VERSION.SDK_INT>=31)try{w.setBackgroundBlurRadius(0);}catch(RuntimeException ignored){}w.setBackgroundDrawable(state.original);w.setFormat(state.format);for(var entry:state.backgrounds.entrySet())entry.getKey().setBackground(entry.getValue());windows.remove(w);}return;}
+   if(state==null){state=new WindowState(w.getDecorView().getBackground());state.format=w.getAttributes().format;windows.put(w,state);WindowState tracked=state;state.blurClip=()->{clearAncestors(tracked.input,w,tracked);clipBlurLayer(w.getDecorView().getBackground(),tracked.top,tracked.bottom);return true;};w.getDecorView().getViewTreeObserver().addOnPreDrawListener(state.blurClip);}
+   state.input=input;
+-  w.setFormat(PixelFormat.TRANSLUCENT);
++  if(w.getAttributes().format!=PixelFormat.TRANSLUCENT)w.setFormat(PixelFormat.TRANSLUCENT);
+   // Framework inputArea/fullscreenArea backgrounds can otherwise cover the transparent body.
+   clearAncestors(input,w,state);
+   input.setClipToOutline(false);
+@@ -185,12 +198,16 @@ public final class KeyboardBackdrop extends Drawable {
+    try{w.getWindowManager().addCrossWindowBlurEnabledListener(current.listener);}
+    catch(RuntimeException unsupported){current.listener=null;}
+   }else if(!wantsBlur)unlisten(w,state);
++  View body=input.findViewById(R.id.main_keyboard_frame);
++  // Keep the window geometry and blur listener. Only omit the compositor pass
++  // while the opaque water and its footer hide the entire material.
+   int requested=wantsBlur&&keys!=null&&state.vendor.allowed(ime)?Lens708.radius(true,split,
+     openingsEnabled(ime),BackgroundMaterial.effectiveBlur(ime,StudioMaterials644.active()),ime.getResources().getDisplayMetrics().density):0;
+   int radius=requested>0&&Lens708.available(ime)?requested:0;
+   if(radius>0&&BackgroundMaterial.boundedGlass(Original743.get(ime))
+       &&w.getAttributes().height==ViewGroup.LayoutParams.MATCH_PARENT)radius=0;
+-  View body=input.findViewById(R.id.main_keyboard_frame);
++  boolean covered=radius>0&&NavigationSurface.coversWindow(w,keys,body);
++  if(covered)radius=0;
+   boolean joined=UnifiedTransparency.joined(ime);
+   int top=keys==null?w.getDecorView().getHeight():KeyboardGeometry.windowBounds(keys).top;
+   if(keys!=null&&joined){
+@@ -211,7 +228,7 @@ public final class KeyboardBackdrop extends Drawable {
+    state.signature=signature;
+    state.applied=radius>0;
+   }
+-  int samsungRadius=!state.applied&&requested>0&&body!=null&&body.isShown()&&body.isHardwareAccelerated()
++  int samsungRadius=!covered&&!state.applied&&requested>0&&body!=null&&body.isShown()&&body.isHardwareAccelerated()
+       &&BackgroundMaterial.liquid(ime,StudioMaterials644.active())?requested:0;
+   // A Samsung window blur may install its own background. Never give it the
+   // same view whose background is also updated by FloatingKeyboard.style().
+@@ -219,7 +236,8 @@ public final class KeyboardBackdrop extends Drawable {
+   if(!KeyAntPrefs.bool(ime,"samsung_glass711",true))samsungRadius=0;
+   boolean samsung=state.vendor.update(plane,samsungRadius,
+       samsungRadius>0&&rounded(ime)?18*body.getResources().getDisplayMetrics().density:0);
+-  boolean blurred=state.applied||samsung;
++  // Keep the tint of the original material over the opaque navigation bed.
++  boolean blurred=covered||state.applied||samsung;
+   // Reattaching the toolbar must not replace the substrate or lose its blur state.
+   if(body!=null&&wantsBlur&&!(body.getBackground() instanceof KeyboardBackdrop)&&enabled(ime))style(body);
+   if(body!=null&&body.getBackground() instanceof KeyboardBackdrop bg&&bg.blurred!=blurred){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+index a7b879f32a84cf3ee2773340cb1d22fc905e80f9..65101ee22fcc0c136434c25861501706c8d9c439 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+@@ -189,7 +189,22 @@ final class KoiPond {
+     }
+ 
+     private void bed(Canvas c,float w,float h,boolean dark){
+-        c.save();c.scale(w,h);fill(Color.WHITE);p.setShader(dark?deep:day);c.drawRect(0,0,1,1,p);c.restore();
++        bed(c,w,h,dark,0);
++    }
++    // Continue the same gradients, shadows and edge leaves under the system controls.
++    // Preserve the original coordinates and simulation. No fish or second animation here.
++    void drawFooter(Canvas c,int width,int deckHeight,int head,int footer,boolean dark){
++        if(width<=0 || deckHeight<=0 || head<0 || footer<=0)return;
++        float unit=Math.min(width/640f,deckHeight/320f);
++        int save=c.save();
++        c.clipRect(0,0,width,footer);
++        c.translate(0,-head-deckHeight);
++        c.scale(unit,unit);
++        bed(c,width/unit,(head+deckHeight)/unit,dark,footer/unit);
++        c.restoreToCount(save);
++    }
++    private void bed(Canvas c,float w,float h,boolean dark,float footer){
++        c.save();c.scale(w,h);fill(Color.WHITE);p.setShader(dark?deep:day);c.drawRect(0,0,1,1+footer/h,p);c.restore();
+         pool(c,w*.74f,h*.48f,w*.31f,h*.65f,sun);
+         pool(c,w*.23f,h*.83f,w*.37f,h*.72f,shadow);
+         for(int i=0;i<38;i++){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/NavigationSampleView.java b/app/src/main/java/helium314/keyboard/keyforma/NavigationSampleView.java
+index fef386b4970067f075bd49cbf04e6cd2b8cd5b18..1889d6fa8441df8ff655f7e561a607c445c4d32e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/NavigationSampleView.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/NavigationSampleView.java
+@@ -4,8 +4,6 @@ package helium314.keyboard.keyforma;
+ import android.content.Context;
+ import android.graphics.*;
+ import android.view.View;
+-import helium314.keyboard.latin.settings.Settings;
+-import helium314.keyboard.latin.common.ColorType;
+ 
+ /** A labelled demonstration surface, never a screenshot of the application underneath. */
+ public final class NavigationSampleView extends View {
+@@ -19,8 +17,14 @@ public final class NavigationSampleView extends View {
+         canvas.save(); Path clip = new Path(); clip.addRoundRect(bounds, 10*d, 10*d, Path.Direction.CW); canvas.clipPath(clip);
+         p.setShader(new LinearGradient(0,0,w,h,0xff35507c,0xffbd784d,Shader.TileMode.CLAMP));
+         canvas.drawRect(bounds,p); p.setShader(null);
+-        int base = Settings.getValues().mColors.get(ColorType.NAVIGATION_BAR);
+-        p.setColor(NavigationSurface.tint(base, NavigationSurface.opacity(getContext()))); canvas.drawRect(bounds,p);
++        int base = NavigationSurface.baseColor(getContext());
++        if (NavigationSurface.pondFooter(getContext())) {
++            if (water==null) water=new KoiPond();
++            water.drawFooter(canvas,getWidth(),Math.round(w*.45f),Math.round(w*.11f),getHeight(),
++                    ((FormaColors)helium314.keyboard.latin.settings.Settings.getValues().mColors).getDark());
++        } else {
++            p.setColor(NavigationSurface.tint(base, NavigationSurface.opacity(getContext()))); canvas.drawRect(bounds,p);
++        }
+         p.setColor(Color.WHITE);p.setShadowLayer(1.5f*d,0,d,0xaa000000);
+         for(int row=0;row<3;row++)for(int col=0;col<5;col++)canvas.drawCircle(20*d+col*4*d,h/2-5*d+row*4*d,d,p);
+         canvas.drawRoundRect(24*d,h/2+8*d,36*d,h/2+10*d,d,d,p);
+@@ -28,4 +32,5 @@ public final class NavigationSampleView extends View {
+         arrow.reset();arrow.moveTo(w-40*d,h/2-4*d);arrow.lineTo(w-32*d,h/2+4*d);arrow.lineTo(w-24*d,h/2-4*d);canvas.drawPath(arrow,p);
+         p.clearShadowLayer();p.setStyle(Paint.Style.FILL);canvas.restore();
+     }
++    private KoiPond water;
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/NavigationSurface.java b/app/src/main/java/helium314/keyboard/keyforma/NavigationSurface.java
+index c9b452dbb79241f78648646cb32477c1bcf6274b..b02fffac97b3f2e328e5739c6b85e9eab11af739 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/NavigationSurface.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/NavigationSurface.java
+@@ -3,6 +3,10 @@ package helium314.keyboard.keyforma;
+ 
+ import android.content.Context;
+ import android.graphics.Color;
++import helium314.keyboard.latin.settings.Settings;
++import helium314.keyboard.latin.common.ColorType;
++import helium314.keyboard.keyboard.MainKeyboardView;
++import helium314.keyboard.latin.R;
+ import android.graphics.Canvas;
+ import android.graphics.Paint;
+ import android.graphics.Rect;
+@@ -20,6 +24,7 @@ public final class NavigationSurface {
+             | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION;
+     private static final WeakHashMap<Window, State> states = new WeakHashMap<>();
+     private static final class State {
++        KoiPond floor;
+         final int color, divider, flags;
+         final boolean contrast;
+         State(Window w) {
+@@ -32,7 +37,82 @@ public final class NavigationSurface {
+     public static int opacity(Context c) {
+         return UnifiedTransparency.navigationOpacity(c);
+     }
+-    public static boolean enabled(Context c) { return OpaqueMode660.enabled(c) || UnifiedTransparency.joined(c) || opacity(c) < 100; }
++    private static boolean themedPond(Context c) {
++        var settings = Settings.getValues();
++        return settings != null && settings.mCustomNavBarColor
++                && settings.mColors instanceof FormaColors f && KoiPond.ID.equals(f.getProfile())
++                && !FloatingKeyboard.enabled(c);
++    }
++    public static boolean enabled(Context c) {
++        return OpaqueMode660.enabled(c) || UnifiedTransparency.joined(c)
++                || opacity(c) < 100 || themedPond(c);
++    }
++    // The full-bleed Koi scene already covers the glass layer. Continue the
++    // static bed instead of exposing an unrelated patch of the app below it.
++    static boolean pondFooter(Context c) {
++        if (!themedPond(c) || KeyboardBackdrop.openingsEnabled(c)) return false;
++        String preset = BackgroundMaterial.preset(c);
++        return "theme".equals(preset) || (!"saved".equals(preset)
++                && BackgroundMaterial.glass(c) && UnifiedTransparency.joined(c));
++    }
++    static boolean coversWindow(Window window, MainKeyboardView keys, View frame) {
++        if (keys == null || !keys.usesPond742() || !(frame instanceof PondFrame742 pond)
++                || !KeyboardBackdrop.boundedPrism(keys)
++                || KeyboardBackdrop.openingsEnabled(keys.getContext())) return false;
++        View root = window.getDecorView();
++        WindowInsets insets = root.getRootWindowInsets();
++        if (insets == null || frame.getRootView() != root) return false;
++        Rect bars = stripInsets(insets);
++        if (bars.left != 0 || bars.right != 0
++                || !pond.coversDeck(keys, root.getWidth(), root.getHeight()-bars.bottom)) return false;
++        for (View part = frame; part != null; part = part.getParent() instanceof View v ? v : null) {
++            if (part.getAlpha() != 1f || !part.getMatrix().isIdentity()) return false;
++        }
++        Rect bounds = KeyboardGeometry.windowBounds(frame);
++        if (bounds.left != 0 || bounds.top != 0 || bounds.bottom > root.getHeight()) return false;
++        if (bars.bottom == 0) return true;
++        View footer = root.findViewById(R.id.keyant_bottom);
++        return states.containsKey(window) && pondFooter(window.getContext())
++                && (footer == null || !footer.isShown() || footer.getHeight() == 0)
++                && KeyboardGeometry.windowBounds(keys).top + keys.getPaddingTop()
++                    + keys.getKeyboard().mOccupiedHeight == root.getHeight()-bars.bottom;
++    }
++    private static boolean drawPond(Window window, Canvas canvas, Rect bounds, int bottom) {
++        State state = states.get(window);
++        if (state == null || !pondFooter(window.getContext())) return false;
++        View root = window.getDecorView();
++        MainKeyboardView keys = root.findViewById(R.id.keyboard_view);
++        if (keys == null || !keys.isShown() || !keys.usesPond742() || keys.getKeyboard()==null)
++            return false;
++        View footer = root.findViewById(R.id.keyant_bottom);
++        if (footer != null && footer.isShown() && footer.getHeight()>0) return false;
++        int width=keys.getKeyboard().mOccupiedWidth, height=keys.getKeyboard().mOccupiedHeight;
++        if (width!=bounds.width() || height<=0) return false;
++        Rect keyBounds = KeyboardGeometry.windowBounds(keys);
++        int start = keyBounds.top + keys.getPaddingTop();
++        if (start+height != bounds.bottom-bottom) return false;
++        View frame = root.findViewById(R.id.main_keyboard_frame);
++        int head = keys.drawsContinuousPond(frame) ? start-KeyboardGeometry.windowBounds(frame).top : 0;
++        if (head<0) return false;
++        if (state.floor==null) state.floor=new KoiPond();
++        int save=canvas.save();
++        canvas.translate(bounds.left,bounds.bottom-bottom);
++        state.floor.drawFooter(canvas,width,height,head,bottom,((FormaColors)Settings.getValues().mColors).getDark());
++        canvas.restoreToCount(save);
++        return true;
++    }
++    // Match the resting water at the bottom edge. The system owns the icons,
++    // so the strip never starts a second animation or increases the IME height.
++    static int baseColor(Context c) {
++        var colors = Settings.getValues().mColors;
++        boolean joined = UnifiedTransparency.joined(c);
++        int color = colors.get(joined ? ColorType.MAIN_BACKGROUND : ColorType.NAVIGATION_BAR);
++        if (joined && BackgroundMaterial.crystal(c, StudioMaterials644.active()))
++            return BackgroundMaterial.lightGlass(c, color);
++        if (themedPond(c) && !BackgroundMaterial.solid(c))
++            return ((FormaColors)colors).getDark() ? 0xff001522 : 0xff43899d;
++        return color;
++    }
+     public static int tint(int color, int opacity) {
+         return (color & 0x00ffffff) | (Math.round(Math.max(0, Math.min(100, opacity)) * 2.55f) << 24);
+     }
+@@ -63,8 +143,35 @@ public final class NavigationSurface {
+         WindowInsets insets = w.getDecorView().getRootWindowInsets();
+         if (insets == null) return;
+         Rect bars = stripInsets(insets);
+-        int color = helium314.keyboard.latin.settings.Settings.getValues().mColors.get(UnifiedTransparency.joined(w.getContext())?helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND:helium314.keyboard.latin.common.ColorType.NAVIGATION_BAR);
+-        drawStrip(canvas,bounds,bars,tint(color,opacity(w.getContext())));
++        if (bars.bottom == 0 && bars.left == 0 && bars.right == 0) return;
++        if (bars.bottom > 0 && drawPond(w,canvas,bounds,bars.bottom)) return;
++        Context c = w.getContext();
++        drawStrip(canvas,bounds,bars,tint(baseColor(c),opacity(c)));
++    }
++    // A window changing from MATCH_PARENT to WRAP_CONTENT can initially have
++    // no space reserved for the IME caption. Only account for the missing part.
++    static int missingBottom(int inset,int belowInput) {
++        return Math.max(0,inset-Math.max(0,belowInput));
++    }
++    public static int missingBottom(View frame,int previous) {
++        if (!KeyboardBackdrop.boundedPrism(frame)) return 0;
++        WindowInsets insets=frame.getRootWindowInsets();
++        if (insets==null) return 0;
++        int bottom=stripInsets(insets).bottom;
++        if (bottom<=0) return 0;
++        // The IME may already put the caption *inside* the measured panel.
++        // Measure the last visible content instead of the containing panel.
++        View footer=frame.findViewById(helium314.keyboard.latin.R.id.keyant_bottom);
++        var keys=(helium314.keyboard.keyboard.MainKeyboardView)frame.findViewById(
++                helium314.keyboard.latin.R.id.keyboard_view);
++        int end;
++        if (footer!=null && footer.isShown() && footer.getHeight()>0) {
++            end=KeyboardGeometry.windowBounds(footer).bottom;
++        } else if (keys!=null && keys.isShown() && keys.getKeyboard()!=null) {
++            end=KeyboardGeometry.windowBounds(keys).top+keys.getPaddingTop()+keys.getKeyboard().mOccupiedHeight;
++        } else return 0;
++        int gap=frame.getRootView().getHeight()-end;
++        return missingBottom(bottom,gap-previous);
+     }
+     static Rect stripInsets(WindowInsets insets) {
+         if (Build.VERSION.SDK_INT >= 30) {
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/OpticalHdr692.java b/app/src/main/java/helium314/keyboard/keyforma/OpticalHdr692.java
+index 29367ce88d56cac67c0cc5b72060aafdad1da11e..193bfc757148ad6d7fefb900ec55523b2fa952b9 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/OpticalHdr692.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/OpticalHdr692.java
+@@ -12,10 +12,16 @@ public final class OpticalHdr692 {
+  public static float requested(Context context){return switch(KeyAntPrefs.text(context,"rgb_hdr","off")){case "soft"->1.5f;case "bright"->2f;default->1f;};}
+  public static void window(Window window,Context context){
+   if(window==null||Build.VERSION.SDK_INT<34)return;
+-  boolean enabled=!KeyEffects.effectiveMode(context).equals("off")&&requested(context)>1&&window.getWindowManager().getDefaultDisplay().isHdr();
++  float ratio=requested(context);
++  boolean enabled=ratio>1&&!KeyEffects.effectiveMode(context).equals("off")&&window.getWindowManager().getDefaultDisplay().isHdr();
+   int mode=enabled?ActivityInfo.COLOR_MODE_HDR:ActivityInfo.COLOR_MODE_DEFAULT;
+   if(window.getColorMode()!=mode)window.setColorMode(mode);
+-  if(Build.VERSION.SDK_INT>=35)window.setDesiredHdrHeadroom(enabled?requested(context):0f);
++  // Called during IME insets computation. Setting even an unchanged value
++  // can schedule another window layout, indefinitely, on an idle keyboard.
++  if(Build.VERSION.SDK_INT>=35){
++   float desired=enabled?ratio:0f;
++   if(window.getDesiredHdrHeadroom()!=desired)window.setDesiredHdrHeadroom(desired);
++  }
+  }
+  public static Bitmap light(Bitmap source,int color,float ratio){
+   if(Build.VERSION.SDK_INT<34||ratio<=1)return source;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java b/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
+index 09ce7cd431af87de1c4a2a799ce110163ea3ecb7..b44e1b15bd782deb7778121ef339838347b99954 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
+@@ -68,6 +68,21 @@ public final class PondFrame742 extends LinearLayout {
+         keys.joinPond742(join?this:null);
+         strip.pondSurface742(active);
+     }
++    // Same local coordinates as dispatchDraw. Never infer coverage from a theme ID:
++    // an independent toolbar, split cutouts or even a one-pixel gap expose the glass.
++    boolean coversDeck(MainKeyboardView view, int width, int height) {
++        if (view == null || keys != view || !view.drawsContinuousPond(this)
++                || !view.isShown() || view.getKeyboard() == null || !host.isShown()
++                || getClipToOutline() || getClipBounds() != null) return false;
++        int x = wrapper.getLeft() + keys.getLeft() + keys.getPaddingLeft();
++        int y = wrapper.getTop() + keys.getTop() + keys.getPaddingTop();
++        var kb = keys.getKeyboard();
++        // Android may include the navigation caption inside this frame.
++        // The caller verifies the strip separately, using the actual window insets.
++        return width > 0 && height > 0 && getWidth() == width && getHeight() >= height
++                && host.getTop() == 0 && x == 0 && y >= 0 && kb.mOccupiedWidth == width
++                && kb.mOccupiedHeight > 0 && y + kb.mOccupiedHeight == height;
++    }
+     @Override protected void dispatchDraw(Canvas canvas){
+         if(keys!=null && keys.getVisibility()==VISIBLE && wrapper.getVisibility()==VISIBLE){
+             if(tinted){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PressMotion.java b/app/src/main/java/helium314/keyboard/keyforma/PressMotion.java
+index 28b83ac09dc03c089fceb22075fb9bd3873fc5b3..6c7094800e657a429f451cb463c13bb3b65d5398 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/PressMotion.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/PressMotion.java
+@@ -48,7 +48,11 @@ public final class PressMotion {
+         duration = pressed ? attack : release;
+     }
+     public float value(long now) {
+-        float t = Math.max(0f, Math.min(1f, (now - start) / (float) duration));
++        // The vast majority of keys in a moving scene have already settled.
++        long elapsed = now - start;
++        if (elapsed >= duration) return to;
++        if (elapsed <= 0) return from;
++        float t = elapsed / (float) duration;
+         float ease = 1f - (1f - t) * (1f - t) * (1f - t);
+         if(elastic&&to==0){float decay=(1-t)*(1-t);float spring=(float)Math.cos(t*5.8f);return from*decay*spring*spring;}
+         return from + (to - from) * ease;
+diff --git a/app/src/main/java/helium314/keyboard/latin/InputView.java b/app/src/main/java/helium314/keyboard/latin/InputView.java
+index 8450373038cfb6091838d14ea32315ccb32fab56..01fde0ba4026bd04ed72c5a633d84e592c69da2c 100644
+--- a/app/src/main/java/helium314/keyboard/latin/InputView.java
++++ b/app/src/main/java/helium314/keyboard/latin/InputView.java
+@@ -34,6 +34,32 @@ public final class InputView extends FrameLayout {
+             plane.layout(frame.getLeft(),frame.getTop(),frame.getRight(),frame.getBottom());
+         }
+     }
++    // A fitted IME can be measured before the system reserves its caption.
++    // Reconcile against the actual frame, including any gap Android already
++    // provides. Keep the parent padding and the keyboard's own height intact.
++    private int extraBottom;
++    private boolean triedRemeasure;
++    private void adjustBottom(){
++        if (!isAttachedToWindow() || !isShown()) return;
++        View frame=findViewById(R.id.main_keyboard_frame);
++        if (frame==null || frame.getHeight()==0 || frame.getVisibility()!=VISIBLE) return;
++        LayoutParams params=(LayoutParams)frame.getLayoutParams();
++        int needed=helium314.keyboard.keyforma.NavigationSurface.missingBottom(frame,extraBottom);
++        if (needed==extraBottom) return;
++        // A first measurement can be cached on the keys, even when the input
++        // area is asked to remeasure. Give the framework one pass to settle.
++        if (needed>0 && !triedRemeasure) {
++            triedRemeasure=true;
++            View keys=frame.findViewById(R.id.keyboard_view);
++            if (keys!=null) keys.requestLayout();
++            frame.requestLayout();
++            return;
++        }
++        params.bottomMargin=Math.max(0,params.bottomMargin-extraBottom)+needed;
++        extraBottom=needed;
++        frame.setLayoutParams(params);
++    }
++    private final Runnable adjustNavigation=this::adjustBottom;
+     private boolean activeTouch667;
+     public boolean hasActiveTouch667(){return activeTouch667;}
+     @Override public boolean dispatchTouchEvent(MotionEvent event){
+@@ -43,7 +69,7 @@ public final class InputView extends FrameLayout {
+         try{handled=super.dispatchTouchEvent(event);return handled;}
+         finally{if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_DOWN&&!handled)activeTouch667=false;}
+     }
+-    @Override protected void onDetachedFromWindow(){activeTouch667=false;super.onDetachedFromWindow();}
++    @Override protected void onDetachedFromWindow(){removeCallbacks(adjustNavigation);triedRemeasure=false;activeTouch667=false;super.onDetachedFromWindow();}
+     private helium314.keyboard.keyforma.FloatingKeyboard floating;
+     private final Rect mInputViewRect = new Rect();
+     private MainKeyboardView mMainKeyboardView;
+@@ -71,7 +97,12 @@ public final class InputView extends FrameLayout {
+     }
+ 
+     @Override protected void onMeasure(int w,int h){helium314.keyboard.keyforma.CutoutSpace.measure(getContext(),w);super.onMeasure(w,floating==null?h:floating.measureHeight(w,h));}
+-    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){super.onLayout(changed,l,t,r,b);if(floating!=null)floating.layout();helium314.keyboard.keyforma.KeyboardBackdrop.style(findViewById(R.id.main_keyboard_frame));helium314.keyboard.keyforma.CutoutSpace.layout(this);alignBlurPlane711();}
++    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){super.onLayout(changed,l,t,r,b);if(floating!=null)floating.layout();helium314.keyboard.keyforma.KeyboardBackdrop.style(findViewById(R.id.main_keyboard_frame));helium314.keyboard.keyforma.CutoutSpace.layout(this);alignBlurPlane711();
++        if (extraBottom!=0 || helium314.keyboard.keyforma.KeyboardBackdrop.boundedPrism(this)) {
++            removeCallbacks(adjustNavigation);
++            post(adjustNavigation);
++        }
++    }
+     public void setKeyboardTopPadding(final int keyboardTopPadding) {
+         mKeyboardTopPaddingForwarder.setKeyboardTopPadding(keyboardTopPadding);
+     }
+diff --git a/app/src/main/java/helium314/keyboard/latin/LatinIME.java b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+index 972aee4b7715cedc3bbd5f365529b9ba726308cf..1a9a311484a74f76b1e079129e665d09756f9239 100644
+--- a/app/src/main/java/helium314/keyboard/latin/LatinIME.java
++++ b/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+@@ -302,6 +302,11 @@ public class LatinIME extends InputMethodService implements
+             sendMessage(obtainMessage(MSG_REOPEN_DICTIONARIES));
+         }
+ 
++        public void deferMidWordResume(final long delayMs) {
++            removeMessages(MSG_RESUME_SUGGESTIONS);
++            sendEmptyMessageDelayed(MSG_RESUME_SUGGESTIONS, delayMs);
++        }
++
+         public void postResumeSuggestions(final boolean shouldDelay) {
+             final LatinIME latinIme = getOwnerInstance();
+             if (latinIme == null) {
+diff --git a/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java b/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
+index bfb8f4e06d37e8b56c291dd33ec16ff14bd6f837..3f298c6451762516e88f480ab12ee4aec43b1add 100644
+--- a/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
++++ b/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java
+@@ -899,8 +899,50 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+      * @param script the script we consider to be writing words, as one of ScriptUtils.SCRIPT_*
+      * @return a range containing the text surrounding the cursor
+      */
++    // A composing region uses absolute offsets. Never combine a lagging selection
++    // callback with the word from a newer edit. Keep ordinary word lookups independent.
++    @Nullable public TextRange getWordForResume(final SpacingAndPunctuations spacing,
++            final String script) {
++        final InputConnection editor = mParent.getCurrentInputConnection();
++        final int cursor = mExpectedSelStart;
++        if (editor == null || cursor < 0 || hasSelection()) return null;
++        if (android.os.Build.VERSION.SDK_INT >= 31) {
++            final long started = SystemClock.uptimeMillis();
++            final android.view.inputmethod.SurroundingText snapshot = editor.getSurroundingText(
++                    NUM_CHARS_TO_GET_BEFORE_CURSOR, NUM_CHARS_TO_GET_AFTER_CURSOR,
++                    InputConnection.GET_TEXT_WITH_STYLES);
++            detectLaggyConnection(OPERATION_GET_WORD_RANGE_AT_CURSOR,
++                    SLOW_INPUT_CONNECTION_ON_PARTIAL_RELOAD_MS, started);
++            if (snapshot != null) {
++                final CharSequence text = snapshot.getText();
++                final int split = snapshot.getSelectionStart();
++                if (split != snapshot.getSelectionEnd() || split < 0 || split > text.length()
++                        || !matchesResumeOffset(cursor, split, snapshot.getOffset())
++                        || editor != mParent.getCurrentInputConnection()
++                        || cursor != mExpectedSelStart || hasSelection()) return null;
++                final CharSequence before = text.subSequence(0, split);
++                if (!checkTextBeforeCursorConsistency(before)) return null;
++                return StringUtilsKt.getTouchedWordRange(before,
++                        text.subSequence(split, text.length()), script, spacing);
++            }
++        }
++        // Older editors or a missing snapshot. Reuse the two existing reads.
++        return getWordRangeAtCursor(spacing, script, editor, cursor);
++    }
++
++    static boolean matchesResumeOffset(int cursor, int before, int offset) {
++        if (cursor < 0 || before < 0 || before > cursor) return false;
++        return offset >= 0 ? cursor - before == offset
++                : before == Math.min(cursor, NUM_CHARS_TO_GET_BEFORE_CURSOR);
++    }
++
+     @Nullable public TextRange getWordRangeAtCursor(final SpacingAndPunctuations spacingAndPunctuations,
+             final String script) {
++        return getWordRangeAtCursor(spacingAndPunctuations, script, null, -1);
++    }
++
++    @Nullable private TextRange getWordRangeAtCursor(final SpacingAndPunctuations spacingAndPunctuations,
++            final String script, final InputConnection editor, final int cursor) {
+         mIC = mParent.getCurrentInputConnection();
+         if (!isConnected()) {
+             return null;
+@@ -918,6 +960,9 @@ public final class RichInputConnection implements PrivateCommandPerformer {
+         if (before == null || after == null) {
+             return null;
+         }
++        if (editor != null && (editor != mIC || editor != mParent.getCurrentInputConnection()
++                || cursor != mExpectedSelStart || hasSelection()
++                || !matchesResumeOffset(cursor, before.length(), -1))) return null;
+         return StringUtilsKt.getTouchedWordRange(before, after, script, spacingAndPunctuations);
+     }
+ 
+diff --git a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+index df09dcd3616cd6370e77206e16d054cb643d3ee3..0d9cca8d877d7ded56c571f42d16dd776ee8478b 100644
+--- a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
++++ b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+@@ -153,6 +153,8 @@ public final class InputLogic {
+         contextCorrected=contextOriginal=null;contextCursor=-1;
+         mEnteredText = null;
+         mWordBeingCorrectedByCursor = null;
++        mLatinIME.mHandler.cancelResumeSuggestions();
++        mLastKeyTime = 0;
+         mConnection.onStartInput();
+         if (!mWordComposer.getTypedWord().isEmpty()) {
+             // For messaging apps that offer send button, the IME does not get the opportunity
+@@ -207,6 +209,8 @@ public final class InputLogic {
+      * Clean up the input logic after input is finished.
+      */
+     public void finishInput() {
++        mLatinIME.mHandler.cancelResumeSuggestions();
++        mLastKeyTime = 0;
+         contextCorrected=contextOriginal=null;contextCursor=-1;
+         if (mWordComposer.isComposingWord()) {
+             mConnection.finishComposingText();
+@@ -388,7 +392,12 @@ public final class InputLogic {
+                 oldSelStart != newSelStart || oldSelEnd != newSelEnd // selection changed
+                 || !mWordComposer.isComposingWord(); // safe to reset
+         final boolean hasOrHadSelection = (oldSelStart != oldSelEnd || newSelStart != newSelEnd);
+-        final int moveAmount = newSelStart - oldSelStart;
++        // A recorrection can start between an edit and its selection callback.
++        // The resumed word already uses the new cursor. Replaying the editor's
++        // old-to-new delta would move it twice, sometimes past the last letter.
++        final int expected = mConnection.getExpectedSelectionStart();
++        final int moveAmount = newSelStart - (mWordComposer.isResumed()
++                && expected >= 0 ? expected : oldSelStart);
+         // As an added small gift from the framework, it happens upon rotation when there
+         // is a selection that we get a wrong cursor position delivered to startInput() that
+         // does not get reflected in the oldSel{Start,End} parameters to the next call to
+@@ -462,6 +471,18 @@ public final class InputLogic {
+             final String currentKeyboardScript, final LatinIME.UIHandler handler) {
+         mWordBeingCorrectedByCursor = null;
+         mJustRevertedACommit = false;
++        // A resumed whole word can outlive a cursor callback. Only edit its
++        // tail if the cached prefix still ends with that word. No editor read
++        // on the ordinary typing path, including new compositions.
++        if (mWordComposer.isResumed() && mWordComposer.isComposingWord()
++                && !mWordComposer.isCursorFrontOrMiddleOfComposingWord()
++                && (event.getKeyCode() == KeyCode.DELETE || event.getCodePoint() >= 0)) {
++            final String word = mWordComposer.getTypedWord();
++            if (!TextUtils.equals(word, mConnection.cachedDraftPrefix(word.length()))) {
++                resetEntireInputState(mConnection.getExpectedSelectionStart(),
++                        mConnection.getExpectedSelectionEnd(), true);
++            }
++        }
+         final Event processedEvent = mWordComposer.processEvent(event);
+         final InputTransaction inputTransaction = new InputTransaction(settingsValues,
+                 processedEvent, SystemClock.uptimeMillis(), mSpaceState,
+@@ -1873,7 +1894,7 @@ public final class InputLogic {
+             mConnection.finishComposingText();
+             return;
+         }
+-        final TextRange range = mConnection.getWordRangeAtCursor(settingsValues.mSpacingAndPunctuations, currentKeyboardScript);
++        final TextRange range = mConnection.getWordForResume(settingsValues.mSpacingAndPunctuations, currentKeyboardScript);
+         if (null == range) return; // Happens if we don't have an input connection at all
+         if (range.length() <= 0) {
+             // Race condition, or touching a word in a non-supported script.
+@@ -1894,6 +1915,17 @@ public final class InputLogic {
+             mConnection.finishComposingText();
+             return;
+         }
++        // An editor can still be sending callbacks for the previous character.
++        // Do not span the unedited suffix with a new composition in the middle
++        // of a burst. Use the existing cancellable resume message, not a second
++        // callback holding this field or text. The next pass reads a fresh range.
++        if (range.getNumberOfCharsInWordAfterCursor() > 0 && mLastKeyTime > 0) {
++            final long wait = 180L - (SystemClock.uptimeMillis() - mLastKeyTime);
++            if (wait > 0) {
++                mLatinIME.mHandler.deferMidWordResume(Math.min(wait, 180L));
++                return;
++            }
++        }
+         restartSuggestions(range);
+     }
+ 
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/FoldMotion739Test.java b/app/src/test/java/helium314/keyboard/keyforma/FoldMotion739Test.java
+index 4328a91c321b3828b7e7d79be730f5477fe6ecb8..e5454cf4f590d35df7816882b425250b2b15bec1 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/FoldMotion739Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/FoldMotion739Test.java
+@@ -162,4 +162,186 @@ public class FoldMotion739Test {
+         frame.begin("compact_portrait_layer_letters");
+         assertEquals(1f,frame.inkScale(c,97),0f);
+     }
++
++    @Test public void observedMetricsStayLocalAndRefreshWhenSettingsOrLayerChanges(){
++        var frame=new DimensionProfiles697.FrameMetrics();
++        String root="wide_portrait", letters=root+"_layer_letters";
++        String field=DimensionProfiles697.key(root,"letters_ink");
++        p.edit().putInt(field,87).apply();
++        frame.beginObserved(letters);
++        for(int i=0;i<2000;i++){
++            frame.beginObserved(letters);
++            assertEquals(.87f,frame.inkScale(c,97+i%26),0f);
++        }
++        p.edit().putInt(field,112).apply();
++        frame.invalidate();
++        frame.beginObserved(letters);
++        assertEquals(1.12f,frame.inkScale(c,97),0f);
++        frame.beginObserved("compact_portrait");
++        assertEquals(1f,frame.inkScale(c,97),0f);
++        frame.beginObserved(letters);
++        assertEquals(1.12f,frame.inkScale(c,97),0f);
++        p.edit().remove(field).apply();
++        frame.invalidate();
++        frame.beginObserved(letters);
++        assertEquals(1f,frame.inkScale(c,97),0f);
++    }
++
++    @Test public void pressMatchesOriginalCurvesDuringRapidReversalsAndLongRest(){
++        for(boolean elastic : new boolean[]{false,true}){
++            PressMotion motion=new PressMotion();
++            motion.material(elastic?"liquid_studio_denim":KoiPond.ID);
++            float from=0,to=0;
++            long start=-1000,now=100;
++            int duration=1;
++            for(int i=0;i<20000;i++){
++                now+=i%53;
++                float t=Math.max(0f,Math.min(1f,(now-start)/(float)duration));
++                float expected=from+(to-from)*(1f-(1-t)*(1-t)*(1-t));
++                if(elastic&&to==0){
++                    float spring=(float)Math.cos(t*5.8f);
++                    expected=from*((1-t)*(1-t))*spring*spring;
++                }
++                assertEquals(expected,motion.value(now),0f);
++                boolean pressed=to==0;
++                motion.setPressed(pressed,now);
++                from=!pressed&&now-start<8?Math.max(.45f,expected):expected;
++                to=pressed?1:0;
++                duration=pressed?(elastic?42:24):(elastic?190:120);
++                start=now;
++            }
++            assertEquals(0f,motion.value(now+86400000L),0f);
++            assertFalse(motion.isMoving(now+86400000L));
++        }
++    }
++
++    @Test public void idleImeDoesNotResubmitTheSameHdrSettings(){
++        android.view.Window window=org.mockito.Mockito.mock(android.view.Window.class);
++        org.mockito.Mockito.when(window.getDesiredHdrHeadroom()).thenReturn(1.5f,0f);
++        for(int i=0;i<120;i++)OpticalHdr692.window(window,c);
++        org.mockito.Mockito.verify(window,org.mockito.Mockito.times(1)).setDesiredHdrHeadroom(0f);
++        org.mockito.Mockito.verify(window,org.mockito.Mockito.never()).setColorMode(org.mockito.Mockito.anyInt());
++    }
++
++    @Test public void pondContinuesOnlyWhereTheSceneOwnsTheBackground(){
++        p.edit().putBoolean(Settings.PREF_NAVBAR_COLOR,true)
++                .putString("ka_background_preset707",BackgroundMaterial.FROST).apply();
++        theme(KoiPond.ID,true);
++        assertTrue(NavigationSurface.pondFooter(c));
++        p.edit().putBoolean("ka_transparent_surround",true).apply();
++        assertFalse(NavigationSurface.pondFooter(c));
++        p.edit().putBoolean("ka_transparent_surround",false)
++                .putString("ka_background_preset707","saved")
++                .putInt("ka_navigation_override_opacity",31).apply();
++        assertFalse(NavigationSurface.pondFooter(c));
++        assertEquals(31, NavigationSurface.opacity(c));
++        p.edit().putString("ka_background_preset707","theme").apply();
++        assertTrue(NavigationSurface.pondFooter(c));
++        theme(BackgroundMaterial.CLEAR,true);
++        assertFalse(NavigationSurface.pondFooter(c));
++    }
++
++    @Test public void pondFooterClipsToTheSystemStripAndDoesNotAdvanceTheScene(){
++        KoiPond pond=new KoiPond();
++        for(int width:new int[]{400,620,1136})for(int head:new int[]{0,72})
++        for(boolean dark:new boolean[]{false,true})for(int height:new int[]{225,276,345}){
++            Bitmap bitmap=Bitmap.createBitmap(width,80,Bitmap.Config.ARGB_8888);
++            Canvas canvas=new Canvas(bitmap);
++            canvas.translate(0,4);
++            int count=canvas.getSaveCount();
++            pond.drawFooter(canvas,width,height,head,0,dark);
++            assertEquals(0,bitmap.getPixel(width/2,4));
++            pond.drawFooter(canvas,width,height,head,72,dark);
++            assertEquals(count,canvas.getSaveCount());
++            for(int x:new int[]{0,width/3,width/2,width-1}){
++                assertEquals(0,bitmap.getPixel(x,3));
++                assertEquals(0,bitmap.getPixel(x,76));
++                for(int y=4;y<76;y++)assertEquals(255,Color.alpha(bitmap.getPixel(x,y)));
++            }
++            int sample=bitmap.getPixel(width/2,30);
++            assertEquals(dark,Color.luminance(sample)<.10f);
++            bitmap.eraseColor(Color.WHITE);
++            pond.drawFooter(canvas,width,height,head,72,dark);
++            assertEquals(sample,bitmap.getPixel(width/2,30));
++            bitmap.recycle();
++        }
++    }
++
++    @Test public void lowerStripFollowsTheThemeWithoutChangingTheUsersSeparateOpacity(){
++        p.edit().putBoolean(Settings.PREF_NAVBAR_COLOR,true)
++                .putString("ka_background_preset707","theme").apply();
++        theme(KoiPond.ID,true);
++        var colors=Settings.getValues().mColors;
++        assertTrue(colors instanceof FormaColors);
++        assertTrue(NavigationSurface.enabled(c));
++        assertEquals(((FormaColors)colors).getDark()?0xff001522:0xff43899d,NavigationSurface.baseColor(c));
++        p.edit().putString("ka_background_preset707","solid").apply();
++        assertEquals(100,NavigationSurface.opacity(c));
++        assertEquals(colors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND),NavigationSurface.baseColor(c));
++        p.edit().putString("ka_background_preset707","saved")
++                .putBoolean("ka_unified_transparency",false).putInt("ka_navigation_override_opacity",31).apply();
++        assertEquals(31,NavigationSurface.opacity(c));
++        for(String preset:new String[]{BackgroundMaterial.CLEAR,BackgroundMaterial.PRISM,BackgroundMaterial.FROST}){
++            p.edit().putString("ka_background_preset707",preset).apply();
++            theme(BackgroundMaterial.CLEAR,true);
++            int base=Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND);
++            assertEquals(BackgroundMaterial.lightGlass(c,base),NavigationSurface.baseColor(c));
++            assertEquals(UnifiedTransparency.surfaceOpacity(c),NavigationSurface.opacity(c));
++        }
++        assertEquals(31,p.getInt("ka_navigation_override_opacity",-1));
++    }
++
++    @Test public void materialCannotFillEditorOrRepaintSystemStrip() {
++        var body=new android.widget.FrameLayout(c);
++        body.layout(0,0,320,152);
++        var bg=new KeyboardBackdrop(body);
++        bg.setBounds(0,0,320,152);
++        Bitmap screen=Bitmap.createBitmap(360,500,Bitmap.Config.ARGB_8888);
++        Canvas out=new Canvas(screen);
++        for(boolean dark:new boolean[]{false,true}){
++            theme(KoiPond.ID,dark);
++            for(String preset:new String[]{"solid","denser",BackgroundMaterial.CLEAR,
++                    BackgroundMaterial.FROST,BackgroundMaterial.PRISM}){
++                p.edit().putString("ka_background_preset707",preset).apply();
++                screen.eraseColor(Color.TRANSPARENT);
++                int checkpoint=out.save();
++                out.translate(20,290);
++                Rect clip=out.getClipBounds();
++                bg.draw(out);
++                assertEquals(clip,out.getClipBounds());
++                out.restoreToCount(checkpoint);
++                assertTrue(preset,Color.alpha(screen.getPixel(180,360))>0);
++                assertEquals(preset,0,screen.getPixel(180,289));
++                assertEquals(preset,0,screen.getPixel(180,442));
++                assertEquals(preset,0,screen.getPixel(19,360));
++                assertEquals(preset,0,screen.getPixel(340,360));
++                Paint overlay=new Paint();overlay.setColor(Color.GREEN);
++                out.drawRect(150,185,210,310,overlay);
++                assertEquals(Color.GREEN,screen.getPixel(180,200));
++            }
++        }
++    }
++
++    @Test public void captionCompensatesOnlyTheMissingHeight(){
++        assertEquals(72,NavigationSurface.missingBottom(72,0));
++        assertEquals(36,NavigationSurface.missingBottom(72,36));
++        assertEquals(0,NavigationSurface.missingBottom(72,72));
++        assertEquals(0,NavigationSurface.missingBottom(72,96));
++        assertEquals(0,NavigationSurface.missingBottom(0,0));
++    }
++    @Test public void hiddenNavigationDoesNotPaintAndOverlappingInsetsAreNotAdded(){
++        Bitmap surface=Bitmap.createBitmap(320,180,Bitmap.Config.ARGB_8888);
++        var canvas=new Canvas(surface);
++        var bounds=new Rect(0,0,320,180);
++        NavigationSurface.drawStrip(canvas,bounds,new Rect(),Color.RED);
++        assertEquals(0,surface.getPixel(180,179));
++        var bars=new android.view.WindowInsets.Builder()
++            .setInsets(android.view.WindowInsets.Type.navigationBars(),Insets.of(0,0,0,16))
++            .setInsets(android.view.WindowInsets.Type.captionBar(),Insets.of(0,0,0,26)).build();
++        Rect area=NavigationSurface.stripInsets(bars);
++        assertEquals(26,area.bottom);
++        NavigationSurface.drawStrip(canvas,bounds,area,Color.RED);
++        assertEquals(0,surface.getPixel(180,153));
++        assertEquals(Color.RED,surface.getPixel(180,154));
++    }
+ }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntAppearance660Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntAppearance660Test.java
+index 517447c322a67b225210e7ec59b42eb13592dd8e..9ab2a9406ca425358c32a1a8666e3f734c7942a3 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntAppearance660Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntAppearance660Test.java
+@@ -52,7 +52,9 @@ public class KeyAntAppearance660Test {
+   p.edit().putBoolean("ka_toolbar_key_outline",true).apply();assertTrue(pixels(drawable(new ToolSurface.Plate(context,Color.WHITE,0xff101010,true)))>0);
+  }
+  @Test public void allSculptedMaterialsHaveMatchingBarsAndSpheres(){
+-  assertEquals(32,Companion660.themes().length);assertEquals(BallAppearance.IDS.length,BallAppearance.NAMES.length);
++  assertEquals(44,Companion660.themes().length);
++  assertEquals(44,new java.util.HashSet<>(Arrays.asList(Companion660.themes())).size());
++  assertEquals(BallAppearance.IDS.length,BallAppearance.NAMES.length);
+   for(String id:Companion660.themes()){
+    theme(id);ToolbarLook look=new ToolbarLook(context);assertEquals(id,look.material);assertEquals("material",look.skin);assertEquals("match_"+id,Companion660.activeOrb());assertTrue(BallAppearance.enabled(context));
+    assertTrue(pixels(drawable(new ToolSurface.Plate(context,Color.WHITE,0xff151515,true)))>300);
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntLayout673Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntLayout673Test.java
+index 9f8e1d71a38ec3feeb716259f31af74a28ff6880..056a07143c9d2900265aea4b8ca4d3f8756c0257 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntLayout673Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntLayout673Test.java
+@@ -24,7 +24,11 @@ public class KeyAntLayout673Test {
+     @After public void close(){fixture.close();}
+     private Keyboard keyboard(int width,boolean split){
+         KeyboardLayoutSet.onKeyboardThemeChanged();
+-        return new KeyboardLayoutSet.Builder(fixture.ime,null).setKeyboardGeometry(width,230).setNumberRowEnabled(true).setSplitLayoutEnabled(split)
++        // The fixture is a 400dp display even when the preview spans 760px.
++        // Supply the preview's display profile independently of its split mode.
++        return new KeyboardLayoutSet.Builder(fixture.ime,null)
++          .forDimensions(DimensionProfiles697.resolve(width,900,false,false))
++          .setKeyboardGeometry(width,230).setNumberRowEnabled(true).setSplitLayoutEnabled(split)
+           .setSubtype(RichInputMethodManager.getInstance().getCurrentSubtype()).build().getKeyboard(KeyboardId.ELEMENT_ALPHABET);
+     }
+     private Key keyInGroup(Keyboard keyboard, String group) {
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java
+index ca60bcdbbe7da63e6fd8bde00b5c53521b5ea6ea..761d2102ae809db1856a04c8a29bbee7ccf978e9 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV615Test.java
+@@ -20,7 +20,7 @@ public class KeyAntV615Test {
+  @Test public void clipboardMediaFillsCardAndTextRemainsReadable(){cell();holder.setContent(new ClipboardHistoryEntry(1,1,false,"keyant:image:"+"a".repeat(64)+".png"));KeyAntV42Test.layout(holder.itemView,150,148);View image=holder.itemView.findViewById(R.id.clipboard_entry_image),eye=holder.itemView.findViewById(R.id.clipboard_entry_eye);assertEquals(holder.itemView.getHeight(),image.getBottom());assertEquals(android.widget.ImageView.ScaleType.CENTER_CROP,((ImageView)image).getScaleType());assertTrue(eye.getWidth()>=44);holder.setContent(new ClipboardHistoryEntry(2,2,true,"Un appunto da conservare"));assertEquals(View.GONE,image.getVisibility());assertEquals("Un appunto da conservare",((TextView)holder.itemView.findViewById(R.id.clipboard_entry_content)).getText().toString());}
+  @Test public void liquidBaselinesAreSharedByLettersAndWideKeys(){for(float h:new float[]{32,44,70})for(float press:new float[]{0,1}){RectF first=new RectF();LiquidMaterial.bounds(first,30,h,press);for(float w:new float[]{40,60,220}){RectF other=new RectF(),legend=new RectF();LiquidMaterial.bounds(other,w,h,press);assertEquals(first.top,other.top,.001f);assertEquals(first.bottom,other.bottom,.001f);assertEquals(w/2,other.centerX(),.001f);CapGeometry.face(legend,"liquid_clear",w,h,0,press);assertEquals(other.centerY(),legend.centerY(),.001f);}}}
+  @Test public void liquidReflectionsAreHorizontallyBalanced(){Bitmap b=Bitmap.createBitmap(120,120,Bitmap.Config.ARGB_8888);new LiquidMaterial().draw(new Canvas(b),120,120,"liquid_clear",true,0,0,null);for(int y=10;y<110;y+=10)for(int x=4;x<55;x++){int a=b.getPixel(x,y),z=b.getPixel(119-x,y);assertTrue("x="+x+" y="+y+" left="+Color.alpha(a)+" right="+Color.alpha(z),Math.abs(Color.alpha(a)-Color.alpha(z))<=8);}}
+- @Test public void categoryMatchesMaterialAndCatalogRetainsEverything(){assertEquals(386,ThemeCatalog.IDS.length);assertEquals(386,new java.util.HashSet<>(java.util.Arrays.asList(ThemeCatalog.IDS)).size());assertEquals("Stile Apple",ThemeCatalog.collection("iosglass718"));assertTrue(java.util.Arrays.asList(ThemeCatalog.IDS).contains("apple_lens707"));assertEquals("Materiali",ThemeCatalog.collection("rose_flat"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_mechanical"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_round"));for(String id:new String[]{"liquid_clear","liquid_frost","liquid_dark"})assertEquals("Stile Apple",ThemeCatalog.collection(id));assertEquals("Plastica traslucida",ThemeCatalog.collection("xbox_clear"));assertEquals("Tasti illustrati",ThemeCatalog.collection("art_barbie_classic"));}
++ @Test public void categoryMatchesMaterialAndCatalogRetainsEverything(){assertEquals(387,ThemeCatalog.IDS.length);assertEquals(387,new java.util.HashSet<>(java.util.Arrays.asList(ThemeCatalog.IDS)).size());assertEquals("Animati",ThemeCatalog.collection(KoiPond.ID));assertTrue(java.util.Arrays.asList(ThemeCatalog.IDS).contains(KoiPond.ID));assertEquals("Stile Apple",ThemeCatalog.collection("iosglass718"));assertTrue(java.util.Arrays.asList(ThemeCatalog.IDS).contains("apple_lens707"));assertEquals("Materiali",ThemeCatalog.collection("rose_flat"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_mechanical"));assertEquals("Meccaniche",ThemeCatalog.collection("rose_round"));for(String id:new String[]{"liquid_clear","liquid_frost","liquid_dark"})assertEquals("Stile Apple",ThemeCatalog.collection(id));assertEquals("Plastica traslucida",ThemeCatalog.collection("xbox_clear"));assertEquals("Tasti illustrati",ThemeCatalog.collection("art_barbie_classic"));}
+  @Test public void settingsHaveConsistentParentsAndSearchPaths(){assertEquals("writing",StudioNavigation.parent("sounds"));assertEquals("writing",StudioNavigation.parent("typing"));assertEquals("appearance",StudioNavigation.parent("trackball"));assertEquals("appearance",StudioNavigation.parent("themes"));assertEquals("home",StudioNavigation.parent("writing"));assertTrue(new SettingResult("sounds","Vibrazione dei tasti").getPath().startsWith("Scrittura e voce"));assertTrue(new SettingResult("assistant","Ricerca").getPath().startsWith("Gesti e strumenti"));}
+  @Test public void renderOrganizedSettingsAtPhoneWidth()throws Exception{for(String page:new String[]{"home","writing","tools","sounds","themes"}){if(page.equals("themes")){KeyAntPrefs.get(c).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference("liquid_clear",true)).apply();Settings.getInstance().loadSettings(c);}try(var a=Robolectric.buildActivity(StudioActivity.class,new Intent(c,StudioActivity.class).putExtra("page",page)).setup().visible()){View root=a.get().getWindow().getDecorView();KeyAntV42Test.layout(root,400,900);Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));KeyAntV42Test.layout(root,400,900);KeyAntV42Test.save(KeyAntV63Test.render(root,400,900),"KeyAnt-0615-"+page+".png");}}}
+  @Test public void renderGlassAndClipboardDetails()throws Exception{Bitmap sheet=Bitmap.createBitmap(1040,780,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(sheet);canvas.drawColor(0xff171a22);int n=0;for(String id:new String[]{"liquid_clear","liquid_frost","liquid_dark","xbox_clear"}){CapPreview preview=new CapPreview(c,true,id).gallery();KeyAntV42Test.layout(preview,500,220);preview.draw(new Canvas(Bitmap.createBitmap(500,220,Bitmap.Config.ARGB_8888)));MechanicalCaps.awaitMaterials();canvas.save();canvas.translate(n%2*520+10,n/2*240+10);preview.draw(canvas);canvas.restore();n++;}cell();for(int i=0;i<4;i++){holder.setContent(new ClipboardHistoryEntry(i,i,i==1,i==2?"Un secondo appunto, senza pin superflui.":"La nuova card degli appunti. Testo, respiro e comandi separati."));if(i==3){holder.setContent(new ClipboardHistoryEntry(i,i,false,"keyant:image:"+"a".repeat(64)+".png"));((ImageView)holder.itemView.findViewById(R.id.clipboard_entry_image)).setImageDrawable(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff61bed1,0xffbb87c4}));}KeyAntV42Test.layout(holder.itemView,180,180);canvas.save();canvas.translate(200*i+10,510);holder.itemView.draw(canvas);canvas.restore();}KeyAntV42Test.save(sheet,"KeyAnt-0615-details.png");}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV621Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV621Test.java
+index 31ea8229904b2a38268d0859fa1b6992fea1f1a4..0257e4430a42d848d4d1d0b82d71f7057cc38ba0 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV621Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV621Test.java
+@@ -9,13 +9,23 @@ public class KeyAntV621Test {
+  @Test public void updatingDraftReplacesOnlyItAndRejectsInvalidIdentity()throws Exception{JSONObject d=MakeKeyAnt.create("classic");MakerDrafts.save(c,d,0);MakerDrafts.save(c,d.put("gloss",30),9);assertEquals(1,MakerDrafts.list(c).size());assertEquals(5,MakerDrafts.list(c).get(0).getInt("makerStep"));assertThrows(IllegalArgumentException.class,()->MakerDrafts.save(c,new JSONObject().put("id","other"),0));}
+  @Test public void draftEditsNeverOverwriteAppliedSnapshot()throws Exception{JSONObject d=MakeKeyAnt.create("xbox_clear");MakeKeyAnt.apply(c,d);int original=ThemeCatalog.face(d.getString("id"),true,0);MakerDrafts.save(c,new JSONObject(d.toString()).put("normal","FF3355"),3);assertEquals(original,ThemeCatalog.face(d.getString("id"),true,0));assertEquals("FF3355",MakerDrafts.list(c).get(0).getString("normal"));}
+  @Test public void customBackgroundAlphaIsScopedAndNotMultiplied()throws Exception{JSONObject d=MakeKeyAnt.create("classic").put("backgroundOpacity",65);MakeKeyAnt.apply(c,d);assertEquals(65,UnifiedTransparency.surfaceOpacity(c));assertEquals(65,UnifiedTransparency.navigationOpacity(c));assertTrue(UnifiedTransparency.surfaceEnabled(c));KeyAntPrefs.get(c).edit().putString(helium314.keyboard.latin.settings.Settings.PREF_THEME_COLORS,"forma_dark").apply();MakeKeyAnt.init(c);assertFalse(UnifiedTransparency.surfaceEnabled(c));}
+- @Test public void customBackdropRetainsItsMaterialAndOverridesUnifiedAlpha()throws Exception{
++ @Test public void customBackdropPreservesBothThemeAndUnifiedAlpha()throws Exception{
+   KeyAntPrefs.get(c).edit().putBoolean("ka_unified_transparency",true).putInt("ka_unified_opacity",23).apply();
+   JSONObject d=MakeKeyAnt.create("xbox_clear").put("backgroundOpacity",65).put("background","CC3344");MakeKeyAnt.apply(c,d);
+   android.view.View frame=new android.view.View(c);frame.layout(0,0,400,220);KeyboardBackdrop backdrop=new KeyboardBackdrop(frame);backdrop.setBounds(0,0,400,220);
+-  Bitmap actual=Bitmap.createBitmap(400,220,Bitmap.Config.ARGB_8888);backdrop.draw(new Canvas(actual));
+-  Bitmap expected=Bitmap.createBitmap(400,220,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(expected);int layer=canvas.saveLayerAlpha(0,0,400,220,65*255/100);ThemeBackdrop material=new ThemeBackdrop(d.optString("id"),false);material.setBounds(0,0,400,220);material.draw(canvas);canvas.restoreToCount(layer);
+-  assertTrue(actual.sameAs(expected));assertEquals(65*255/100,Color.alpha(actual.getPixel(35,20)));assertEquals(23,KeyAntPrefs.number(c,"unified_opacity",0));
++  // Since the background selector, saved controls take precedence only in saved mode.
++  for(String preset:new String[]{"saved","theme","saved"}){
++   KeyAntPrefs.get(c).edit().putString("ka_background_preset707",preset).apply();
++   int opacity=preset.equals("theme")?65:23;
++   assertEquals(opacity,UnifiedTransparency.surfaceOpacity(c));
++   assertEquals(opacity,UnifiedTransparency.navigationOpacity(c));
++   Bitmap actual=Bitmap.createBitmap(400,220,Bitmap.Config.ARGB_8888);backdrop.draw(new Canvas(actual));
++  Bitmap expected=Bitmap.createBitmap(400,220,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(expected);int layer=canvas.saveLayerAlpha(0,0,400,220,opacity*255/100);ThemeBackdrop material=new ThemeBackdrop(d.optString("id"),false);material.setBounds(0,0,400,220);material.draw(canvas);canvas.restoreToCount(layer);
++  assertEquals(preset,opacity*255/100,Color.alpha(actual.getPixel(35,20)));
++   assertTrue(preset,actual.sameAs(expected));
++   assertEquals(23,KeyAntPrefs.number(c,"unified_opacity",0));
++   assertEquals(65,MakeKeyAnt.get(d.getString("id")).getInt("backgroundOpacity"));
++  }
+  }
+  @Test public void whiteThemeIsStableLightAndLegible()throws Exception{assertEquals("Stile Apple",ThemeCatalog.collection("porcelain_glass"));assertEquals("Chiaro",ThemeCatalog.appearanceLabel("porcelain_glass"));for(int kind=0;kind<5;kind++){assertEquals(ThemeCatalog.face("porcelain_glass",false,kind),ThemeCatalog.face("porcelain_glass",true,kind));assertTrue(androidx.core.graphics.ColorUtils.calculateContrast(ThemeCatalog.ink("porcelain_glass",false,kind),ThemeCatalog.face("porcelain_glass",false,kind))>7);}KeyAntV42Test.save(KeyAntV63Test.render(new CapPreview(c,false,"porcelain_glass").gallery(),760,400),"KeyAnt-0621-white.png");}
+  @Test public void switchVisibilityChangesOnlyCustomCaps()throws Exception{JSONObject d=MakeKeyAnt.create("xbox_clear");Bitmap original=cap("xbox_clear"),clone=cap(MakeKeyAnt.preview(d));assertTrue(original.sameAs(clone));d.put("switches",false);assertFalse(clone.sameAs(cap(MakeKeyAnt.preview(d))));assertTrue(original.sameAs(cap("xbox_clear")));}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV635Test.java b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV635Test.java
+index 13d9a5641405001e6bdc6c57d4fe18d2a841de25..c770e622dbf4671a8ed1b1a2de7e96796a6e827e 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/KeyAntV635Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyAntV635Test.java
+@@ -11,7 +11,7 @@ public class KeyAntV635Test {
+  void theme(String id){KeyAntPrefs.get(c).edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(id,true)).apply();Settings.getInstance().loadSettings(c);KeyboardLayoutSet.onKeyboardThemeChanged();}
+  Bitmap cap(String id,int kind,float press){Bitmap b=Bitmap.createBitmap(90,120,Bitmap.Config.ARGB_8888);new ThemeCatalog.Caps().draw(new Canvas(b),90,120,id,true,kind,press);return b;}
+  Bitmap icon(ToolbarLook look){Drawable d=ToolbarLook.icon(c,"voice",Color.WHITE,30,look);Bitmap b=Bitmap.createBitmap(d.getIntrinsicWidth(),d.getIntrinsicHeight(),Bitmap.Config.ARGB_8888);d.setBounds(0,0,b.getWidth(),b.getHeight());d.draw(new Canvas(b));return b;}
+- @Test public void themesAreAddedToExistingXboxCollectionAndRoundTrip(){assertEquals(307,ThemeCatalog.IDS.length);assertEquals(307,new HashSet<>(List.of(ThemeCatalog.IDS)).size());assertEquals(ThemeCatalog.IDS.length,ThemeCatalog.NAMES.length);for(String id:List.of(XboxAnniversary.GREEN,XboxAnniversary.BLACK)){assertTrue(List.of(ThemeCatalog.IDS).contains(id));assertEquals(ThemeCatalog.collection("xbox_clear"),ThemeCatalog.collection(id));assertEquals(id,ThemeCatalog.profile(ThemeCatalog.preference(id,false)));assertTrue(ThemeCatalog.effectiveDark(id,false));}assertFalse(cap(XboxAnniversary.GREEN,0,0).sameAs(cap("xbox_clear",0,0)));assertFalse(cap(XboxAnniversary.GREEN,0,0).sameAs(cap(XboxAnniversary.BLACK,0,0)));}
++ @Test public void themesAreAddedToExistingXboxCollectionAndRoundTrip(){assertEquals(387,ThemeCatalog.IDS.length);assertEquals(387,new HashSet<>(List.of(ThemeCatalog.IDS)).size());assertEquals(ThemeCatalog.IDS.length,ThemeCatalog.NAMES.length);for(String id:List.of(XboxAnniversary.GREEN,XboxAnniversary.BLACK)){assertTrue(List.of(ThemeCatalog.IDS).contains(id));assertEquals(ThemeCatalog.collection("xbox_clear"),ThemeCatalog.collection(id));assertEquals(id,ThemeCatalog.profile(ThemeCatalog.preference(id,false)));assertTrue(ThemeCatalog.effectiveDark(id,false));}assertFalse(cap(XboxAnniversary.GREEN,0,0).sameAs(cap("xbox_clear",0,0)));assertFalse(cap(XboxAnniversary.GREEN,0,0).sameAs(cap(XboxAnniversary.BLACK,0,0)));}
+  @Test public void transparentMaterialReallyPassesBackgroundAndRetainsReadableLegends(){StringBuilder failures=new StringBuilder();for(String id:List.of(XboxAnniversary.GREEN,XboxAnniversary.BLACK))for(int kind:new int[]{0,1,2,3,4,5}){Bitmap b=cap(id,kind,0);int px=b.getPixel(45,53);assertTrue(id+kind,Color.alpha(px)>100&&Color.alpha(px)<250);for(int bg:new int[]{0xff101510,0xffeeeeee}){int composite=androidx.core.graphics.ColorUtils.compositeColors(px,bg);double contrast=BallSelection.contrast(composite,ThemeCatalog.ink(id,true,kind));if(contrast<3.0)failures.append(id+" kind="+kind+" bg="+Integer.toHexString(bg)+" contrast="+contrast+"\n");}assertFalse(b.sameAs(cap(id,kind,1)));}assertEquals(failures.toString(),0,failures.length());}
+  @Test public void surfaceDefaultIsLocalAndUserOverridesAreHonored(){theme("xbox_clear");assertFalse(UnifiedTransparency.surfaceEnabled(c));int old=UnifiedTransparency.surfaceOpacity(c);theme(XboxAnniversary.GREEN);assertTrue(UnifiedTransparency.surfaceEnabled(c));assertEquals(28,UnifiedTransparency.surfaceOpacity(c));assertEquals(28,UnifiedTransparency.navigationOpacity(c));KeyAntPrefs.get(c).edit().putInt("ka_xbox25_surface_opacity",43).apply();assertEquals(43,UnifiedTransparency.surfaceOpacity(c));KeyAntPrefs.get(c).edit().putBoolean("ka_unified_transparency",true).putInt("ka_unified_opacity",57).apply();assertEquals(57,UnifiedTransparency.surfaceOpacity(c));KeyAntPrefs.get(c).edit().putBoolean("ka_unified_transparency",false).apply();theme("xbox_clear");assertEquals(old,UnifiedTransparency.surfaceOpacity(c));assertFalse(UnifiedTransparency.surfaceEnabled(c));}
+  @Test public void themeLedDefaultsDoNotWriteOrReplaceToolbarPreferences(){theme("xbox_clear");Bitmap old=icon(new ToolbarLook(c));assertFalse(ToolbarLook.enabled(c));theme(XboxAnniversary.GREEN);ToolbarLook led=new ToolbarLook(c);assertEquals("led",led.finish);assertEquals("console",led.skin);assertTrue(led.enabled);assertFalse(KeyAntPrefs.get(c).contains("ka_toolbar_look"));KeyAntPrefs.get(c).edit().putString("ka_toolbar_look","candy").apply();assertEquals("candy",new ToolbarLook(c).id);KeyAntPrefs.get(c).edit().putString("ka_toolbar_look","current").apply();theme("xbox_clear");assertTrue(old.sameAs(icon(new ToolbarLook(c))));}
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java b/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..90e1fd8541d9026105137de4fc61e136b0304663
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/KeyboardEdgesTest.java
+@@ -0,0 +1,111 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import android.view.*;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.latin.R;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class KeyboardEdgesTest {
++    private final KeyAntV612Test fixture=new KeyAntV612Test();
++    @Before public void open(){fixture.setup();}
++    @After public void close(){fixture.close();}
++    @Test public void cover(){ check(false); }
++    @Test @Config(qualifiers="w760dp-h900dp-mdpi")
++    public void unfolded(){ check(false); }
++    @Test @Config(qualifiers="w760dp-h900dp-mdpi")
++    public void split(){ check(true); }
++
++    @Test public void opaquePondHidesContrastingBackdropsEvenAtTheSeam(){
++        for(boolean dark:new boolean[]{false,true})for(int width:new int[]{620,859,1420}){
++            for(int inset:new int[]{0,36,72}){
++                Bitmap[] shots=new Bitmap[2];
++                for(int i=0;i<2;i++){
++                    shots[i]=Bitmap.createBitmap(width,348+inset,Bitmap.Config.ARGB_8888);
++                    Canvas canvas=new Canvas(shots[i]);
++                    canvas.drawColor(i==0?Color.WHITE:Color.BLACK);
++                    canvas.translate(0,72);
++                    new AnimatedThemes().drawPond742(canvas,width,276,72,dark,false,1000);
++                    canvas.translate(0,276);
++                    new KoiPond().drawFooter(canvas,width,276,72,inset,dark);
++                }
++                assertTrue("width="+width+" inset="+inset+" dark="+dark,shots[0].sameAs(shots[1]));
++                for(Bitmap shot:shots)shot.recycle();
++            }
++        }
++    }
++
++    private void check(boolean split){
++        var ime=fixture.ime;
++        boolean[] both={false,true};
++        for(boolean dark:both)for(boolean numbers:both)for(int mode=0;mode<3;mode++){
++            String label="split="+split+" dark="+dark+" numbers="+numbers+" mode="+mode;
++            String name=ThemeCatalog.preference(KoiPond.ID,dark);
++            KeyAntPrefs.get(ime).edit().putString(Settings.PREF_THEME_COLORS,name)
++                .putString(Settings.PREF_THEME_COLORS_NIGHT,name)
++                .putBoolean(DimensionProfiles697.splitKey(ime),split)
++                .putBoolean(Settings.PREF_SHOW_NUMBER_ROW,numbers)
++                .putBoolean(Settings.PREF_SHOW_SUGGESTIONS,mode!=0)
++                .putString(Settings.PREF_TOOLBAR_MODE,mode==0?"HIDDEN":mode==1?"SUGGESTION_STRIP":"EXPANDABLE")
++                .putBoolean("ka_toolbar",mode==2)
++                .putString("ka_background_preset707",BackgroundMaterial.FROST).apply();
++            Settings.getInstance().loadSettings(ime);
++            KeyboardLayoutSet.onKeyboardThemeChanged();
++            View input=ime.onCreateInputView();
++            ime.setInputView(input);
++            KeyboardSwitcher.getInstance().loadKeyboard(fixture.editor,Settings.getValues(),0,-1,null);
++            MainKeyboardView host=input.findViewById(R.id.keyboard_view);
++            host.finishLayoutMotion();
++            Keyboard kb=host.getKeyboard();
++            assertNotNull(label,kb);
++            assertEquals(label,split,kb.mId.mIsSplitLayout);
++            ViewGroup body=input.findViewById(R.id.main_keyboard_frame);
++            View strip=input.findViewById(R.id.strip_container);
++            int width=kb.mOccupiedWidth;
++            body.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
++                View.MeasureSpec.makeMeasureSpec(900,View.MeasureSpec.AT_MOST));
++            body.layout(0,0,width,body.getMeasuredHeight());
++            PondFrame742 pond=(PondFrame742)body;
++            assertFalse(label,pond.coversDeck(host,width+1,body.getHeight()));
++            assertFalse(label,pond.coversDeck(host,width,body.getHeight()+1));
++            if(mode==0)assertFalse(label,pond.coversDeck(host,width,body.getHeight()));
++            Rect keys=new Rect(0,0,host.getWidth(),host.getHeight());
++            body.offsetDescendantRectToMyCoords(host,keys);
++            assertEquals(label,mode==0?View.GONE:View.VISIBLE,strip.getVisibility());
++            assertEquals(label,mode==0?0:strip.getHeight(),keys.top);
++            assertEquals(label,body.getHeight(),keys.bottom);
++            assertTrue(label,keys.height()>=kb.mOccupiedHeight);
++            for(char ch:((numbers?"1234567890":"")+"qwertyuiopasdfghjklzxcvbnm").toCharArray()){
++                Key key=kb.getKey(ch);
++                assertNotNull(label+" "+ch,key);
++                assertTrue(label,key.getY()>=0 && key.getY()+key.getHeight()<=keys.height());
++                assertTrue(label,key.getX()>=0 && key.getX()+key.getWidth()<=width);
++            }
++            if(numbers)assertTrue(label,kb.getKey(49).getY()<kb.getKey(113).getY());
++            for(int inset:new int[]{0,36,72}){
++                Bitmap sheet=Bitmap.createBitmap(width,body.getHeight()+inset+32,Bitmap.Config.ARGB_8888);
++                Canvas out=new Canvas(sheet);
++                int save=out.save();
++                out.translate(0,32);
++                body.draw(out);
++                out.restoreToCount(save);
++                assertEquals(label,0,sheet.getPixel(width/2,31));
++                if(inset>0)assertEquals(label,0,sheet.getPixel(width/2,32+body.getHeight()));
++                NavigationSurface.drawStrip(out,new Rect(0,0,width,sheet.getHeight()),new Rect(0,0,0,inset),Color.RED);
++                if(inset>0)assertEquals(label,Color.RED,sheet.getPixel(width/2,32+body.getHeight()));
++                assertNotEquals(label,Color.RED,sheet.getPixel(width/2,31+keys.bottom));
++                sheet.recycle();
++            }
++            host.cancelAllOngoingEvents();
++        }
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/latin/ResumedCursorTest.java b/app/src/test/java/helium314/keyboard/latin/ResumedCursorTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f6e4686a0cd6f537fa05937ffb810025962c90d
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/latin/ResumedCursorTest.java
+@@ -0,0 +1,157 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.latin;
++import helium314.keyboard.keyforma.KeyAnt702Test;
++import helium314.keyboard.latin.inputlogic.InputLogic;
++
++import android.content.ClipData;
++import android.graphics.*;
++import android.view.*;
++import android.view.inputmethod.*;
++import android.widget.*;
++import android.os.*;
++import helium314.keyboard.keyboard.*;
++import helium314.keyboard.keyboard.Keyboard;
++import helium314.keyboard.keyboard.internal.*;
++import helium314.keyboard.latin.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import java.util.List;
++import java.time.Duration;
++import org.robolectric.util.ReflectionHelpers;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++import static org.mockito.Mockito.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35, shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++public class ResumedCursorTest {
++    @Test public void recorrectionWaitsOnlyInsideTheWordAndCancelsOnFinish() {
++        var f = new KeyAnt702Test();
++        f.setup();
++        try {
++            var field = new EditText(f.getActivity().get());
++            field.setText("città");
++            field.setSelection(3);
++            var e = new EditorInfo();
++            InputConnection editor = field.onCreateInputConnection(e);
++            e.packageName = "test.local.cursor";
++            e.inputType = 1 | android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
++            Settings.getInstance().loadSettings(f.getC(), java.util.Locale.ITALIAN,
++                    new InputAttributes(e, false, f.getC().getPackageName()));
++            var ime = f.getIme();
++            doReturn(e).when(ime).getCurrentInputEditorInfo();
++            doReturn(editor).when(ime).getCurrentInputConnection();
++            InputLogic logic = ReflectionHelpers.getField(ime, "mInputLogic");
++            ReflectionHelpers.setField(logic.mConnection, "mParent", ime);
++            logic.mConnection.noteExternalSelection(3,3);
++            ime.mHandler.cancelResumeSuggestions();
++            ReflectionHelpers.setField(logic, "mLastKeyTime", SystemClock.uptimeMillis());
++            for (int i=0; i<10; i++) {
++                logic.restartSuggestionsOnWordTouchedByCursor(Settings.getInstance().getCurrent(), "Latn");
++                assertTrue(ime.mHandler.hasPendingResumeSuggestions());
++                assertEquals(-1,BaseInputConnection.getComposingSpanStart(field.getText()));
++                assertEquals(3,field.getSelectionStart());
++            }
++            logic.finishInput();
++            assertFalse(ime.mHandler.hasPendingResumeSuggestions());
++            assertEquals("città",field.getText().toString());
++            assertEquals(3,field.getSelectionStart());
++        } finally { f.close(); }
++    }
++
++    @Test public void delayedCallbackCannotMoveAResumedWordPastItsSuffix() {
++        var f = new KeyAnt702Test();
++        f.setup();
++        try {
++            var field = new EditText(f.getActivity().get());
++            EditorInfo e = new EditorInfo();
++            InputConnection editor = field.onCreateInputConnection(e);
++            e.packageName = "test.local.cursor";
++            e.inputType = 1 | android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
++            Settings.getInstance().loadSettings(f.getC(), java.util.Locale.ITALIAN,
++                    new InputAttributes(e, false, f.getC().getPackageName()));
++            var ime = f.getIme();
++            doReturn(e).when(ime).getCurrentInputEditorInfo();
++            doReturn(editor).when(ime).getCurrentInputConnection();
++            InputLogic logic = ReflectionHelpers.getField(ime, "mInputLogic");
++            ReflectionHelpers.setField(logic.mConnection, "mParent", ime);
++            WordComposer composer = ReflectionHelpers.getField(logic, "mWordComposer");
++            var settings = Settings.getInstance().getCurrent();
++            assertTrue(settings.needsToLookupSuggestions());
++            for (String word : new String[]{"xsioy", "città", "àbacode", "xy"}) {
++                int[] codePoints = word.codePoints().toArray();
++                for (int cursor=1; cursor<word.length(); cursor++) {
++                    field.setText(word);
++                    field.setSelection(cursor);
++                    logic.mConnection.noteExternalSelection(cursor,cursor);
++                    composer.setComposingWord(codePoints,new int[codePoints.length * 2]);
++                    composer.setCursorPositionWithinWord(cursor);
++                    logic.mConnection.setComposingRegion(0,word.length());
++                    // The preceding insertion is reported after the resumption.
++                    logic.onUpdateSelection(cursor-1,cursor-1,cursor,cursor,-1,-1,settings);
++                    assertTrue(composer.isCursorFrontOrMiddleOfComposingWord());
++                    assertEquals(cursor, field.getSelectionStart());
++                    assertEquals(word,field.getText().toString());
++                    // A real move to the end of the word must still be honored.
++                    int end = word.length();
++                    field.setSelection(end);
++                    logic.onUpdateSelection(cursor,cursor,end,end,0,end,settings);
++                    assertFalse(composer.isCursorFrontOrMiddleOfComposingWord());
++                    assertEquals(end,logic.mConnection.getExpectedSelectionStart());
++                }
++            }
++        } finally { f.close(); }
++    }
++
++    @Test public void offsetMustMatchEvenWithAWindowOntoLongText() {
++        for(int i=0;i<10000;i++){
++            int length=Math.min(i,40);
++            assertTrue(RichInputConnection.matchesResumeOffset(i,length,-1));
++            assertTrue(RichInputConnection.matchesResumeOffset(i,length,i-length));
++            assertFalse(RichInputConnection.matchesResumeOffset(i+1,length,i-length));
++            assertFalse(RichInputConnection.matchesResumeOffset(i-1,length,i-length));
++        }
++        assertFalse(RichInputConnection.matchesResumeOffset(3,2,-1));
++        assertFalse(RichInputConnection.matchesResumeOffset(5,3,-1));
++        assertTrue(RichInputConnection.matchesResumeOffset(5,3,2));
++    }
++
++    @Test public void delayedDeleteNeverReplacesTheWrongRange() {
++        var f=new KeyAnt702Test();
++        f.setup();
++        try {
++            var field=new EditText(f.getActivity().get());
++            var e=new EditorInfo();
++            InputConnection editor=field.onCreateInputConnection(e);
++            e.packageName="test.local.cursor";
++            e.inputType=1|android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
++            Settings.getInstance().loadSettings(f.getC(),java.util.Locale.ITALIAN,
++                    new InputAttributes(e,false,f.getC().getPackageName()));
++            var ime=f.getIme();
++            doReturn(e).when(ime).getCurrentInputEditorInfo();
++            InputLogic logic=ReflectionHelpers.getField(ime,"mInputLogic");
++            ReflectionHelpers.setField(logic.mConnection,"mParent",ime);
++            var settings=Settings.getInstance().getCurrent();
++            for(boolean legacy:new boolean[]{false,true}){
++                InputConnection wrapped=new InputConnectionWrapper(editor,false){
++                    @Override public SurroundingText getSurroundingText(int a,int b,int flags){
++                        return legacy?null:super.getSurroundingText(a,b,flags);
++                    }
++                };
++                doReturn(wrapped).when(ime).getCurrentInputConnection();
++                for(String word:new String[]{"s","si","sic","sico"}){
++                    field.setText(word);field.setSelection(word.length());
++                    int stale=word.length()+1;
++                    logic.mConnection.noteExternalSelection(stale,stale);
++                    logic.restartSuggestionsOnWordTouchedByCursor(settings,"Latn");
++                    assertEquals(-1,BaseInputConnection.getComposingSpanStart(field.getText()));
++                    assertEquals(word,field.getText().toString());
++                    logic.mConnection.noteExternalSelection(word.length(),word.length());
++                    assertNotNull(logic.mConnection.getWordForResume(settings.mSpacingAndPunctuations,"Latn"));
++                }
++            }
++        }finally{f.close();}
++    }
++}

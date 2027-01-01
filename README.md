@@ -1,3 +1,15 @@
+# KeyAnt 0.7.44
+
+**[Scarica KeyAnt 0.7.44 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.44/KeyAnt-0.7.44.apk)**
+
+**Scrittura veloce.** Quando l’app risponde in ritardo, KeyAnt ricontrolla la posizione del cursore prima di riprendere la modifica della parola. Se stai scrivendo in mezzo a una parola, la ripresa automatica può attendere fino a 180 ms dall’ultimo tasto. Le lettere continuano a essere inserite durante l’attesa.
+
+**Animazioni.** La tastiera evita di ricalcolare le pressioni concluse e di richiedere più volte le stesse impostazioni della finestra. Koi continua a muoversi al tocco e si ferma a riposo. La frequenza e le curve di animazione rimangono invariate.
+
+**Barra di sistema.** Con Koi a tutta larghezza e barra coordinata, il fondale prosegue sotto i pulsanti di Android. Se l’acqua copre tutta la finestra, KeyAnt evita la sfocatura nascosta. Le scelte di trasparenza indipendente e le aperture rimangono disponibili. Non serve cambiare le impostazioni del telefono.
+
+[Prove e continuità](docs/CONTINUITA-0.7.44.md) · [Test](docs/TEST-0.7.44.json) · [Firma e integrità](releases/KeyAnt-0.7.44.json) · [Patch dalla 0.7.43](patches/KeyAnt-0.7.44-da-0.7.43.patch)
+
 # KeyAnt 0.7.43
 
 **[Scarica KeyAnt 0.7.43 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.43/KeyAnt-0.7.43.apk)**
