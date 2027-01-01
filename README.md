@@ -1,3 +1,17 @@
+# KeyAnt 0.7.41
+
+**[Scarica KeyAnt 0.7.41 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.41/KeyAnt-0.7.41.apk)**
+
+In **Aspetto** trovi subito Temi, Trasparenze, Barra delle icone e Pillole. La lente scorre dalla luna al sole passando per un’eclissi. Nei temi e in MakerAnt il centro segue Android. In Liquid Glass mostra insieme le due anteprime e modifica solo il cursore che tocchi.
+
+**Pillole** separa Appunti e codici da Azioni. Classica, Vetro e Goccia sono disponibili in entrambe le schede. L’opzione delle azioni chiamata Liquid Glass nella 0.7.40 si chiama ora Goccia e mantiene la resa precedente. Per provare promemoria, evento e telefonata usa il pulsante sotto l’anteprima. La prova non salva eventi e non avvia chiamate.
+
+In **Barra delle icone** scegli Tema corrente per seguire la tastiera. La scelta manuale resta disponibile. Ricerca e ANT riconoscono i nuovi controlli.
+
+[Prove e continuità](docs/CONTINUITA-0.7.41.md) · [Test](docs/TEST-0.7.41.json) · [Firma e integrità](releases/KeyAnt-0.7.41.json) · [Patch dalla 0.7.40](patches/KeyAnt-0.7.41-da-0.7.40.patch)
+
+---
+
 # KeyAnt 0.7.40
 
 **[Scarica KeyAnt 0.7.40 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.40/KeyAnt-0.7.40.apk)**
