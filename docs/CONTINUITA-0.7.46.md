@@ -45,3 +45,7 @@ Nel protocollo originario di dodici serie da 192 con intervallo minimo 62 ms, 2.
 ## Riproduzione
 
 Applicare la [patch](../patches/KeyAnt-0.7.46-da-0.7.45.patch) alla 0.7.45 pulita o eseguire `python tools/restore_0746.py KeyAnt-0.6.97-sorgenti.zip ricostruzione` con [l’archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Verificato l’albero `72c275bdbe9788877ee309905c34843c6f1c1c3e`. I 2.265 file di produzione e configurazione del modulo coincidono con la copia usata per la build. [Istruzioni di compilazione](CONTINUITA-0.7.19.md). Firma esterna al progetto.
+
+## Download verificato
+
+Pubblicata su GitHub Releases con tag v0.7.46. Download integrale dal link diretto HTTPS in apertura, senza login né cookie, seguendo soltanto redirect HTTPS. HTTP 200, 229.454.518 byte e SHA-256 `4f370f120cdb4ea7fa362f37298c78e176c76d4ddc8da5f46796dbeada16c4e0`, identici al file firmato locale. Verificati pacchetto `it.keyant.keyboard`, versione 0.7.46 (173), firma v2/v3 con lo stesso certificato della 0.7.45 e allineamento a 16 KB. Installazione sul Fold non verificata.
