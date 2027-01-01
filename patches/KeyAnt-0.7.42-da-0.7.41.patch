@@ -1,0 +1,595 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 50fcb4ee5801464e1e3ad6054d93fc76b6c8c181..f64204a8691f66a67093343475944148b8f1cc2d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 168
+-        versionName = "0.7.41"
++        versionCode = 169
++        versionName = "0.7.42"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index 180f84b99ec125a6083de378b390ede1d5e23fdd..e92530121d526ed923e6ab9d4d4319a720add663 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -80,6 +80,32 @@ public class KeyboardView extends View {
+     private final android.graphics.Path kineticFootprint=new android.graphics.Path();
+     private String kineticProfile="";private boolean kineticDark,kineticClip,kineticScene;
+     private long frameTime;
++    private View pondFrame742;
++    private final android.graphics.Path pondClip742=new android.graphics.Path();
++    public boolean usesPond742(){
++        return kineticScene && "motion_koi".equals(helium314.keyboard.keyforma.AnimatedThemes.source(kineticProfile));
++    }
++    public void joinPond742(View frame){
++        if(pondFrame742==frame)return;
++        pondFrame742=frame;
++        invalidateAllKeys();
++    }
++    public void drawJoinedPond742(View frame,Canvas c,int x,int y,int head){
++        if(pondFrame742!=frame || mKeyboard==null || !usesPond742())return;
++        int w=mKeyboard.mOccupiedWidth,h=mKeyboard.mOccupiedHeight;
++        long now=android.os.SystemClock.uptimeMillis();
++        int checkpoint=c.save();
++        c.translate(x,y);
++        if(kineticClip && !splitMotion.active(now)){
++            pondClip742.set(kineticFootprint);
++            pondClip742.addRect(0,-head,w,0,android.graphics.Path.Direction.CW);
++            c.clipPath(pondClip742);
++        }
++        boolean moving=kinetic.drawPond742(c,w,h,head,kineticDark,
++            helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext()),now);
++        c.restoreToCount(checkpoint);
++        if(moving)frame.postInvalidateOnAnimation();
++    }
+     private final helium314.keyboard.keyforma.DimensionProfiles697.FrameMetrics metrics =
+             new helium314.keyboard.keyforma.DimensionProfiles697.FrameMetrics();
+     private boolean layoutMoving;
+@@ -224,7 +250,7 @@ public class KeyboardView extends View {
+     public void notifyLightTouch(float x,float y,long time){
+         helium314.keyboard.keyforma.KeyboardBackdrop.onPress(this,x,y,time);
+         if(letterLighting.reactive()){letterLighting.touch(x-getPaddingLeft(),y-getPaddingTop(),time);invalidateAllKeys();}
+-if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key:mKeyboard.getSortedKeys())if(px>=key.getX()&&px<key.getX()+key.getWidth()&&py>=key.getY()&&py<key.getY()+key.getHeight()){if(spaceMeter){meterLevel=Math.min(1,meterAt(time)+.25f);lastMeterTap=time;invalidateAllKeys();}key.formaMotion.touch((px-key.getX())/key.getWidth(),(py-key.getY())/key.getHeight());break;}}if(kineticScene&&helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext())){kinetic.tap(x-getPaddingLeft(),y-getPaddingTop(),time);invalidateAllKeys();}if(mKeyEffects.touch(x-getPaddingLeft(),y-getPaddingTop(),time))invalidateAllKeys();}
++if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key:mKeyboard.getSortedKeys())if(px>=key.getX()&&px<key.getX()+key.getWidth()&&py>=key.getY()&&py<key.getY()+key.getHeight()){if(spaceMeter){meterLevel=Math.min(1,meterAt(time)+.25f);lastMeterTap=time;invalidateAllKeys();}key.formaMotion.touch((px-key.getX())/key.getWidth(),(py-key.getY())/key.getHeight());break;}}if(kineticScene&&helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext())){kinetic.tap(x-getPaddingLeft(),y-getPaddingTop(),time);if(pondFrame742!=null)pondFrame742.invalidate();invalidateAllKeys();}if(mKeyEffects.touch(x-getPaddingLeft(),y-getPaddingTop(),time))invalidateAllKeys();}
+     public void finishLayoutMotion(){boolean active=splitMotion.active(android.os.SystemClock.uptimeMillis());splitMotion.finish();if(active)invalidateAllKeys();}
+     public void setKeyboard(@NonNull final Keyboard keyboard) {
+         letterLighting.configure(getContext(),mColors);
+@@ -246,6 +272,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+         String previousProfile=kineticProfile;kineticProfile=!(keyboard instanceof PopupKeysKeyboard)&&!(keyboard instanceof MoreSuggestions)&&mColors instanceof helium314.keyboard.keyforma.FormaColors f?f.getProfile():"";kineticDark=mColors instanceof helium314.keyboard.keyforma.FormaColors f&&f.getDark();
+         if (!kineticProfile.equals(previousProfile) || keyboard instanceof PopupKeysKeyboard)
+             kinetic.stop();
++        if(pondFrame742!=null){pondFrame742.requestLayout();pondFrame742.invalidate();}
+         kineticFootprint.rewind();
+         kineticClip=false;
+         kineticScene=helium314.keyboard.keyforma.AnimatedThemes.supports(
+@@ -407,7 +434,9 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+                 paint.setColor(restore);
+             }
+             // Reactive artwork is one bounded layer behind the actual caps.
+-            if(kineticScene){
++            if(pondFrame742!=null && usesPond742()){
++                animateCaps|=kinetic.wake742(frameTime);
++            }else if(kineticScene){
+                 canvas.save();canvas.translate(getPaddingLeft(),getPaddingTop());
+                 // Use the same uninterrupted deck for the scene and the wave crests.
+                 if (kineticClip && !layoutMoving) canvas.clipPath(kineticFootprint);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+index ce129292d90d62194906fe41b64e660a5500fbbf..79597d5054111e555788349efedaf48ecdd7077c 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+@@ -63,14 +63,48 @@ public final class AnimatedThemes {
+   c.restoreToCount(save);
+   return active;
+  }
++ public boolean wake742(long now){return lastTap>=0 && now-lastTap<1040;}
++ // The origin remains at the first key. Adding the strip must not scale taps or fish.
++ public boolean drawPond742(Canvas c,float w,float h,float head,boolean dark,boolean enabled,long now){
++  if(w<=0||h<=0||head<0)return false;
++  if(!enabled)stop();
++  boolean active=enabled&&advance(now);
++  if(pond==null)pond=new KoiPond();
++  float unit=Math.min(w/640f,h/320f);
++  long age=lastTap<0?10000:Math.max(0,now-lastTap);
++  int save=c.save();
++  c.clipRect(0,-head,w,h);
++  c.translate(0,-head);
++  c.scale(unit,unit);
++  pond.draw(c,w/unit,(h+head)/unit,dark,(lastX<0?w*.5f:lastX)/unit,
++      (head+(lastY<0?h*.5f:lastY))/unit,now,age);
++  c.restoreToCount(save);
++  if(head>0){
++   // A seamless wash keeps moving highlights and markings below the labels.
++   save=c.save();c.clipRect(0,-head,w,0);
++   if(wake742(now))surface(c,w,h,KoiPond.ID,dark,now,head);
++   if(head!=washHeight || washDark!=dark){
++    washHeight=head;washDark=dark;
++    int tint=dark?0x00103640:0x00b9e8e2;
++    wash=new LinearGradient(0,-head,0,0,new int[]{tint|0x59000000,tint|0x83000000,tint},null,Shader.TileMode.CLAMP);
++   }
++   p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);p.setShader(wash);
++   c.drawRect(0,-head,w,0,p);p.setShader(null);c.restoreToCount(save);
++  }
++  return active||age<2600;
++ }
++ private Shader wash;private boolean washDark;private float washHeight;
+  // Above the glass: the wake follows a separate clock from key travel.
+  public void surface(Canvas c,float w,float h,String profile,boolean dark,long now){
++  surface(c,w,h,profile,dark,now,0);
++ }
++ private void surface(Canvas c,float w,float h,String profile,boolean dark,long now,float head){
+   if(lastTap<0||now-lastTap>=1040||w<=0||h<=0)return;
+   String id=source(profile);
+   if(!supports(id))return;
+   boolean koi=KoiPond.ID.equals(id);
+   float unit=Math.min(w/640f,h/320f);
+-  c.save();c.clipRect(0,0,w,h);
++  c.save();c.clipRect(0,-head,w,h);
+   for(int i=0;i<times.length;i++){
+    if(times[i]==0)continue;
+    float t=(now-times[i]+1)/(koi?1040f:760f);
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+index 8b3db932d1ee9d476033822873c078ee43f06e7f..a7b879f32a84cf3ee2773340cb1d22fc905e80f9 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+@@ -136,7 +136,12 @@ final class KoiPond {
+     }
+     void rest(){previous=-1;fraction=0;}
+     void draw(Canvas c,float w,float h,boolean dark,float tx,float ty,long now,long age){
+-        if(w!=width||h!=height){width=w;height=h;previous=-1;for(Fish f:fish)f.reset(w,h);}
++        if(w!=width || height<=0){
++            width=w;height=h;previous=-1;for(Fish f:fish)f.reset(w,h);
++        }else if(h!=height){
++            for(Fish f:fish)f.y=Math.max(19,Math.min(h-19,f.y+h-height));
++            height=h;
++        }
+         // Fixed 120 Hz integration. Limit recovery after suspension to eight steps.
+         if(previous<0)fraction=0;
+         long elapsed=previous<0?0:Math.min(67,Math.max(0,now-previous));
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java b/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java
+index 70dc7481ada36a0c324b13c5d9cfa9166873e17f..e64ca03f058e25426578729716f2cf284c2983d4 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/LanguagePill.java
+@@ -28,7 +28,26 @@ public final class LanguagePill {
+  private TextView chip(String label,String description,View.OnClickListener listener,int width){TextView t=new TextView(ime);t.setText(label);t.setTextSize(label.length()>2?11:15);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setTextColor(ink);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setContentDescription(description);t.setLayoutParams(new LinearLayout.LayoutParams(dp(width),dp(40)));t.setOnClickListener(listener);TouchFeedback.install(t);return t;}
+  boolean ownsInput711(){return !fieldMode703&&!delivering&&!closed;}
+  public View view(){return header;}
+- private void render(){wave.style(SuggestionLook.text(ime,SuggestionLook.active(),"voice_effect","classic"));boolean showWave=voice!=null&&(fieldMode703||source.isEmpty())&&voiceState.startsWith("Ascolto")&&SuggestionLook.text(ime,SuggestionLook.active(),"voice_indicator","wave").equals("wave");wave.listening(showWave);boolean glass=showWave&&wave.style().equals("glass");((VoicePillLayout703)content).active(glass);wave.setVisibility(showWave?(glass?View.INVISIBLE:View.VISIBLE):View.GONE);field.setVisibility(showWave?View.GONE:View.VISIBLE);field.setText(result!=null?result:busy?"":source.isEmpty()?(!voiceState.isEmpty()?voiceState:translate||dictation?"":mode.equals("web")?"Cerca sul web…":mode.equals("ask")?"Cerca su Wikipedia…":"Scrivi o seleziona un testo…"):(voice!=null&&source.length()>240?"…"+source.substring(source.length()-240):source)+" ▏");dots.setVisibility(busy?View.VISIBLE:View.GONE);action.setVisibility((translate||wholeWritingField||mode.equals("correct")||mode.equals("rewrite")||mode.equals("formal")||mode.equals("casual"))&&!source.isBlank()?View.VISIBLE:View.GONE);if(mic!=null){mic.setContentDescription(voice!=null?"Termina dettatura":"Avvia dettatura");mic.setSelected(voice!=null);voiceHalo.active(voice!=null);}dots.setContentDescription(voice!=null?"Ascolto":phase);action.setText(result!=null?"✓":"↑");action.setEnabled(!busy&&voice==null);left.setText(translate?from.toUpperCase(java.util.Locale.ROOT):mode.equals("web")?(SearchEngine.current(ime).equals("wikipedia")?"W":""):mode.equals("dictionary")?"Aa":mode.equals("chat")?"AI":"✦");left.setForeground(!translate&&mode.equals("web")&&!SearchEngine.current(ime).equals("wikipedia")?new android.graphics.drawable.InsetDrawable(new ToolbarIcon("search",ink,dp(20)),dp(10),dp(10),dp(10),dp(10)):null);left.setContentDescription(translate?"Lingua di partenza":mode.equals("web")?"Ricerca · "+SearchEngine.label(SearchEngine.current(ime)):"Scegli funzione assistente");if(right!=null)right.setText(to.toUpperCase(java.util.Locale.ROOT));if(dictation){left.setVisibility(View.GONE);left.setText("");left.setContentDescription("Dettatura");left.setForeground(new android.graphics.drawable.InsetDrawable(new ToolbarIcon("voice",ink,dp(20)),dp(10)));}}
++ private final Runnable reconnect742=()->{if(!closed)render();};
++ private boolean waveShown742;
++ private void voiceState742(String next){
++  if(closed)return;
++  header.removeCallbacks(reconnect742);
++  voiceState=next;
++  // A recognizer can recycle between utterances. Leave the wave mounted for a
++  // brief gap, but show an ongoing retry and never delay stop/error/result.
++  if(holdWave742(waveShown742,next)){
++   header.postDelayed(reconnect742,480);
++   return;
++  }
++  render();
++ }
++ static boolean holdWave742(boolean shown,String state){
++  return shown && ("Avvio microfono…".equals(state)||"Riprovo l’ascolto…".equals(state));
++ }
++ private void render(){header.removeCallbacks(reconnect742);wave.style(SuggestionLook.text(ime,SuggestionLook.active(),"voice_effect","classic"));boolean showWave=voice!=null&&(fieldMode703||source.isEmpty())&&voiceState.startsWith("Ascolto")&&SuggestionLook.text(ime,SuggestionLook.active(),"voice_indicator","wave").equals("wave");if(showWave && waveShown742)return;
++ waveShown742=showWave;
++ wave.listening(showWave);boolean glass=showWave&&wave.style().equals("glass");((VoicePillLayout703)content).active(glass);wave.setVisibility(showWave?(glass?View.INVISIBLE:View.VISIBLE):View.GONE);field.setVisibility(showWave?View.GONE:View.VISIBLE);field.setText(result!=null?result:busy?"":source.isEmpty()?(!voiceState.isEmpty()?voiceState:translate||dictation?"":mode.equals("web")?"Cerca sul web…":mode.equals("ask")?"Cerca su Wikipedia…":"Scrivi o seleziona un testo…"):(voice!=null&&source.length()>240?"…"+source.substring(source.length()-240):source)+" ▏");dots.setVisibility(busy?View.VISIBLE:View.GONE);action.setVisibility((translate||wholeWritingField||mode.equals("correct")||mode.equals("rewrite")||mode.equals("formal")||mode.equals("casual"))&&!source.isBlank()?View.VISIBLE:View.GONE);if(mic!=null){mic.setContentDescription(voice!=null?"Termina dettatura":"Avvia dettatura");mic.setSelected(voice!=null);voiceHalo.active(voice!=null);}dots.setContentDescription(voice!=null?"Ascolto":phase);action.setText(result!=null?"✓":"↑");action.setEnabled(!busy&&voice==null);left.setText(translate?from.toUpperCase(java.util.Locale.ROOT):mode.equals("web")?(SearchEngine.current(ime).equals("wikipedia")?"W":""):mode.equals("dictionary")?"Aa":mode.equals("chat")?"AI":"✦");left.setForeground(!translate&&mode.equals("web")&&!SearchEngine.current(ime).equals("wikipedia")?new android.graphics.drawable.InsetDrawable(new ToolbarIcon("search",ink,dp(20)),dp(10),dp(10),dp(10),dp(10)):null);left.setContentDescription(translate?"Lingua di partenza":mode.equals("web")?"Ricerca · "+SearchEngine.label(SearchEngine.current(ime)):"Scegli funzione assistente");if(right!=null)right.setText(to.toUpperCase(java.util.Locale.ROOT));if(dictation){left.setVisibility(View.GONE);left.setText("");left.setContentDescription("Dettatura");left.setForeground(new android.graphics.drawable.InsetDrawable(new ToolbarIcon("voice",ink,dp(20)),dp(10)));}}
+  private void invalidateRequest(){translatedInput711=null;if(result!=null&&popup!=null)dismissPopup();cleanup.cancel();voiceOriginal=voiceCleaned=voiceNotice=null;voiceState="";if(voice!=null){voice.close();voice=null;}proofreader.cancel();translator.cancel();knowledge.cancel();LocalAssistant.cancel();busy=false;result=null;sourceTitle=sourceUrl=null;}
+  public boolean webSelecting(){return research!=null&&research.isPointerSelecting();}
+  public boolean input(int code){if(closed||delivering)return false;if(fieldMode703&&code!=KeyCode.VOICE_INPUT&&code!=KeyCode.SHIFT&&code!=KeyCode.SYMBOL_ALPHA&&code!=KeyCode.ALPHA&&code!=KeyCode.SYMBOL){if(code==10&&voice!=null){voice.stop();return true;}finishLive703();return false;}if(code==KeyCode.SHIFT||code==KeyCode.SYMBOL_ALPHA||code==KeyCode.ALPHA||code==KeyCode.SYMBOL)return false;if(code==KeyCode.VOICE_INPUT){dictate();return true;}if(research!=null){research.input(code);return true;}if(code==10){if(voice!=null){voice.stop();return true;}if(result!=null)insert();else submit();return true;}if(code==KeyCode.DELETE){invalidateRequest();if(!source.isEmpty())source=source.substring(0,source.offsetByCodePoints(source.length(),-1));render();return true;}if(code>0&&!Character.isISOControl(code)){invalidateRequest();if(dictation||source.length()<1500)source+=new String(Character.toChars(code));render();}return true;}
+@@ -122,7 +141,7 @@ public final class LanguagePill {
+   if(closed)return;
+   if(voice!=null){voice.stop();return;}
+   if(ime.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){VoicePermissionActivity.ask(ime,()->{if(!closed&&header.isShown())dictate();});return;}
+-  invalidateRequest();if(dictation&&KeyAntPrefs.text(ime,"voice_destination","field").equals("field")){live703=LiveDictation703.begin(ime);fieldMode703=live703!=null;}voiceState="Avvio microfono…";voice=new PillVoice(ime,new PillVoice.Listener(){public void state(String text){if(!closed){voiceState=text;render();}}public void partial(String text){if(!closed){if(!source.equals(text)){source=text;if(fieldMode703&&!live703.update(text)){liveInterrupted703();return;}render();}}}public void level(float value){if(closed||mic==null)return;voiceHalo.level(value);wave.level(value);((VoicePillLayout703)content).level(value);}public void ready(String text){voiceState="";voice=null;acceptVoiceResult(text);}public void error(String message){voiceState=message;voice=null;if(fieldMode703){finishLive703();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();return;}if(!closed){render();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();}}});render();voice.start(translate?from:"it",!translate&&!dictation&&mode.equals("web"));
++  invalidateRequest();if(dictation&&KeyAntPrefs.text(ime,"voice_destination","field").equals("field")){live703=LiveDictation703.begin(ime);fieldMode703=live703!=null;}voiceState="Avvio microfono…";voice=new PillVoice(ime,new PillVoice.Listener(){public void state(String text){voiceState742(text);}public void partial(String text){if(!closed){if(!source.equals(text)){source=text;if(fieldMode703&&!live703.update(text)){liveInterrupted703();return;}if(!fieldMode703||!waveShown742)render();}}}public void level(float value){if(closed||mic==null)return;voiceHalo.level(value);wave.level(value);((VoicePillLayout703)content).level(value);}public void ready(String text){voiceState="";voice=null;acceptVoiceResult(text);}public void error(String message){voiceState=message;voice=null;if(fieldMode703){finishLive703();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();return;}if(!closed){render();Toast.makeText(ime,message,Toast.LENGTH_LONG).show();}}});render();voice.start(translate?from:"it",!translate&&!dictation&&mode.equals("web"));
+  }
+  void acceptVoiceResult(String text){if(closed)return;if(text==null||text.isBlank()){if(fieldMode703)finishLive703();return;}if(fieldMode703){if(!live703.update(VoiceText700.live(ime,text,VoiceOptions.language(ime,"it")))){source=text;liveInterrupted703();return;}finishLive703();return;}invalidateRequest();source=text.trim();if(dictation){
+   String cleanMode=KeyAntPrefs.text(ime,"voice_cleanup","light");
+@@ -181,5 +200,5 @@ public final class LanguagePill {
+  private void finishLive703(){if(live703!=null)live703.finish();closeAnimated();}
+  private void liveInterrupted703(){interrupted703=true;if(live703!=null)live703.finish();fieldMode703=false;if(voice!=null){voice.close();voice=null;}voiceState="";result=source;voiceNotice="Il campo o il cursore è cambiato. Il testo già scritto resta intatto; puoi copiare la trascrizione.";render();showResult();}
+  private void closeAnimated(){if(closed)return;if(live703!=null)live703.finish();closed=true;cleanup.cancel();if(voice!=null){voice.close();voice=null;}proofreader.cancel();voiceHalo.active(false);wave.listening(false);((VoicePillLayout703)content).active(false);translator.close();knowledge.close();LocalAssistant.cancel();dismissPopup();if(swapping!=null)swapping.cancel();if(reveal!=null)reveal.cancel();if(ValueAnimator.areAnimatorsEnabled()&&KeyAntPrefs.bool(ime,"pill_motion",true))reveal=PillMotion.reveal(content,false,()->bar.closeLanguagePill());else bar.closeLanguagePill();}
+- public void close(){if(live703!=null)live703.finish();closed=true;cleanup.cancel();if(voice!=null){voice.close();voice=null;}proofreader.cancel();voiceHalo.active(false);wave.listening(false);((VoicePillLayout703)content).active(false);translator.close();knowledge.close();LocalAssistant.cancel();dismissPopup();if(reveal!=null)reveal.cancel();if(swapping!=null)swapping.cancel();content.animate().cancel();if(header.getParent() instanceof ViewGroup p)p.removeView(header);}
++ public void close(){header.removeCallbacks(reconnect742);if(live703!=null)live703.finish();closed=true;cleanup.cancel();if(voice!=null){voice.close();voice=null;}proofreader.cancel();voiceHalo.active(false);wave.listening(false);((VoicePillLayout703)content).active(false);translator.close();knowledge.close();LocalAssistant.cancel();dismissPopup();if(reveal!=null)reveal.cancel();if(swapping!=null)swapping.cancel();content.animate().cancel();if(header.getParent() instanceof ViewGroup p)p.removeView(header);}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java b/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..47639b49aa519c25e72a7d4e5f16d277921c0f3b
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/PondFrame742.java
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.graphics.Canvas;
++import android.util.AttributeSet;
++import android.view.View;
++import android.widget.LinearLayout;
++import helium314.keyboard.keyboard.MainKeyboardView;
++import helium314.keyboard.latin.R;
++import helium314.keyboard.latin.suggestions.SuggestionStripView;
++
++/** One pond in frame coordinates. Children keep their hit boxes and display lists. */
++public final class PondFrame742 extends LinearLayout {
++    private MainKeyboardView keys;
++    private SuggestionStripView strip;
++    private View host,wrapper;
++    private boolean coordinated;
++    private int tint;
++    private boolean tinted;
++    static int tint742(boolean dark){
++        return dark?0x8020647c:0x808addf5;
++    }
++    private final SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{
++        if(key==null || key.startsWith("ka_toolbar") || key.equals("ka_animated_themes")){
++            resolve();
++            requestLayout();
++        }
++    };
++    public PondFrame742(Context c,AttributeSet attrs){super(c,attrs);}
++    @Override protected void onFinishInflate(){
++        super.onFinishInflate();
++        keys=findViewById(R.id.keyboard_view);
++        strip=findViewById(R.id.suggestion_strip_view);
++        host=findViewById(R.id.strip_container);
++        wrapper=findViewById(R.id.keyboard_view_wrapper);
++    }
++    static boolean matches(ToolbarLook look){
++        return look.enabled && look.showSurface && KoiPond.ID.equals(AnimatedThemes.source(look.material));
++    }
++    private void resolve(){
++        ToolbarLook look=new ToolbarLook(getContext());
++        coordinated=matches(look) && KeyAntPrefs.bool(getContext(),"toolbar",true);
++        tint=tint742(look.materialDark);
++        invalidate();
++    }
++    @Override protected void onAttachedToWindow(){
++        super.onAttachedToWindow();
++        resolve();
++        KeyAntPrefs.get(getContext()).registerOnSharedPreferenceChangeListener(changes);
++    }
++    @Override protected void onDetachedFromWindow(){
++        KeyAntPrefs.get(getContext()).unregisterOnSharedPreferenceChangeListener(changes);
++        if(keys!=null)keys.joinPond742(null);
++        super.onDetachedFromWindow();
++    }
++    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
++        super.onLayout(changed,l,t,r,b);
++        if(keys==null || strip==null)return;
++        boolean active=coordinated && keys.getVisibility()==VISIBLE &&
++            wrapper.getVisibility()==VISIBLE && host.getVisibility()==VISIBLE &&
++            strip.getVisibility()==VISIBLE && host.getHeight()>0 && host.getBottom()==wrapper.getTop()
++            && keys.getWidth()>0 && keys.getHeight()>0;
++        boolean join=active && keys.usesPond742();
++        tinted=active && !join;
++        keys.joinPond742(join?this:null);
++        strip.pondSurface742(active);
++    }
++    @Override protected void dispatchDraw(Canvas canvas){
++        if(keys!=null && keys.getVisibility()==VISIBLE && wrapper.getVisibility()==VISIBLE){
++            if(tinted){
++                int save=canvas.save();
++                canvas.clipRect(host.getLeft(),host.getTop(),host.getRight(),host.getBottom());
++                canvas.drawColor(tint);
++                canvas.restoreToCount(save);
++            }
++            int x=wrapper.getLeft()+keys.getLeft()+keys.getPaddingLeft();
++            int y=wrapper.getTop()+keys.getTop()+keys.getPaddingTop();
++            keys.drawJoinedPond742(this,canvas,x,y,y-host.getTop());
++        }
++        super.dispatchDraw(canvas);
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index 0ef66763972ea84612f4eb5a0341d4d7e1c0e7e0..c370bf18f1a88c1dbac7d4a81081355cf726e657 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -649,6 +649,8 @@ private fun configureBilingual(c:android.content.Context){
+  DisposableEffect(p){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k?.startsWith("ka_tool")==true||k=="ka_rgb_color"||k=="ka_pill_pulse"||k=="ka_pill_shadow711"||k?.startsWith("ka_paste_")==true)revision++};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}}
+  StudioCard{Text("Anteprima completa",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge);ToolbarDemo737(revision)
+  Choice("Tema delle icone","toolbar_look","current",toolbarThemes647){ToolbarCoordination693.manual(c,it)}
++ if(ToolbarCoordination693.selection(c)=="cap_motion_koi" || StudioMaterials644.active()=="motion_koi")
++  Note("Con Koi su tastiera e barra lo stagno continua dietro le icone. Su altre tastiere la barra Koi è azzurra e semitrasparente. Con una barra diversa i pesci restano sotto.")
+  Note("Tema corrente segue la tastiera anche quando la cambi. Scegli un altro stile per abbinarlo a mano.")
+  if(!ToolbarCoordination693.controlled(c,MakeKeyAnt.get(MakeKeyAnt.active())))Toggle("Contorno e superficie dei pulsanti","toolbar_key_outline",true,"Disattiva per tenere solo le icone del tema, con i loro colori, disegni e luci. Non cambia le aree di tocco.")
+  Toggle("Animazioni al tocco","toolbar_animation",true)
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+index 27a63f3f9d339152eefba846e7fd867690429335..72b4df2281cf0996da4ecba26572c161038c5bf2 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+@@ -7,6 +7,7 @@ import android.graphics.drawable.*;
+ /** Opt-in toolbar decoration. Missing preference takes the exact legacy rendering path. */
+ public final class ToolbarLook {
+  final String id,skin,finish,glyphStyle,material;final boolean showSurface;private final org.json.JSONObject design;final int accent,secondary;final float strength,shadowStrength;
++ final boolean koiKeyboard742;
+  final boolean enabled,glow,shadow,materialDark;final boolean stock,synth;
+  ToolbarLook(Context c){this(c,true);}
+  ToolbarLook(Context c,boolean allowed){this(c,allowed,null,null);}
+@@ -20,6 +21,7 @@ public final class ToolbarLook {
+   String requested=controlled?(coordinate?"match_theme":"current"):choice(c,"toolbar_look","current",key,value);
+   var settings=helium314.keyboard.latin.settings.Settings.getValues();
+   String base=design!=null&&design.has("base")?(design.optString("style","preset").equals("preset")?design.optString("base","classic"):design.optString("style")):settings!=null&&settings.mColors instanceof GlassColors?"glass":StudioMaterials644.active();
++  koiKeyboard742=KoiPond.ID.equals(base);
+   // The unconfigured instrument follows its keyboard. A deliberate Classic choice stays stock.
+   boolean autoMaterial=(SpecialCaps720.synth(base)||AnimatedThemes.supports(base))&&requested.equals("current")&&!stock
+       &&!"toolbar_look".equals(key)&&!KeyAntPrefs.get(c).contains("ka_toolbar_look")
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarSampleView.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarSampleView.java
+index ccf5b57a5d2ec3a620373719dcb9cd05648a8801..5a9fd3f2ac7ad18c70e0f4b4dcb29cdb1c0ee5b9 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarSampleView.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarSampleView.java
+@@ -7,6 +7,9 @@ public final class ToolbarSampleView extends View {
+  private final android.content.SharedPreferences.OnSharedPreferenceChangeListener listener=(prefs,key)->{if(key!=null&&(key.startsWith("ka_tool")||key.equals("ka_rgb_color")||key.equals("ka_force_opaque"))){drawn=-2;postInvalidateOnAnimation();}};
+  @Override protected void onAttachedToWindow(){super.onAttachedToWindow();KeyAntPrefs.get(getContext()).registerOnSharedPreferenceChangeListener(listener);drawn=-2;}
+  @Override protected void onDetachedFromWindow(){KeyAntPrefs.get(getContext()).unregisterOnSharedPreferenceChangeListener(listener);super.onDetachedFromWindow();}
++ private AnimatedThemes pond742;
++ private final Path pondMask742=new Path();
++ private boolean pondDark742,tint742;
+  boolean illustrated;private int sampleBack;private org.json.JSONObject design;public void design(org.json.JSONObject value){design=value;drawn=-2;invalidate();}
+  private String choiceKey,choiceValue;
+  public void choice(String key,String value){if(!java.util.Objects.equals(key,choiceKey)||!java.util.Objects.equals(value,choiceValue)){choiceKey=key;choiceValue=value;drawn=-2;invalidate();}}
+@@ -15,11 +18,25 @@ public final class ToolbarSampleView extends View {
+  public void refresh(int value){if(revision!=value){revision=value;invalidate();}}
+  private void rebuild(){int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT),back=Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND);float d=getResources().getDisplayMetrics().density;
+  ToolbarLook look=new ToolbarLook(getContext(),true,choiceKey,choiceValue,design==null?MakeKeyAnt.get(MakeKeyAnt.active()):design);
+- sampleBack=look.material.isEmpty()?back:ThemeCatalog.background(look.material,look.materialDark);
++ boolean koi=PondFrame742.matches(look);
++ pond742=koi&&look.koiKeyboard742?new AnimatedThemes():null;
++ tint742=koi&&!look.koiKeyboard742;
++ pondDark742=look.materialDark;
++ sampleBack=tint742||look.material.isEmpty()?back:ThemeCatalog.background(look.material,look.materialDark);
+  String[] ids=choiceKey!=null?java.util.Arrays.stream(ToolCatalog.order(getContext()).split(",")).limit(compact?3:4).toArray(String[]::new):java.util.Arrays.stream(ToolCatalog.order(getContext()).split(",")).filter(id->KeyAntPrefs.bool(getContext(),"tool_"+id,ToolCatalog.enabledByDefault(id))).limit(compact?4:8).toArray(String[]::new);
+  icons=new Drawable[ids.length];plates=new Drawable[ids.length];for(int i=0;i<ids.length;i++){icons[i]=ToolbarLook.icon(getContext(),ids[i],ink,Math.round(KeyAntPrefs.number(getContext(),"toolbar_icon_size",22)*d),look);var plate=new ToolSurface.Plate(getContext(),ink,back,true,look);plate.action=ids[i];plates[i]=plate;}drawn=revision;
+  }
+  @Override protected void onDraw(Canvas c){if(drawn!=revision||icons==null)rebuild();float d=getResources().getDisplayMetrics().density;box.set(0,3*d,getWidth(),getHeight()-3*d);paint.setColor(sampleBack);if(illustrated)paint.setAlpha(145);c.drawRoundRect(box,12*d,12*d,paint);
++ if(tint742){
++  paint.setColor(PondFrame742.tint742(pondDark742));
++  c.drawRoundRect(box,12*d,12*d,paint);
++ }
++ if(pond742!=null&&box.height()>0){
++  int save=c.save();pondMask742.rewind();pondMask742.addRoundRect(box,12*d,12*d,Path.Direction.CW);
++  c.clipPath(pondMask742);c.translate(0,box.bottom);
++  pond742.drawPond742(c,getWidth(),box.height()*4,box.height(),pondDark742,false,0);
++  c.restoreToCount(save);
++ }
+  if(icons.length==0)return;float cell=compact?Math.min(66*d,getWidth()/(float)icons.length):getWidth()/(float)icons.length,left=(getWidth()-cell*icons.length)*.5f;
+  for(int i=0;i<icons.length;i++){int l=Math.round(left+i*cell),r=Math.round(left+(i+1)*cell);plates[i].setBounds(l,Math.round(8*d),r,getHeight()-Math.round(8*d));plates[i].draw(c);int w=icons[i].getIntrinsicWidth(),h=icons[i].getIntrinsicHeight(),x=(l+r-w)/2,y=(getHeight()-h)/2;icons[i].setBounds(x,y,x+w,y+h);icons[i].draw(c);}
+  }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/VoicePillLayout703.java b/app/src/main/java/helium314/keyboard/keyforma/VoicePillLayout703.java
+index 51403f2712921437f386cf1779043b83e32556e1..68c4ae02e7cf21dab53d8276d8a569c9977b64b6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/VoicePillLayout703.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/VoicePillLayout703.java
+@@ -6,7 +6,7 @@ final class VoicePillLayout703 extends LinearLayout {
+  private final VoiceWave glass;private boolean active;
+  VoicePillLayout703(Context c,int ink){super(c);setWillNotDraw(false);glass=new VoiceWave(c,ink);glass.style("glass");}
+  void active(boolean value){if(active==value)return;active=value;glass.listening(value);invalidate();}
+- void level(float value){glass.level(value);if(active)invalidate();}
++ void level(float value){if(active){glass.level(value);postInvalidateOnAnimation();}}
+  @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);glass.layout(0,0,w,h);}
+  @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);if(active){glass.draw(canvas);if(isShown()&&isAttachedToWindow()&&android.animation.ValueAnimator.areAnimatorsEnabled()&&KeyAntPrefs.bool(getContext(),"pill_motion",true))postInvalidateOnAnimation();}}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java b/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java
+index 6758c5295ed1661c5ab38bf4e5389f5059dbf6e7..e0faf3d8497aa1163fc0f4ad519a8f124b452dc7 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/VoiceWave.java
+@@ -8,7 +8,7 @@ public final class VoiceWave extends View {
+  private VoiceDrop737 drop;
+  private final Paint paint=new Paint(3);private final Path path=new Path();private final RectF rect=new RectF();private final int color;private float target,current;private long last,frame;private boolean listening,preview;private String style="classic";private Shader rainbow;private final Matrix matrix=new Matrix();
+  public VoiceWave(Context c,int color){super(c);this.color=color;paint.setStrokeCap(Paint.Cap.ROUND);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);setContentDescription("Microfono in ascolto");}
+- public void style(String id){if(drop!=null&&!"voice_drop".equals(id))drop.reset();style=java.util.Arrays.asList(IDS).contains(id)?id:"classic";invalidate();}
++ public void style(String id){if(style.equals(id))return;if(drop!=null&&!"voice_drop".equals(id))drop.reset();style=java.util.Arrays.asList(IDS).contains(id)?id:"classic";invalidate();}
+  public String style(){return style;}
+  public void preview(boolean value){preview=value;listening(value);}
+  public void listening(boolean active){listening=active;if(!active){if(drop!=null)drop.reset();current=target=0;frame=0;}invalidate();}
+diff --git a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+index a18d12f055247b2bb2d814c1881a06473c974cb5..377b2a2de8b95b140ec948914d063138df344fa1 100644
+--- a/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
++++ b/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt
+@@ -81,6 +81,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
+     private val wordBaseSizes = ArrayList<Float>()
+     private val debugInfoViews = ArrayList<TextView>()
+     private val dividerViews = ArrayList<View>()
++    private var pond742=false
++    fun pondSurface742(join:Boolean){
++        if(join==pond742)return
++        pond742=join
++        // Preserve the actual drawables, including custom state and padding.
++        val opacity=if(join)0 else 255
++        background?.mutate()?.alpha=opacity
++        wordViews.forEach { it.background?.mutate()?.alpha=opacity }
++    }
+ 
+     init {
+         val inflater = LayoutInflater.from(context)
+diff --git a/app/src/main/res/layout/main_keyboard_frame.xml b/app/src/main/res/layout/main_keyboard_frame.xml
+index 77c7200d5de4bb2b587fc3d20ffa7a3f21605689..b22013e513558e6f1f88514288bf61d6a626a74a 100644
+--- a/app/src/main/res/layout/main_keyboard_frame.xml
++++ b/app/src/main/res/layout/main_keyboard_frame.xml
+@@ -5,7 +5,7 @@
+     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
+ -->
+ 
+-<LinearLayout
++<helium314.keyboard.keyforma.PondFrame742
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+@@ -90,4 +90,4 @@
+     </helium314.keyboard.latin.KeyboardWrapperView>
+ 
+     <helium314.keyboard.keyforma.BottomBar android:id="@+id/keyant_bottom" android:layout_width="match_parent" android:layout_height="wrap_content" />
+-</LinearLayout>
++</helium314.keyboard.keyforma.PondFrame742>
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java b/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7034a242d3ca2f85f19c06c435eebffcf5bf0ade
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyforma/Pond742Test.java
+@@ -0,0 +1,160 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.*;
++import android.view.View;
++import android.os.Looper;
++import helium314.keyboard.latin.LatinIME;
++import static org.robolectric.util.ReflectionHelpers.*;
++import android.graphics.*;
++import helium314.keyboard.latin.settings.Settings;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.*;
++import org.robolectric.annotation.*;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35,qualifiers="w400dp-h900dp-port-mdpi",shadows={helium314.keyboard.ShadowInputMethodManager2.class})
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class Pond742Test {
++    Context c;
++    SharedPreferences p;
++    @Before public void init(){
++        c=RuntimeEnvironment.getApplication();
++        p=KeyAntPrefs.get(c);
++        p.edit().clear().putBoolean("ka_053_defaults",true).putString("ka_rgb","off").apply();
++        MakeKeyAnt.init(c);
++        LiquidMaterial.init(c);
++        Settings.init(c);
++        theme(KoiPond.ID,true);
++    }
++    void theme(String id,boolean dark){
++        p.edit().putString(Settings.PREF_THEME_COLORS,ThemeCatalog.preference(id,dark)).apply();
++        Settings.getInstance().loadSettings(c);
++    }
++
++    @Test public void toolbarPolicy(){
++        assertTrue(PondFrame742.matches(new ToolbarLook(c)));
++        ToolbarCoordination693.manual(c,"current");
++        assertFalse(PondFrame742.matches(new ToolbarLook(c)));
++        ToolbarCoordination693.manual(c,"match_theme");
++        assertTrue(PondFrame742.matches(new ToolbarLook(c)));
++        p.edit().putBoolean("ka_toolbar_theme_icons_only",true).apply();
++        assertFalse(PondFrame742.matches(new ToolbarLook(c)));
++        p.edit().putBoolean("ka_toolbar_theme_icons_only",false).apply();
++        theme("iosglass718",false);
++        assertFalse(PondFrame742.matches(new ToolbarLook(c)));
++    }
++    @Test public void mixedThemePolicy(){
++        for(boolean dark:new boolean[]{false,true}){
++            for(String profile:new String[]{"iosglass718","motion_koi","ps30","motion_koi"}){
++                theme(profile,dark);
++                for(String id:new String[]{"cap_motion_koi","cap_iosglass718","match_theme","current"}){
++                    p.edit().putString("ka_toolbar_look",id).apply();
++                    ToolbarCoordination693.manual(c,id);
++                    var look=new ToolbarLook(c);
++                    boolean keyboard=profile.equals(KoiPond.ID);
++                    boolean bar=id.equals("cap_motion_koi")||id.equals("match_theme")&&keyboard;
++                    assertEquals(keyboard,look.koiKeyboard742);
++                    assertEquals(bar,PondFrame742.matches(look));
++                    ToolbarSampleView tile=new ToolbarSampleView(c,false);
++                    tile.layout(0,0,480,72);
++                    Bitmap render=Bitmap.createBitmap(480,72,Bitmap.Config.ARGB_8888);
++                    tile.draw(new Canvas(render));render.recycle();
++                    boolean tint=getField(tile,"tint742");
++                    assertEquals(bar&&!keyboard,tint);
++                    assertEquals(bar&&keyboard,getField(tile,"pond742")!=null);
++                    assertEquals(128,Color.alpha(PondFrame742.tint742(dark)));
++                }
++            }
++        }
++    }
++    @Test public void wavesAcrossSeam(){
++        for(boolean dark:new boolean[]{true,false})for(int w:new int[]{320,450,780,1080}){
++            int h=260,head=68;
++            var scene=new AnimatedThemes();
++            var b=Bitmap.createBitmap(w,h+head,Bitmap.Config.ARGB_8888);
++            var canvas=new Canvas(b);canvas.translate(0,head);
++            scene.tap(w*.48f,3,2000);
++            for(int i=0;i<80;i++){
++                assertTrue(scene.drawPond742(canvas,w,h,head,dark,true,2000+i*16));
++                assertEquals(255,Color.alpha(b.getPixel(w/2,head-1)));
++                assertEquals(255,Color.alpha(b.getPixel(w/2,head)));
++                assertEquals(255,Color.alpha(b.getPixel(w/2,0)));
++                assertEquals(255,Color.alpha(b.getPixel(w-1,h+head-1)));
++                assertEquals(i*16<1040,scene.wake742(2000+i*16));
++            }
++            assertFalse(scene.drawPond742(canvas,w,h,head,dark,true,6000));
++            b.recycle();
++        }
++    }
++    @Test public void noJumpOnHeightChange(){
++        KoiPond pond=new KoiPond();
++        var b=Bitmap.createBitmap(640,410,Bitmap.Config.ARGB_8888);
++        var canvas=new Canvas(b);
++        pond.draw(canvas,640,320,true,200,40,100,0);
++        Object[] fish=getField(pond,"fish");
++        float y=getField(fish[0],"y");
++        for(int i=0;i<90;i++){
++            int top=i<45?2*i:2*(89-i);
++            pond.draw(canvas,640,320+top,true,200,40+top,100,0);
++            float next=getField(fish[0],"y");
++            assertEquals(y,next-top,.001);
++        }
++        b.recycle();
++    }
++    @Test public void stillWhenDisabled(){
++        var scene=new AnimatedThemes();
++        var b=Bitmap.createBitmap(360,270,Bitmap.Config.ARGB_8888);
++        var c=new Canvas(b);c.translate(0,60);
++        scene.tap(130,3,101);
++        assertFalse(scene.drawPond742(c,360,210,60,true,false,120));
++        var old=b.copy(b.getConfig(),false);
++        assertFalse(scene.drawPond742(c,360,210,60,true,false,780));
++        assertTrue(b.sameAs(old));b.recycle();old.recycle();
++    }
++    @Test public void wavePolicy(){
++        assertFalse(LanguagePill.holdWave742(false,"Avvio microfono…"));
++        for(String s:new String[]{"Ascolto…","Ascolto · Parakeet","Completo il testo…","Carico Parakeet…",""})
++            assertFalse(LanguagePill.holdWave742(true,s));
++        assertTrue(LanguagePill.holdWave742(true,"Riprovo l’ascolto…"));
++    }
++    @Test public void recognizerRestartsDoNotBlink(){
++        LatinIME ime=Robolectric.setupService(LatinIME.class);
++        try(var a=Robolectric.buildActivity(android.app.Activity.class).setup().visible()){
++            var pill=new LanguagePill(ime,new KeyAntBar(ime,null),false,"");
++            a.get().setContentView(pill.view());KeyAntV42Test.layout(pill.view(),400,52);
++            setField(pill,"dictation",true);setField(pill,"fieldMode703",true);
++            setField(pill,"voice",new PillVoice(ime,new PillVoice.Listener(){
++                public void ready(String s){} public void error(String s){}
++            }));
++            var wave=(VoiceWave)getField(pill,"wave");
++            var field=(View)getField(pill,"field");
++            var owner=wave.getParent();
++            for(int i=0;i<1500;i++){
++                state(pill,"Ascolto…");
++                assertNotEquals(View.GONE,wave.getVisibility());
++                state(pill,i%2==0?"Avvio microfono…":"Riprovo l’ascolto…");
++                assertSame(owner,wave.getParent());assertEquals(View.GONE,field.getVisibility());
++            }
++            var loop=Shadows.shadowOf(Looper.getMainLooper());
++            loop.idleFor(java.time.Duration.ofMillis(380));
++            assertEquals(View.GONE,field.getVisibility());
++            state(pill,"Ascolto…");
++            loop.idleFor(java.time.Duration.ofMillis(170));
++            assertEquals(View.GONE,field.getVisibility());
++            state(pill,"Riprovo l’ascolto…");
++            loop.idleFor(java.time.Duration.ofMillis(530));
++            assertEquals(View.VISIBLE,field.getVisibility());
++            state(pill,"Ascolto…");state(pill,"Avvio microfono…");state(pill,"Completo il testo…");
++            assertEquals(View.VISIBLE,field.getVisibility());
++            state(pill,"Ascolto…");state(pill,"Avvio microfono…");pill.close();
++            loop.idleFor(java.time.Duration.ofMillis(550));
++            assertNull(pill.view().getParent());
++        }
++    }
++    private void state(LanguagePill pill,String state){
++        callInstanceMethod(pill,"voiceState742",ClassParameter.from(String.class,state));
++    }
++}

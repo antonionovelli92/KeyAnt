@@ -1,3 +1,15 @@
+# KeyAnt 0.7.42
+
+**[Scarica KeyAnt 0.7.42 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.42/KeyAnt-0.7.42.apk)**
+
+Con **Koi · Giardino d’acqua** scegli **Aspetto › Barra delle icone › Tema corrente** per estendere lo stagno dietro le icone e i suggerimenti. Le onde e i pesci possono attraversare la prima fila di tasti.
+
+Con una barra diversa, per esempio Liquid Glass, lo stagno resta sotto. Sulle altre tastiere la barra Koi aggiunge solo un velo azzurro semitrasparente.
+
+**Dettatura**. L’onda rimane visibile durante le brevi ripartenze del riconoscitore. Le trascrizioni parziali inserite nel campo aggiornano il testo senza ricostruire i controlli dell’onda.
+
+[Prove e continuità](docs/CONTINUITA-0.7.42.md) · [Test](docs/TEST-0.7.42.json) · [Firma e integrità](releases/KeyAnt-0.7.42.json) · [Patch dalla 0.7.41](patches/KeyAnt-0.7.42-da-0.7.41.patch)
+
 # KeyAnt 0.7.41
 
 **[Scarica KeyAnt 0.7.41 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.41/KeyAnt-0.7.41.apk)**
