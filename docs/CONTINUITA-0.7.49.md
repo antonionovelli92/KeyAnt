@@ -64,3 +64,7 @@ Eseguire `python tools/restore_0749.py KeyAnt-0.6.97-sorgenti.zip ricostruzione`
 ## Limiti
 
 I controlli su dispositivo fisico restano aperti, in particolare la resa su entrambi gli schermi del Fold e durante il risparmio energetico. Liquid Glass Duo rimane uno studio. La sfocatura fra finestre non ha riprodotto la rifrazione locale del riferimento. Nessuna acquisizione dello schermo da parte della tastiera, nessun nuovo permesso e nessuna modifica alle impostazioni dei temi.
+
+## Download verificato
+
+Pubblicata su GitHub Releases con tag v0.7.49. Scaricato integralmente l'APK dal link diretto HTTPS in apertura senza login né cookie, seguendo soltanto redirect HTTPS. HTTP 200, 229.479.206 byte e SHA-256 `1f320b612a9bcdbe8c7516e9484d0e5ee556e1fafc8fce56e9fbe33b9e1e8f3e` identici al file firmato locale. Confermati pacchetto `it.keyant.keyboard`, versione 0.7.49 (176), firme v2 e v3 con lo stesso certificato della 0.7.48 e allineamento a 16 KB. Installazione sul Fold non verificata.
