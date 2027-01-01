@@ -1,0 +1,1142 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index edf50fbad5dc0d8577c4bc417325f95151646565..e8617f2878567b8540954c735d40b0d7ee705238 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 174
+-        versionName = "0.7.47"
++        versionCode = 175
++        versionName = "0.7.48"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
+index 52a95f621dc30133c30279b36740679695233334..0c8256c04b7fb8a71a339dc81aac15c9ba414cb2 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
+@@ -369,7 +369,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
+         mKeyboardView.setVisibility(View.GONE);updateSynth(View.GONE);
+         mSuggestionStripView.setVisibility(View.GONE);
+-        mStripContainer.setVisibility(helium314.keyboard.keyforma.ToolCatalog.unified(mLatinIME)
++        mStripContainer.setVisibility(helium314.keyboard.keyforma.EmojiPanel748.dock(mLatinIME) || helium314.keyboard.keyforma.ToolCatalog.unified(mLatinIME)
+                 ? View.VISIBLE : getSecondaryStripVisibility());
+         mClipboardStripScrollView.setVisibility(View.GONE);
+         mEmojiTabStripView.setVisibility(View.VISIBLE);
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index dec72200b1dfdc3af3c6d36f4cc73b095dfcbdc1..f5f3d3989fec23055264e042549a587e1dcf17c1 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -584,6 +584,14 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+ 
+         // Emoji are content tiles, not mechanical keycaps. Keep the native hit areas.
+         if (this instanceof EmojiPageKeyboardView) {
++            if(((EmojiPageKeyboardView)this).fittedGrid()){
++                // Center the original key artwork on its real hit rectangle. Keep variants and hints.
++                android.graphics.Rect tile=key.getHitBox();
++                canvas.translate((tile.width()-key.getDrawWidth())*.5f,(tile.height()-key.getHeight())*.5f);
++                // EmojiKeyFit can already scale the template. Apply the user's size exactly once.
++                float unit=emojiScale748(key,params);
++                canvas.scale(unit,unit,key.getDrawWidth()*.5f,key.getHeight()*.5f);
++            }
+             if(key.formaMotion.target()>0){paint.setColor(0x187f8c88);canvas.drawCircle(key.getDrawWidth()/2f,key.getHeight()/2f,Math.min(key.getDrawWidth(),key.getHeight())*.46f,paint);}
+             onDrawKeyTopVisuals(key,canvas,paint,params);
+             canvas.restore();canvas.translate(-keyDrawX,-keyDrawY);return;
+@@ -758,6 +766,13 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+                 paint.setTypeface(mTypeface==null?helium314.keyboard.keyforma.ThemeCatalog.font(f.getProfile()):mTypeface);
+                 paint.setTextSize(paint.getTextSize()*helium314.keyboard.keyforma.CapGeometry.labelScale(f.getProfile())*(helium314.keyboard.keyforma.MakeKeyAnt.is(f.getProfile())?helium314.keyboard.keyforma.MakeKeyAnt.fontScale():1));
+             }
++            // Recents can contain text faces and unsupported multi-glyph sequences.
++            if(this instanceof EmojiPageKeyboardView page && label.length()>1){
++                float scale=page.fittedGrid()?emojiScale748(key,params):1f;
++                float available=key.getHitBox().width()*.90f/Math.max(.01f,scale);
++                float measured=paint.measureText(label);
++                if(measured>available)paint.setTextSize(paint.getTextSize()*available/measured);
++            }
+             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+ 
+@@ -1120,4 +1135,10 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+         }
+     }
+ 
++
++    private float emojiScale748(Key key,KeyDrawParams params){
++        android.graphics.Rect tile=key.getHitBox();
++        float desired=Math.min(tile.width(),tile.height())*.78f*Settings.getValues().mFontSizeMultiplierEmoji;
++        return Math.min(1.85f,desired/Math.max(1f,key.selectTextSize(params)*mFontSizeMultiplier));
++    }
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/emoji/DynamicGridKeyboard.java b/app/src/main/java/helium314/keyboard/keyboard/emoji/DynamicGridKeyboard.java
+index ff23c021d4be2c9a54d4f1be19413f1b0d40e479..1e510486ff3b2a43fa0cb57fd6c6e037363e6a0d 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/emoji/DynamicGridKeyboard.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/emoji/DynamicGridKeyboard.java
+@@ -39,6 +39,8 @@ final class DynamicGridKeyboard extends Keyboard {
+ 
+     private final SharedPreferences mPrefs;
+     private final int mHorizontalStep;
++    public final boolean fittedGrid;
++    private final int cellSpan;
+     private final int mHorizontalGap;
+     private final int mVerticalStep;
+     private final int mColumnsNum;
+@@ -52,23 +54,37 @@ final class DynamicGridKeyboard extends Keyboard {
+ 
+     public DynamicGridKeyboard(final SharedPreferences prefs, final Keyboard templateKeyboard,
+             final int maxKeyCount, final int categoryId, final int width) {
++        this(prefs,templateKeyboard,maxKeyCount,categoryId,width,0,0);
++    }
++
++    DynamicGridKeyboard(final SharedPreferences prefs, final Keyboard templateKeyboard,
++            final int maxKeyCount, final int categoryId, final int width, int columns, int rowsHeight) {
+         super(templateKeyboard);
+         // todo: would be better to keep them final and not require width, but how to properly set width of the template keyboard?
+         //  an alternative would be to always create the templateKeyboard with full width
+         final int paddingWidth = mOccupiedWidth - mBaseWidth;
+-        mBaseWidth = width - paddingWidth;
++        mBaseWidth = Math.max(1,width - paddingWidth);
+         mOccupiedWidth = width;
+         final float spacerWidth = Settings.getValues().mSplitKeyboardSpacerRelativeWidth * mBaseWidth;
+         final Key key0 = getTemplateKey(Constants.RECENTS_TEMPLATE_KEY_CODE_0);
+         final Key key1 = getTemplateKey(Constants.RECENTS_TEMPLATE_KEY_CODE_1);
+         final int horizontalGap = Math.abs(key1.getX() - key0.getX()) - key0.getWidth();
+-        final float widthScale = determineWidthScale(key0.getWidth() + horizontalGap);
+-        mHorizontalGap = (int) (horizontalGap * widthScale);
+-        mHorizontalStep = (int) ((key0.getWidth() + horizontalGap) * widthScale);
+-        mVerticalStep = key0.getHeight() + mVerticalGap;
+-        mColumnsNum = mBaseWidth / mHorizontalStep;
+-        if (spacerWidth > 0)
+-            setSpacerColumns(spacerWidth);
++        fittedGrid=columns>0;
++        cellSpan=mBaseWidth;
++        if(fittedGrid){
++            mColumnsNum=Math.max(1,Math.min(columns,cellSpan));
++            mHorizontalStep=cellSpan/mColumnsNum;
++            mHorizontalGap=0;
++            mVerticalStep=Math.max(1,rowsHeight/4);
++        }else{
++            final float widthScale = determineWidthScale(key0.getWidth() + horizontalGap);
++            mHorizontalGap = (int) (horizontalGap * widthScale);
++            mHorizontalStep = Math.max(1,(int) ((key0.getWidth() + horizontalGap) * widthScale));
++            mVerticalStep = key0.getHeight() + mVerticalGap;
++            mColumnsNum = Math.max(1,mBaseWidth / mHorizontalStep);
++        }
++        if (spacerWidth > 0 && mColumnsNum>2)
++            setSpacerColumns(Math.min(spacerWidth,(mColumnsNum-2)*mHorizontalStep));
+         mMaxKeyCount = maxKeyCount;
+         mIsRecents = categoryId == EmojiCategory.ID_RECENTS;
+         mPrefs = prefs;
+@@ -98,7 +114,7 @@ final class DynamicGridKeyboard extends Keyboard {
+     // determine a width scale so emojis evenly fill the entire width
+     private float determineWidthScale(final float horizontalStep) {
+         final float columnsNumRaw = mBaseWidth / horizontalStep;
+-        final float columnsNum = Math.round(columnsNumRaw);
++        final float columnsNum = Math.max(1,Math.round(columnsNumRaw));
+         return columnsNumRaw / columnsNum;
+     }
+ 
+@@ -258,22 +274,22 @@ final class DynamicGridKeyboard extends Keyboard {
+ 
+     private int getKeyX0(final int index) {
+         final int column = index % mColumnsNum;
+-        return column * mHorizontalStep + mHorizontalGap / 2;
++        return fittedGrid ? column*cellSpan/mColumnsNum : column * mHorizontalStep + mHorizontalGap / 2;
+     }
+ 
+     private int getKeyX1(final int index) {
+         final int column = index % mColumnsNum + 1;
+-        return column * mHorizontalStep + mHorizontalGap / 2;
++        return fittedGrid ? column*cellSpan/mColumnsNum : column * mHorizontalStep + mHorizontalGap / 2;
+     }
+ 
+     private int getKeyY0(final int index) {
+         final int row = index / mColumnsNum;
+-        return row * mVerticalStep + mVerticalGap / 2;
++        return row * mVerticalStep + (fittedGrid?0:mVerticalGap / 2);
+     }
+ 
+     private int getKeyY1(final int index) {
+         final int row = index / mColumnsNum + 1;
+-        return row * mVerticalStep + mVerticalGap / 2;
++        return row * mVerticalStep + (fittedGrid?0:mVerticalGap / 2);
+     }
+ 
+     @NonNull
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiCategory.java b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiCategory.java
+index 496faffb63847421197b25141daa1308524a4f65..d8e863729e7fc9c3b3079b28ea9ac66643724588 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiCategory.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiCategory.java
+@@ -131,6 +131,8 @@ final class EmojiCategory {
+ 
+     public EmojiCategory(final Context ctx, final KeyboardLayoutSet layoutSet, final TypedArray emojiPaletteViewAttr) {
+         mPrefs = KtxKt.prefs(ctx);
++        requestedColumns=helium314.keyboard.keyforma.EmojiPanel748.grid(ctx);
++        gridHeight=new EmojiLayoutParams(ctx.getResources()).getEmojiKeyboardHeight();
+         mRes = ctx.getResources();
+         mContext = ctx;
+         mMaxRecentsKeyCount = mRes.getInteger(R.integer.config_emoji_keyboard_max_recents_key_count);
+@@ -172,6 +174,14 @@ final class EmojiCategory {
+         }
+     }
+ 
++    private final int requestedColumns,gridHeight;
++    private int columns(int width,int categoryId) {
++        // Kaomoji span several characters. Page boundaries must follow the same wider cells.
++        if(categoryId==ID_EMOTICONS)
++            return Math.max(1,(int)(width/(78f*mRes.getDisplayMetrics().density)));
++        return requestedColumns==0 ? 0 : helium314.keyboard.keyforma.EmojiPanel748.fit(
++                requestedColumns,width,mRes.getDisplayMetrics().density);
++    }
+     private int panelWidth;
+     void setPanelWidth(int width){panelWidth=width;clearKeyboardCache();}
+     private int gridWidth(){return panelWidth>0?panelWidth:ResourceUtils.getKeyboardWidth(mContext,Settings.getValues());}
+@@ -270,7 +280,7 @@ final class EmojiCategory {
+ 
+     private int computeCategoryPageCount(final int categoryId) {
+         final Keyboard keyboard = mLayoutSet.getKeyboard(sCategoryElementId[categoryId]);
+-        return (keyboard.getSortedKeys().size() - 1) / computeMaxKeyCountPerPage() + 1;
++        return (keyboard.getSortedKeys().size() - 1) / computeMaxKeyCountPerPage(categoryId) + 1;
+     }
+ 
+     // Returns a keyboard from the recycler view's adapter position.
+@@ -297,20 +307,20 @@ final class EmojiCategory {
+             if (categoryId == EmojiCategory.ID_RECENTS) {
+                 final DynamicGridKeyboard kbd = new DynamicGridKeyboard(mPrefs,
+                         mLayoutSet.getKeyboard(KeyboardId.ELEMENT_EMOJI_RECENTS),
+-                        mMaxRecentsKeyCount, categoryId, currentWidth);
++                        mMaxRecentsKeyCount, categoryId, currentWidth,columns(currentWidth,categoryId),gridHeight);
+                 mCategoryKeyboardMap.put(categoryKeyboardMapKey, kbd);
+                 kbd.loadRecentKeys(mCategoryKeyboardMap.values());
+                 return kbd;
+             }
+ 
+             final Keyboard keyboard = mLayoutSet.getKeyboard(sCategoryElementId[categoryId]);
+-            final int keyCountPerPage = computeMaxKeyCountPerPage();
++            final int keyCountPerPage = computeMaxKeyCountPerPage(categoryId);
+             final Key[][] sortedKeysPages = sortKeysGrouped(
+                     keyboard.getSortedKeys(), keyCountPerPage);
+             for (int pageId = 0; pageId < sortedKeysPages.length; ++pageId) {
+                 final DynamicGridKeyboard tempKeyboard = new DynamicGridKeyboard(mPrefs,
+                         mLayoutSet.getKeyboard(KeyboardId.ELEMENT_EMOJI_RECENTS),
+-                        keyCountPerPage, categoryId, currentWidth);
++                        keyCountPerPage, categoryId, currentWidth,columns(currentWidth,categoryId),gridHeight);
+                 for (final Key emojiKey : sortedKeysPages[pageId]) {
+                     if (emojiKey == null) {
+                         break;
+@@ -323,10 +333,10 @@ final class EmojiCategory {
+         }
+     }
+ 
+-    private int computeMaxKeyCountPerPage() {
++    private int computeMaxKeyCountPerPage(int categoryId) {
+         final DynamicGridKeyboard tempKeyboard = new DynamicGridKeyboard(mPrefs,
+                 mLayoutSet.getKeyboard(KeyboardId.ELEMENT_EMOJI_RECENTS),
+-                0, 0, gridWidth());
++                0, 0, gridWidth(),columns(gridWidth(),categoryId),gridHeight);
+         return MAX_LINE_COUNT_PER_PAGE * tempKeyboard.getOccupiedColumnCount();
+     }
+ 
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPageKeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPageKeyboardView.java
+index 66cfe0d795b01234f3a037db9eaa75b382ba7536..ddb61b51ab80ab6b9f0f43ca2511296981f39d30 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPageKeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPageKeyboardView.java
+@@ -115,6 +115,7 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
+         mPopupKeysKeyboardView = mPopupKeysKeyboardContainer.findViewById(R.id.popup_keys_keyboard_view);
+     }
+ 
++    public boolean fittedGrid(){return getKeyboard() instanceof DynamicGridKeyboard grid && grid.fittedGrid;}
+     @Override
+     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+         final Keyboard keyboard = getKeyboard();
+@@ -416,8 +417,12 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
+             dismissPopupKeysPanel();
+         } else if (key == currentKey && pendingKeyDown != null) {
+             pendingKeyDown.run();
+-            // Trigger key-release event a little later so that a user can see visual feedback.
+-            mHandler.postDelayed(() -> callListenerOnReleaseKey(key, true), KEY_RELEASE_DELAY_TIME);
++            // Commit before a following delete, category change or editor switch. Only the
++            // highlight may outlive ACTION_UP. Never send text from a delayed callback.
++            mEmojiViewCallback.onReleaseKey(key);
++            mHandler.postDelayed(() -> {
++                if(mCurrentKey!=key)callListenerOnReleaseKey(key, false);
++            }, KEY_RELEASE_DELAY_TIME);
+         } else if (key != null) {
+             callListenerOnReleaseKey(key, true /* withRegistering */);
+         }
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java
+index cf62734633fa926479bd51767010282acaa58636..0b5ca3704f427f604c07b28c327ac90c296050b2 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java
+@@ -190,6 +190,127 @@ public final class EmojiPalettesView extends LinearLayout
+ 
+     private boolean initialized = false;
+     private int panelWidth;
++    private final boolean dock;
++    private android.widget.HorizontalScrollView rail;
++    private View erase;
++    private boolean repeatedDelete;
++    private void stopDelete(){
++        if(erase!=null){
++            erase.removeCallbacks(repeatDelete);
++            erase.setPressed(false);
++        }
++    }
++    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
++    private final Runnable repeatDelete=new Runnable(){
++        public void run(){
++            if(erase!=null && erase.isPressed() && erase.isShown() && isAttachedToWindow()){
++                repeatedDelete=true;
++                sendControl(KeyCode.DELETE);
++                erase.postDelayed(this,75);
++            }
++        }
++    };
++    private void sendControl(int code){
++        mKeyboardActionListener.onPressKey(code,0,true,HapticEvent.KEY_PRESS);
++        mKeyboardActionListener.onCodeInput(code,NOT_A_COORDINATE,NOT_A_COORDINATE,false);
++        mKeyboardActionListener.onReleaseKey(code,false);
++    }
++    private android.widget.TextView button(String text,String label,helium314.keyboard.keyforma.EmojiPanel748 colors){
++        android.widget.TextView v=new android.widget.TextView(getContext());
++        v.setText(text);v.setContentDescription(label);v.setTextColor(colors.ink);
++        v.setSingleLine();v.setGravity(android.view.Gravity.CENTER);
++        v.setBackground(colors.button());v.setTextSize(15);v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
++        return v;
++    }
++    private void addPill(LinearLayout host,View child,int width,float weight,int inset){
++        var lp=new LinearLayout.LayoutParams(width,LayoutParams.MATCH_PARENT,weight);
++        lp.setMargins(dp(3),dp(inset),dp(3),dp(inset));
++        host.addView(child,lp);
++    }
++    private void installDock(LinearLayout header){
++        var colors=new helium314.keyboard.keyforma.EmojiPanel748();
++        setBackgroundColor(colors.base);header.setBackgroundColor(colors.base);
++        android.widget.TextView search=button("Cerca emoji…","Cerca emoji",colors);
++        search.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);
++        search.setTypeface(android.graphics.Typeface.DEFAULT);search.setTextColor(colors.muted);
++        search.setEllipsize(android.text.TextUtils.TruncateAt.END);search.setPaddingRelative(dp(12),0,dp(6),0);
++        search.setCompoundDrawablePadding(dp(7));
++        search.setCompoundDrawablesRelativeWithIntrinsicBounds(new helium314.keyboard.keyforma.ToolbarIcon("search",colors.muted,dp(18)),null,null,null);
++        search.setOnClickListener(v->{var bar=helium314.keyboard.keyforma.OtpStore.bar.get();if(bar!=null)bar.openEmojiSearch();});
++        addPill(header,search,0,1,5);
++        var gif=button("GIF","Apri GIF",colors);
++        gif.setOnClickListener(v->{var bar=helium314.keyboard.keyforma.OtpStore.bar.get();if(bar!=null)bar.openGifTab();});
++        addPill(header,gif,dp(66),0,5);
++        // Keep the original bottom keyboard for pointer routing, never for layout or drawing.
++        findViewById(R.id.bottom_row_keyboard).setVisibility(GONE);
++        LinearLayout row=new LinearLayout(getContext());
++        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
++        addView(row,new LayoutParams(LayoutParams.MATCH_PARENT,mEmojiLayoutParams.getBottomRowKeyboardHeight()));
++        var abc=button("ABC","Torna alle lettere",colors);
++        abc.setOnClickListener(v->sendControl(KeyCode.ALPHA));
++        addPill(row,abc,dp(54),0,3);
++        rail=new android.widget.HorizontalScrollView(getContext());
++        rail.setHorizontalScrollBarEnabled(false);rail.setFillViewport(true);
++        mTabStrip=new LinearLayout(getContext());
++        rail.addView(mTabStrip,new android.widget.FrameLayout.LayoutParams(-2,-1));
++        row.addView(rail,new LayoutParams(0,-1,1));
++        ImageView del=new ImageView(getContext());
++        del.setImageDrawable(new helium314.keyboard.keyforma.ToolbarIcon("delete",colors.ink,dp(22)));
++        del.setBackground(colors.button());del.setScaleType(ImageView.ScaleType.CENTER);
++        del.setContentDescription("Cancella");erase=del;
++        del.setOnClickListener(v->sendControl(KeyCode.DELETE));
++        // Deliver one click per completed tap even when several arrive in a frame.
++        // Keep performClick for TalkBack. Cancel the hold before the next gesture.
++        del.setOnTouchListener((v,event)->{
++            switch(event.getActionMasked()){
++                case android.view.MotionEvent.ACTION_DOWN -> {
++                    stopDelete();
++                    repeatedDelete=false;
++                    v.setPressed(true);
++                    v.postDelayed(repeatDelete,android.view.ViewConfiguration.getLongPressTimeout());
++                }
++                case android.view.MotionEvent.ACTION_UP -> {
++                    boolean click=v.isPressed()&&!repeatedDelete;
++                    stopDelete();
++                    if(click)v.performClick();
++                }
++                case android.view.MotionEvent.ACTION_MOVE -> {
++                    if(event.getX()<0 || event.getY()<0 || event.getX()>=v.getWidth() || event.getY()>=v.getHeight())
++                        stopDelete();
++                }
++                case android.view.MotionEvent.ACTION_CANCEL, android.view.MotionEvent.ACTION_POINTER_DOWN -> stopDelete();
++            }
++            return true;
++        });
++        addPill(row,del,dp(46),0,3);
++        for(final EmojiCategory.CategoryProperties cat:mEmojiCategory.getShownCategories()){
++            addTab(mTabStrip,cat.mCategoryId);
++            ImageView tab=(ImageView)mTabStrip.getChildAt(mTabStrip.getChildCount()-1);
++            tab.setBackground(null);tab.setColorFilter(colors.muted);
++            tab.setOnTouchListener(null);
++            tab.setPadding(dp(4),dp(6),dp(4),dp(6));
++            tab.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
++            tab.setLayoutParams(new LayoutParams(dp(26),-1,1));
++        }
++    }
++    private void selectDock(int oldId,int newId){
++        var colors=new helium314.keyboard.keyforma.EmojiPanel748();
++        ImageView old=mTabStrip.findViewWithTag((long)oldId);
++        ImageView current=mTabStrip.findViewWithTag((long)newId);
++        if(old!=null){old.setBackground(null);old.setColorFilter(colors.muted);old.setSelected(false);}
++        if(current==null)return;
++        current.setSelected(true);current.setColorFilter(colors.selected);
++        current.setBackground(colors.capsule(colors.field));
++        if(!isAnimationsDisabled()){
++            current.animate().cancel();current.setScaleX(.88f);current.setScaleY(.88f);
++            current.animate().scaleX(1).scaleY(1).setDuration(175).start();
++        }
++        rail.post(()->{
++            if(!current.isSelected())return;
++            int x=current.getLeft()+(current.getWidth()-rail.getWidth())/2;
++            if(isAnimationsDisabled())rail.scrollTo(x,0);else rail.smoothScrollTo(x,0);
++        });
++    }
+     private EditorInfo activeEditor;
+     public int getPanelWidth(){return panelWidth;}
+     public void setPanelWidth(int width){
+@@ -218,6 +339,7 @@ public final class EmojiPalettesView extends LinearLayout
+     public EmojiPalettesView(final Context context, final AttributeSet attrs, final int defStyle) {
+         super(context, attrs, defStyle);
+         mColors = Settings.getValues().mColors;
++        dock=helium314.keyboard.keyforma.EmojiPanel748.dock(context);
+         final KeyboardLayoutSet.Builder builder = new KeyboardLayoutSet.Builder(context, null);
+         // A short Recents page does not fill the pager. Give the empty space
+         // the same solid surface as the GIF panel, even over a glass preset.
+@@ -280,6 +402,8 @@ public final class EmojiPalettesView extends LinearLayout
+         if (initialized) return;
+         mEmojiCategory.initialize();
+         mTabStrip = (LinearLayout) KeyboardSwitcher.getInstance().getEmojiTabStrip();
++        if(dock)installDock(mTabStrip);
++        else {
+         if (Settings.getValues().mSecondaryStripVisible) {
+             for (final EmojiCategory.CategoryProperties properties : mEmojiCategory.getShownCategories()) {
+                 addTab(mTabStrip, properties.mCategoryId);
+@@ -300,6 +424,7 @@ public final class EmojiPalettesView extends LinearLayout
+         gifs.setOnClickListener(v->{var bar=helium314.keyboard.keyforma.OtpStore.bar.get();if(bar!=null)bar.openGifTab();});
+         mTabStrip.addView(gifs,1,new LinearLayout.LayoutParams(Math.round(44*getResources().getDisplayMetrics().density),ViewGroup.LayoutParams.MATCH_PARENT));
+         gifs.setVisibility(helium314.keyboard.keyforma.ToolCatalog.unified(getContext())?View.VISIBLE:View.GONE);
++        }
+         mPager = findViewById(R.id.emoji_pager);
+         mPager.setAdapter(new PagerAdapter(mPager));
+         mEmojiLayoutParams.setEmojiListProperties(mPager);
+@@ -440,6 +565,7 @@ public final class EmojiPalettesView extends LinearLayout
+     }
+ 
+     public void stopEmojiPalettes() {
++        stopDelete();
+         if (!initialized) return;
+         getRecentsKeyboard().flushPendingRecentKeys();
+     }
+@@ -472,7 +598,8 @@ public final class EmojiPalettesView extends LinearLayout
+                                 mEmojiCategory.getCurrentCategoryId()), ! initial && !categoryScrubbing && ! isAnimationsDisabled());
+             }
+ 
+-            if (Settings.getValues().mSecondaryStripVisible) {
++            if(dock)selectDock(oldCategoryId,categoryId);
++            else if (Settings.getValues().mSecondaryStripVisible) {
+                 final View old = mTabStrip.findViewWithTag((long) oldCategoryId);
+                 final View current = mTabStrip.findViewWithTag((long) categoryId);
+ 
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/EmojiPanel748.java b/app/src/main/java/helium314/keyboard/keyforma/EmojiPanel748.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..13fdae640fba6b99884049e94787b04c9151c18b
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/EmojiPanel748.java
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.content.Context;
++import android.graphics.Color;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.RippleDrawable;
++import android.content.res.ColorStateList;
++import androidx.core.graphics.ColorUtils;
++import helium314.keyboard.latin.settings.Settings;
++import helium314.keyboard.latin.common.ColorType;
++
++/** The layout, density and optical size are independent preferences. */
++public final class EmojiPanel748 {
++    public static boolean dock(Context context) {
++        return "ios".equals(KeyAntPrefs.text(context,"emoji_layout","classic"));
++    }
++    public static int grid(Context context) {
++        return columns(KeyAntPrefs.text(context,"emoji_grid","auto"),dock(context));
++    }
++    static int columns(String mode,boolean dock) {
++        return switch(mode) {
++            case "large" -> 7;
++            case "eight" -> 8;
++            case "regular" -> 10;
++            case "dense" -> 12;
++            default -> dock ? 8 : 0;
++        };
++    }
++    public static int fit(int desired,int width,float density) {
++        // Preserve the requested grid where possible. Do not squeeze a floating panel.
++        return Math.max(1,Math.min(desired,(int)(width / Math.max(1,28*density))));
++    }
++    public final int base,ink,muted,field,edge,selected;
++    public EmojiPanel748() {
++        this(Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND),
++             Settings.getValues().mColors.get(ColorType.KEY_TEXT),
++             Settings.getValues().mColors.get(ColorType.EMOJI_CATEGORY_SELECTED));
++    }
++    EmojiPanel748(int background,int text,int accent) {
++        boolean night=ColorUtils.calculateLuminance(text|0xff000000)>.42;
++        int neutral=night?0xff1a1b20:0xffe6e8ed;
++        base=ColorUtils.compositeColors(background,neutral);
++        double luminance=ColorUtils.calculateLuminance(base);
++        boolean dark=luminance<.179;
++        // Keep both surfaces on the same side of the text contrast crossover.
++        int tint=dark && luminance>.108?Color.BLACK:Color.WHITE;
++        field=ColorUtils.blendARGB(base,tint,dark?.095f:.58f);
++        ink=readable(text,field,base);
++        muted=readable(ColorUtils.blendARGB(ink,field,.28f),field,base);
++        selected=readable(accent,field,base);
++        edge=ColorUtils.setAlphaComponent(ink,dark?35:22);
++    }
++    private static int readable(int raw,int a,int b) {
++        int opaque=raw|0xff000000;
++        int target=ColorUtils.calculateLuminance(a)>.179?Color.BLACK:Color.WHITE;
++        for(int i=0;i<10;i++){
++            int candidate=ColorUtils.blendARGB(opaque,target,i*.1f);
++            if(ColorUtils.calculateContrast(candidate,a)>=4.5 &&
++               ColorUtils.calculateContrast(candidate,b)>=4.5)return candidate;
++        }
++        return target;
++    }
++    public GradientDrawable capsule(int color) {
++        GradientDrawable bg=new GradientDrawable();
++        bg.setColor(color);bg.setStroke(1,edge);bg.setCornerRadius(1000);
++        return bg;
++    }
++    public RippleDrawable button() {
++        return new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink,28)),capsule(field),null);
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/EmojiSearchPanel.java b/app/src/main/java/helium314/keyboard/keyforma/EmojiSearchPanel.java
+index c46db4f80ebcb8e6d3ec558c97f1921061560d31..917d0b1563018aef6d6895df7514955228b3f7d6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/EmojiSearchPanel.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/EmojiSearchPanel.java
+@@ -9,16 +9,27 @@ public final class EmojiSearchPanel {
+  private static final ExecutorService worker=Executors.newSingleThreadExecutor();
+  private static volatile List<String[]> index;
+  private final LatinIME ime;private final KeyAntBar bar;private final LinearLayout header,items;private final HorizontalScrollView results;private final QueryText664 query;
++ private final EmojiPanel748 colors=new EmojiPanel748();
+  private String text="";private boolean closed,delivering;private int generation;
+  private int dp(float n){return Math.round(n*ime.getResources().getDisplayMetrics().density);}
+- public EmojiSearchPanel(LatinIME ime,KeyAntBar bar,LinearLayout frame){this.ime=ime;this.bar=bar;int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT);
+-  header=new LinearLayout(ime);header.setGravity(Gravity.CENTER_VERTICAL);
++ public EmojiSearchPanel(LatinIME ime,KeyAntBar bar,LinearLayout frame){this.ime=ime;this.bar=bar;int ink=colors.ink;
++  header=new LinearLayout(ime);header.setBackgroundColor(colors.base);header.setGravity(Gravity.CENTER_VERTICAL);
+   ImageButton back=new ImageButton(ime);back.setBackgroundColor(Color.TRANSPARENT);back.setImageDrawable(new ToolbarIcon("back",ink,dp(22)));back.setContentDescription("Torna alle emoji");back.setOnClickListener(v->{bar.closeEmojiSearch();ime.onCodeInput(KeyCode.EMOJI,-1,-1,false);});header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));
+-  LinearLayout pill=new LinearLayout(ime);pill.setGravity(Gravity.CENTER_VERTICAL);pill.setPadding(dp(10),0,dp(8),0);pill.setBackground(new PillSurface(ime,ink));
++  LinearLayout pill=new LinearLayout(ime);pill.setGravity(Gravity.CENTER_VERTICAL);pill.setPadding(dp(10),0,dp(8),0);pill.setBackground(colors.capsule(colors.field));
+   ImageView icon=new ImageView(ime);icon.setImageDrawable(new ToolbarIcon("search",ink,dp(20)));icon.setScaleType(ImageView.ScaleType.CENTER);pill.addView(icon,new LinearLayout.LayoutParams(dp(32),dp(40)));
+   query=new QueryText664(ime,"emoji");query.setTextColor(ink);query.setTextSize(15);query.setGravity(Gravity.CENTER_VERTICAL);pill.addView(query,new LinearLayout.LayoutParams(0,dp(40),1));
+   ImageButton clear=new ImageButton(ime);clear.setImageDrawable(new ToolbarIcon("close",ink,dp(18)));clear.setBackgroundColor(Color.TRANSPARENT);clear.setContentDescription("Chiudi ricerca emoji");clear.setOnClickListener(v->bar.closeEmojiSearch());TouchFeedback.install(clear);TouchFeedback.install(back);pill.addView(clear,new LinearLayout.LayoutParams(dp(40),dp(40)));header.addView(pill,new LinearLayout.LayoutParams(0,dp(44),1));
+-  results=new HorizontalScrollView(ime);results.setHorizontalScrollBarEnabled(false);results.setBackgroundColor(Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND));items=new LinearLayout(ime);items.setGravity(Gravity.CENTER_VERTICAL);results.addView(items);
++  results=new HorizontalScrollView(ime);results.setHorizontalScrollBarEnabled(false);results.setBackgroundColor(colors.base);items=new LinearLayout(ime);items.setGravity(Gravity.CENTER_VERTICAL);results.addView(items);
++  results.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
++   if(r-l==or-ol)return;
++   int width=resultWidth();
++   for(int i=0;i<items.getChildCount();i++){
++    View tile=items.getChildAt(i);
++    if(tile.getLayoutParams().width>0 && tile.getLayoutParams().width!=width){
++     tile.getLayoutParams().width=width;tile.requestLayout();
++    }
++   }
++  });
+   int at=frame.indexOfChild(frame.findViewById(R.id.strip_container));frame.addView(results,Math.max(0,at+1),new LinearLayout.LayoutParams(-1,dp(48)));bar.showPanelHeader(header);search();
+  }
+  public static String normalize(String s){return java.text.Normalizer.normalize(s.toLowerCase(Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+","").trim();}
+@@ -29,6 +40,12 @@ public final class EmojiSearchPanel {
+  }
+  public boolean input(int code){if(closed||delivering)return false;if(code==10)return true;if(code==KeyCode.DELETE){if(!text.isEmpty())text=text.substring(0,text.offsetByCodePoints(text.length(),-1));}else if(code>0&&!Character.isISOControl(code)){if(text.length()<60)text+=new String(Character.toChars(code));}else return code!=KeyCode.SHIFT&&code!=KeyCode.SYMBOL_ALPHA;search();return true;}
+  public boolean inputText(String value){if(closed||delivering)return false;StringBuilder joined=new StringBuilder(text);value.codePoints().filter(cp->!Character.isISOControl(cp)).forEach(cp->{if(joined.length()+Character.charCount(cp)<=60)joined.appendCodePoint(cp);});text=joined.toString();search();return true;}
+- private void search(){query.query(text,true);int ticket=++generation;String q=text;worker.execute(()->{if(closed||ticket!=generation)return;try{List<String[]> found=lookup(ime,q);header.post(()->{if(closed||ticket!=generation)return;items.removeAllViews();for(String[] entry:found){TextView tile=new TextView(ime);tile.setText(entry[0]);tile.setTextSize(22);tile.setGravity(Gravity.CENTER);tile.setContentDescription(entry[1]);TouchFeedback.install(tile);tile.setOnClickListener(v->{delivering=true;try{ime.onTextInput(entry[0]);EmojiRecents.record(ime,entry[0]);}finally{delivering=false;}});items.addView(tile,new LinearLayout.LayoutParams(dp(48),dp(48)));}if(found.isEmpty()){TextView empty=new TextView(ime);empty.setText("Nessuna emoji trovata");empty.setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT));items.addView(empty);}results.scrollTo(0,0);});}catch(Exception e){header.post(()->{if(!closed)query.setText("Ricerca non disponibile");});}});}
++ private int resultWidth(){
++  int width=results.getWidth();
++  if(width<=0)return dp(48);
++  // Fill the viewport with whole cells. Additional matches remain horizontally scrollable.
++  return width/Math.max(1,width/dp(46));
++ }
++ private void search(){query.setTextColor(text.isEmpty()?colors.muted:colors.ink);query.query(text,true);int ticket=++generation;String q=text;worker.execute(()->{if(closed||ticket!=generation)return;try{List<String[]> found=lookup(ime,q);header.post(()->{if(closed||ticket!=generation)return;items.removeAllViews();for(String[] entry:found){TextView tile=new TextView(ime);tile.setText(entry[0]);tile.setTextColor(colors.ink);tile.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,27.5f*Settings.getValues().mFontSizeMultiplierEmoji);tile.setGravity(Gravity.CENTER);tile.setContentDescription(entry[1]);TouchFeedback.install(tile);tile.setOnClickListener(v->{delivering=true;try{ime.onTextInput(entry[0]);EmojiRecents.record(ime,entry[0]);}finally{delivering=false;}});items.addView(tile,new LinearLayout.LayoutParams(resultWidth(),dp(48)));}if(found.isEmpty()){TextView empty=new TextView(ime);empty.setText("Nessuna emoji trovata");empty.setTextColor(colors.ink);empty.setPadding(dp(16),0,dp(8),0);items.addView(empty);}results.scrollTo(0,0);});}catch(Exception e){header.post(()->{if(!closed&&ticket==generation)query.setText("Ricerca non disponibile");});}});}
+  public void close(){closed=true;generation++;if(results.getParent() instanceof ViewGroup p)p.removeView(results);if(header.getParent() instanceof ViewGroup p)p.removeView(header);}
+ }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/EmojiStudio748.kt b/app/src/main/java/helium314/keyboard/keyforma/EmojiStudio748.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..96c17db68d0f5d6a5bb4cd79ad0286aac7f5a668
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/EmojiStudio748.kt
+@@ -0,0 +1,121 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma
++
++import androidx.compose.animation.Crossfade
++import androidx.compose.foundation.*
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.*
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.*
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.semantics.*
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.viewinterop.AndroidView
++import helium314.keyboard.latin.settings.Settings
++import kotlin.math.roundToInt
++
++internal val emojiLayouts748=listOf("classic" to "Classica","ios" to "Stile iOS")
++internal val emojiGrids748=listOf("auto" to "Automatica","large" to "7 colonne","eight" to "8 colonne · 4 righe","regular" to "10 colonne","dense" to "12 colonne")
++private val sizes748=listOf("65" to "Piccole · 65%", "80" to "Standard · 80%","90" to "Grandi · 90%", "100" to "Massime · 100%")
++
++@Composable internal fun StudioMark748(name:String, color:Color, size:Int=19){
++    AndroidView(factory={android.widget.ImageView(it).apply{importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO}},
++        update={view->
++            val id=name to color.toArgb()
++            if(view.tag!=id){
++                view.tag=id
++                val px=(size*view.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
++                val b=android.graphics.Bitmap.createBitmap(px,px,android.graphics.Bitmap.Config.ARGB_8888)
++                ToolbarGlyphs(name,id.second,px,"soft748").apply{setBounds(0,0,px,px);draw(android.graphics.Canvas(b))}
++                view.setImageBitmap(b)
++            }
++        },modifier=Modifier.size(size.dp))
++}
++
++@Composable internal fun EmojiSample748(key:String,id:String){
++    val dock=key=="emoji_layout" && id=="ios"
++    val count=if(key=="emoji_layout")if(dock)8 else 11 else EmojiPanel748.columns(id,false).let{if(it==0)9 else it}
++    Canvas(Modifier.size(54.dp,36.dp)){
++        val tint=Color(0xff879cb9)
++        val pitch=size.width/count
++        val h=size.height/6
++        if(dock){
++            drawRoundRect(tint,size=androidx.compose.ui.geometry.Size(size.width*.72f,h*.8f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(h))
++            drawRoundRect(tint,topLeft=androidx.compose.ui.geometry.Offset(size.width*.77f,0f),size=androidx.compose.ui.geometry.Size(size.width*.23f,h*.8f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(h))
++        }
++        for(y in 0..3)for(x in 0 until count)
++            drawCircle(if(y==0)Color(0xffffb72d) else tint,minOf(pitch,h)*.34f,androidx.compose.ui.geometry.Offset(pitch*(x+.5f),h*(y+1.5f)))
++        val n=if(dock)9 else 4
++        for(i in 0 until n)drawRoundRect(tint,androidx.compose.ui.geometry.Offset(size.width*i/n,h*5.25f),androidx.compose.ui.geometry.Size(size.width/n*.85f,h*.63f),androidx.compose.ui.geometry.CornerRadius(h))
++    }
++    Spacer(Modifier.width(10.dp))
++}
++
++@Composable internal fun EmojiStudio748(){
++    val c=LocalContext.current
++    val p=KeyAntPrefs.get(c)
++    var rev by remember{mutableIntStateOf(0)}
++    DisposableEffect(p){
++        val watch=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->
++            if(k==null||k.startsWith("ka_emoji_")||k==Settings.PREF_EMOJI_FONT_SCALE)rev++
++        }
++        p.registerOnSharedPreferenceChangeListener(watch)
++        onDispose{p.unregisterOnSharedPreferenceChangeListener(watch)}
++    }
++    val dock=remember(rev){EmojiPanel748.dock(c)}
++    val desired=remember(rev){EmojiPanel748.grid(c)}
++    val size=remember(rev){(p.getFloat(Settings.PREF_EMOJI_FONT_SCALE,.8f)*100).roundToInt().coerceIn(60,100)}
++    val colors=MaterialTheme.colorScheme
++    val examples=remember{"😀 😂 🥰 ❤️ 👍 🙏 🎉 🔥 😊 😭 😍 😎 🫠 🤣 😅 🤩 🥹 👋 🌈 🐳 🍋 ✨ 🧡 🦊 🥳 🪐 🌸 🐶 😇 🙃 🤗 😜 🌞 🤭 😴 🏀 🚗 💡 🌊 🐱 🥑 😋 😘 🦋 ☀️ 🌍 🍉 ⭐".split(" ")}
++    var show by remember{mutableStateOf(false)}
++    BoxWithConstraints(Modifier.fillMaxWidth().padding(10.dp).clip(RoundedCornerShape(24.dp))
++        .background(colors.surfaceContainerHigh).padding(10.dp)){
++        val count=if(desired==0)(maxWidth.value/35f).roundToInt().coerceIn(4,16)
++            else EmojiPanel748.fit(desired,maxWidth.value.toInt(),1f)
++        val pitch=minOf(44f,maxWidth.value/count)
++        Crossfade(dock to count,label="Disposizione emoji"){(ios,n)->
++            Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
++                Row(Modifier.fillMaxWidth().height(34.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
++                    Row(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(colors.surface).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
++                        StudioMark748("search",colors.onSurfaceVariant,15)
++                        if(ios)Text("  Cerca emoji…",maxLines=1,style=MaterialTheme.typography.bodySmall)
++                        else listOf("clock","emoji","heart","spark").forEach{Spacer(Modifier.weight(1f));StudioMark748(it,colors.onSurfaceVariant,16)}
++                    }
++                    if(ios)Text("GIF",Modifier.clip(RoundedCornerShape(18.dp)).background(colors.surface).padding(horizontal=14.dp,vertical=6.dp),style=MaterialTheme.typography.labelLarge)
++                }
++                repeat(4){y-> Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
++                    repeat(n){x->Box(Modifier.weight(1f).height(pitch.dp),contentAlignment=Alignment.Center){
++                        Text(examples[(x+y*n)%examples.size],fontSize=(pitch*.0078f*size).sp,maxLines=1)
++                    }}
++                }}
++                Row(Modifier.fillMaxWidth().height(32.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
++                    Text("ABC",style=MaterialTheme.typography.labelLarge)
++                    if(ios)listOf("clock","emoji","heart","spark","glass").forEach{StudioMark748(it,colors.onSurfaceVariant,16)}
++                    else Spacer(Modifier.fillMaxWidth(.65f).height(25.dp).clip(RoundedCornerShape(9.dp)).background(colors.surface))
++                    StudioMark748("delete",colors.onSurfaceVariant,19)
++                }
++            }
++        }
++    }
++    Choice("Vista emoji e GIF","emoji_layout","classic",emojiLayouts748)
++    Choice("Griglia emoji","emoji_grid","auto",emojiGrids748)
++    Row(Modifier.fillMaxWidth().settingAnchor("Dimensione emoji").padding(horizontal=10.dp,vertical=4.dp).lensSurface717().glint717().clickable{show=true}.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
++        Text("😀",fontSize=(size*.3f).sp)
++        Column(Modifier.weight(1f).padding(start=12.dp)){
++            Text("Dimensione emoji",style=MaterialTheme.typography.titleSmall)
++            Text(sizes748.firstOrNull{it.first==size.toString()}?.second?:"Personalizzata · $size%",style=MaterialTheme.typography.bodyMedium,color=colors.primary)
++        }
++        LensArrow737(show)
++    }
++    if(show)GlassOptions717("Dimensione emoji",size.toString(),sizes748,null,{show=false}){id->
++        p.edit().putFloat(Settings.PREF_EMOJI_FONT_SCALE,id.toFloat()/100).apply()
++    }
++    Column(Modifier.padding(horizontal=16.dp,vertical=6.dp)){
++        Text("Regolazione fine · $size%",style=MaterialTheme.typography.labelMedium)
++        PrecisionSlider(size.toFloat(),{p.edit().putFloat(Settings.PREF_EMOJI_FONT_SCALE,it.roundToInt()/100f).apply()},valueRange=60f..100f)
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java b/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java
+index b6e292972ecf57a2f5b8014197ca1fcb9d555130..e3111be15f2c07e651c06f95b90269527b9c7ee6 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/GifPanel.java
+@@ -19,12 +19,17 @@ public final class GifPanel extends LinearLayout {
+  private TextView button(String label,Runnable action){TextView v=new TextView(getContext());v.setText(label);v.setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT));v.setGravity(Gravity.CENTER);v.setTextSize(14);v.setPadding(dp(10),0,dp(10),0);v.setMinHeight(dp(44));v.setOnClickListener(x->action.run());TouchFeedback.install(v);return v;}
+  public GifPanel(LatinIME ime,KeyAntBar bar,View keyboard){this(ime,bar,keyboard,false);}
+  GifPanel(LatinIME ime,KeyAntBar bar,View keyboard,boolean fromEmoji){super(ime);this.fromEmoji=fromEmoji;this.ime=ime;this.bar=bar;this.keyboard=keyboard;setOrientation(VERTICAL);setBackgroundColor(Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND));
+-  int ink=Settings.getValues().mColors.get(ColorType.KEY_TEXT);
+-  header=new LinearLayout(ime);header.setGravity(Gravity.CENTER_VERTICAL);
++  EmojiPanel748 palette=EmojiPanel748.dock(ime)?new EmojiPanel748():null;
++  if(palette!=null)setBackgroundColor(palette.base);
++  int ink=palette==null?Settings.getValues().mColors.get(ColorType.KEY_TEXT):palette.ink;
++  header=new LinearLayout(ime);if(palette!=null)header.setBackgroundColor(palette.base);header.setGravity(Gravity.CENTER_VERTICAL);
+   back=new ImageButton(ime);back.setImageDrawable(new ToolbarIcon("back",ink,dp(22)));back.setContentDescription(fromEmoji?"Torna alle emoji":"Torna alla tastiera");back.setBackgroundColor(Color.TRANSPARENT);back.setOnClickListener(v->{if(searching){searchMode(false);return;}if(showingResults){text="";showRecent();searchMode(false);return;}bar.closeGifs();if(fromEmoji)ime.onCodeInput(KeyCode.EMOJI,-1,-1,false);});TouchFeedback.install(back);header.addView(back,new LayoutParams(dp(44),dp(48)));
+-  LinearLayout pill=new LinearLayout(ime);pill.setGravity(Gravity.CENTER_VERTICAL);pill.setBackground(new PillSurface(ime,ink));
++  LinearLayout pill=new LinearLayout(ime);pill.setGravity(Gravity.CENTER_VERTICAL);pill.setBackground(palette==null?new PillSurface(ime,ink):palette.capsule(palette.field));
+   query=new QueryText664(ime);query.setTextColor(ink);query.setTextSize(15);query.setPadding(dp(14),0,dp(4),0);query.setGravity(Gravity.CENTER_VERTICAL);query.setOnClickListener(v->searchMode(true));
+   pill.addView(query,new LayoutParams(0,dp(44),1));
++  query.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
++   if(r-l!=or-ol && text.isEmpty())updateQuery();
++  });
+   ImageButton searchButton=new ImageButton(ime);searchButton.setImageDrawable(new ToolbarIcon("search",ink,dp(22)));searchButton.setBackgroundColor(Color.TRANSPARENT);searchButton.setContentDescription("Cerca GIF");searchButton.setOnClickListener(v->{if(searching)search();else searchMode(true);});TouchFeedback.install(searchButton);pill.addView(searchButton,new LayoutParams(dp(44),dp(44)));
+   ImageButton close=new ImageButton(ime);close.setImageDrawable(new ToolbarIcon("close",ink,dp(20)));close.setBackgroundColor(Color.TRANSPARENT);close.setContentDescription("Chiudi GIF");close.setOnClickListener(v->bar.closeGifs());TouchFeedback.install(close);pill.addView(close,new LayoutParams(dp(44),dp(44)));
+   header.addView(pill,new LayoutParams(0,dp(44),1));
+@@ -41,7 +46,14 @@ public final class GifPanel extends LinearLayout {
+  public boolean isSearching(){return searching&&!closed;}
+  public boolean input(int code){if(!isSearching())return false;if(code==10){search();return true;}if(code==KeyCode.DELETE){if(!text.isEmpty())text=text.substring(0,text.offsetByCodePoints(text.length(),-1));}else if(code>0&&Character.isValidCodePoint(code)&&!Character.isISOControl(code)){if(text.length()<80)text+=new String(Character.toChars(code));}else return true;updateQuery();return true;}
+  public boolean inputText(String value){if(!isSearching())return false;for(int cp:value.codePoints().toArray())input(cp);return true;}
+- private void updateQuery(){((QueryText664)query).query(text,searching);query.setTypeface(null,searching?Typeface.BOLD:Typeface.NORMAL);query.setActivated(searching);}
++ private void updateQuery(){
++  ((QueryText664)query).query(text,searching);
++  query.setTypeface(null,searching?Typeface.BOLD:Typeface.NORMAL);
++  int space=query.getWidth()-query.getPaddingLeft()-query.getPaddingRight();
++  if(text.isEmpty() && query.getWidth()>0 && query.getPaint().measureText("Cerca GIF…")>space)
++   query.setText("GIF");
++  query.setActivated(searching);
++ }
+  private void searchMode(boolean value){searching=value;back.setContentDescription(value||showingResults?"Torna alle GIF":fromEmoji?"Torna alle emoji":"Torna alla tastiera");updateAnimations();setVisibility(value?GONE:VISIBLE);keyboard.setVisibility(value?VISIBLE:INVISIBLE);if(keyboard instanceof helium314.keyboard.keyboard.MainKeyboardView main)main.syncMediaPanel();updateQuery();}
+  private void showRecent(){showingResults=false;category="Recenti";styleCategories();int ticket=++generation;showStatus("Carico i recenti…");stopAnimations();results.removeAllViews();moreRecent.setVisibility(GONE);recentShown=0;
+   historyWorker.execute(()->{try{java.util.List<File> files=GifHistory.recent(ime);post(()->{if(closed||ticket!=generation)return;recentFiles=files;showStatus(files.isEmpty()?"Le GIF che scegli rimangono qui":"");appendRecent();});}catch(Exception e){post(()->{if(!closed&&ticket==generation)showStatus("Impossibile leggere lo storico GIF");});}});
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+index bb9452f227ed422434ef67ccf31000a0d9e15c1e..fa721798b421f8f819cd7655c044130727f78c33 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/SettingsSearch.kt
+@@ -49,6 +49,9 @@ SettingResult("voice","Punteggiatura automatica"),
+ SettingResult("voice","Pausa nella dettatura · secondi"),
+ SettingResult("voice","Nomi e marchi"),
+ SettingResult("voice","Comandi di punteggiatura"),
++SettingResult("media","Vista emoji e GIF","pannello iOS classica ricerca faccine barra categorie in basso"),
++SettingResult("media","Griglia emoji","faccine colonne righe 8 4 densità compatta grandi"),
++SettingResult("media","Dimensione emoji","dimensioni faccine grande piccola ingrandire percentuale"),
+ SettingResult("bars","Emojif · unisci emoji e GIF","emoji gif faccina unificata"),
+ SettingResult("bars","Ordine degli strumenti","QR scanner lavagna scrittura professionale trascina maniglia"),
+ SettingResult("gestures","Swipe verso l’alto da Cancella","appunti azione gesto verticale"),
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+index 8ea754b30c562f06f02abbb3daf0b81a66626a61..3c47c223f1ca0c60b5ccc7c91dff0459aa5af3c8 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioActivity.kt
+@@ -215,15 +215,20 @@ class StudioActivity : ComponentActivity() {
+  Note("Annulla e Ripristina usano la cronologia dell’app: i livelli disponibili dipendono dall’editor. Non conserviamo copie del testo in un archivio separato.")
+  Note("Predefiniti: A seleziona tutto · C copia · X taglia · V incolla · Z annulla · Y ripristina. I tasti senza azione non inseriscono lettere mentre Ctrl è attivo.")
+  }
+- "media"->{StudioCard{EmojiSizePreview();EmojiSizeControl()};Note("La lente nella barra delle emoji cerca in italiano e inglese, anche offline. Le GIF usano 3 colonne sul display compatto e più colonne sullo schermo ampio; la griglia si adatta alla larghezza disponibile.")}
++ "media"->{
++  StudioCard{EmojiStudio748()}
++  Note("Automatica mantiene la griglia classica oppure mostra 8 colonne nella vista iOS. Nei pannelli stretti e nella tastiera divisa le colonne si adattano allo spazio.")
++  Note("La ricerca emoji funziona offline in italiano e inglese. In stile iOS trovi le GIF accanto alla ricerca e puoi scorrere le categorie in basso.")
++ }
+  "pills"->PillStudio737(pageScroll)
+  "bars"->{
+  ToolbarSettingsPreview()
+  TextButton(onClick={searchTarget="Opacità per zona";page="transparency"}){Text("Trasparenza della barra e del fondo  ›")}
+ StudioCard{Choice("Indicatore sulla barra spaziatrice","space_meter","theme",listOf("theme" to "Come nel tema","on" to "Mostra sempre","off" to "Spento"));Note("I punti si illuminano al ritmo dei tocchi.")}
+  StudioCard{StripGestureControls668()}
++ TextButton(onClick={page="media"}){Text("Emoji e GIF · griglia e dimensione ›")}
+  Text("Barra sopra la tastiera",style=MaterialTheme.typography.titleMedium)
+- StudioCard{Toggle("Emojif · unisci emoji e GIF","emojif",false,"Una faccina nella barra apre le emoji. La scheda GIF è in alto.");Toggle("Barra delle icone","toolbar",true,"Nasconde la riga dei comandi. Restano suggerimenti e pillole; tieni premuta la virgola per aprire gli strumenti.");Toggle("Tre puntini nella barra","toolbar_more",true,"Mostra Altri comandi nella barra. Se li nascondi, restano disponibili tenendo premuta la virgola.")}
++ StudioCard{Toggle("Emojif · unisci emoji e GIF","emojif",false,"Una faccina nella barra apre le emoji. La vista iOS offre sempre anche il pulsante GIF.");Toggle("Barra delle icone","toolbar",true,"Nasconde la riga dei comandi. Restano suggerimenti e pillole; tieni premuta la virgola per aprire gli strumenti.");Toggle("Tre puntini nella barra","toolbar_more",true,"Mostra Altri comandi nella barra. Se li nascondi, restano disponibili tenendo premuta la virgola.")}
+  StudioCard{Choice("Visualizzazione della barra","toolbar_display","classic",toolbarModes670);Choice("Apri la manopola","toolbar_knob_trigger","tap",listOf("tap" to "Con un tocco","hold" to "Tenendo premuto"));Note("Manopola, Nastro e Ventaglio raccolgono gli strumenti; l’ultimo resta a destra. Dock ingrandisce il centro, Onda introduce le icone in sequenza. Le modalità a scomparsa mantengono parole, pillole e accessi sicuri.");ToolbarModePreview667()}
+  TextButton(onClick={page="info"}){Text("Info · gestisci le voci personali ›")}
+  TextButton(onClick={page="apps"}){Text("Collegamenti alle app · scegli app e icone ›")};Text("Organizzazione",style=MaterialTheme.typography.titleMedium);ToolPanelSettings();TextButton(onClick={page="comma"}){Text("Scorciatoie della virgola")};StudioCard{Toggle("Icone nei riquadri degli strumenti","menu_icons",true,"Mostra i disegni sopra i nomi nel pannello dei tre puntini. Non nasconde la barra sopra la tastiera.")};Text("Icone nella barra principale",style=MaterialTheme.typography.titleMedium);ToolOrder();Text("Barra inferiore",style=MaterialTheme.typography.titleMedium);StudioCard{
+@@ -396,7 +401,7 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+   Row(Modifier.fillMaxWidth().settingAnchor("Catalogo temi").padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+    key(family,night,liveOriginal){AndroidView(factory={KeyboardLayoutPreview(it).thumbnail(family,night)},modifier=Modifier.width(86.dp).aspectRatio(themeKeyboardRatio(family)))}
+    Column(Modifier.weight(1f).padding(start=12.dp)){Text(if(liveOriginal)"Attivo · originale" else "Tema attivo",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(ThemeCatalog.NAMES[ThemeCatalog.IDS.indexOf(family)],style=MaterialTheme.typography.titleSmall)}
+-   TextButton(onClick={previewTheme=family}){Text("Prova")}
++   FilledTonalButton(onClick={previewTheme=family},contentPadding=PaddingValues(horizontal=14.dp)){Text("Prova")}
+   }
+   HorizontalDivider(Modifier.padding(horizontal=12.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.4f))
+   Box(Modifier.fillMaxWidth().settingAnchor("Luminosità del tema")){
+@@ -409,9 +414,9 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+  var chooseCollection by remember{mutableStateOf(false)}
+  if(chooseCollection)ThemeCollection665(collection,requestedNight,{chooseCollection=false}){collection=it;chooseCollection=false}
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+- IconButton(onClick={chooseCollection=true},modifier=Modifier.semantics{contentDescription="Tutte le categorie di temi"}){StudioIcon("list")}
++ IconButton(onClick={chooseCollection=true},modifier=Modifier.semantics{contentDescription="Tutte le categorie di temi"}){CatalogButton748("categories")}
+  Box(Modifier.weight(1f).settingAnchor("Liquid Glass Android").settingAnchor("Noir Rose")){
+-  StudioTabs697(collection,(listOf(ThemeUsage.FAVORITES,ThemeUsage.FREQUENT)+ThemeCatalog.COLLECTIONS.toList()).map{it to it}){collection=it}
++  CatalogTabs748(collection,(listOf(ThemeUsage.FAVORITES,ThemeUsage.FREQUENT)+ThemeCatalog.COLLECTIONS.toList()).map{it to it}){collection=it}
+  }
+  }
+ 
+@@ -432,9 +437,9 @@ Toggle("Correzione anche nelle app che la disattivano","force_prose_correction",
+    Text(if(collectionIds.size==1)"1 tema" else "${collectionIds.size} temi",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   }
+   if(pageCount>1){
+-   IconButton(onClick={themeScope.launch{pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0))}},enabled=pager.currentPage>0,modifier=Modifier.semantics{contentDescription="Precedenti"}){Box(Modifier.graphicsLayer{alpha=if(pager.currentPage>0)1f else .38f}){StudioIcon("arrow_left")}}
++   IconButton(onClick={themeScope.launch{pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0))}},enabled=pager.currentPage>0,modifier=Modifier.semantics{contentDescription="Precedenti"}){Box(Modifier.graphicsLayer{alpha=if(pager.currentPage>0)1f else .38f}){CatalogButton748("chevron")}}
+    Text("${pager.currentPage+1} / $pageCount",style=MaterialTheme.typography.labelLarge)
+-   IconButton(onClick={themeScope.launch{pager.animateScrollToPage((pager.currentPage+1).coerceAtMost(pageCount-1))}},enabled=pager.currentPage+1<pageCount,modifier=Modifier.semantics{contentDescription="Successivi"}){Box(Modifier.graphicsLayer{rotationZ=180f;alpha=if(pager.currentPage+1<pageCount)1f else .38f}){StudioIcon("arrow_left")}}
++   IconButton(onClick={themeScope.launch{pager.animateScrollToPage((pager.currentPage+1).coerceAtMost(pageCount-1))}},enabled=pager.currentPage+1<pageCount,modifier=Modifier.semantics{contentDescription="Successivi"}){Box(Modifier.graphicsLayer{rotationZ=180f;alpha=if(pager.currentPage+1<pageCount)1f else .38f}){CatalogButton748("chevron")}}
+   }
+  }
+  val arrival=remember{androidx.compose.animation.core.Animatable(1f)}
+@@ -625,9 +630,7 @@ private fun configureBilingual(c:android.content.Context){
+ }
+ @Composable internal fun EmailSettings(){val c=LocalContext.current;var revision by remember{mutableIntStateOf(0)};var address by remember{mutableStateOf("")};var error by remember{mutableStateOf(false)};val entries=remember(revision){EmailMemory.entries(c)};StudioCard{Text("Email personali",Modifier.padding(12.dp),style=MaterialTheme.typography.titleMedium);Toggle("Impara indirizzi ripetuti","email_learning",true,"Suggerimenti locali dopo almeno due utilizzi. Esclusi i campi privati e password.");OutlinedTextField(address,{address=it;error=false},label={Text("Aggiungi un indirizzo")},singleLine=true,isError=error,modifier=Modifier.fillMaxWidth().padding(12.dp));TextButton(onClick={if(EmailMemory.add(c,address.trim())){address="";revision++}else error=true}){Text("Salva email")};entries.keys.forEach{email->Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){Text(email,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall);TextButton(onClick={EmailMemory.forget(c,email);revision++}){Text("Elimina")}}}}}
+ 
+-@Composable private fun EmojiSizePreview(){val c=LocalContext.current;val p=c.prefs();var size by remember{mutableIntStateOf((p.getFloat(Settings.PREF_EMOJI_FONT_SCALE,.8f)*100).toInt())};DisposableEffect(p){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k==Settings.PREF_EMOJI_FONT_SCALE)size=(p.getFloat(Settings.PREF_EMOJI_FONT_SCALE,.8f)*100).toInt()};p.registerOnSharedPreferenceChangeListener(listener);onDispose{p.unregisterOnSharedPreferenceChangeListener(listener)}};Text("Anteprima emoji",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge);Row(Modifier.fillMaxWidth().height(56.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){listOf("😀","🥰","😎","👍","🎉","❤️").forEach{Text(it,fontSize=(32*size/100f).sp)}}}
+ 
+-@Composable private fun EmojiSizeControl(){val p=LocalContext.current.prefs();var size by remember{mutableFloatStateOf(p.getFloat(Settings.PREF_EMOJI_FONT_SCALE,.8f)*100)};Column(Modifier.padding(12.dp)){Text("Dimensione emoji · ${size.toInt()}%");PrecisionSlider(size,{size=it;p.edit().putFloat(Settings.PREF_EMOJI_FONT_SCALE,it/100).apply()},valueRange=60f..100f)}}
+ 
+ @Composable private fun FloatingSizeControl(){val c=LocalContext.current;val p=c.prefs();var width by remember{mutableFloatStateOf(KeyAntPrefs.number(c,"floating_width",320).toFloat())};StudioCard{Text("Modalità mobile · ${width.toInt()} dp",Modifier.padding(12.dp));BoxWithConstraints(Modifier.fillMaxWidth()){AndroidView(factory={KeyboardLayoutPreview(it)},update={it.floatingWidth(width.toInt())},modifier=Modifier.width(minOf(maxWidth,width.dp)).align(Alignment.Center))};PrecisionSlider(width,{width=it;p.edit().putInt("ka_floating_width",it.toInt()).apply()},valueRange=280f..420f,modifier=Modifier.padding(horizontal=12.dp))}}
+ 
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt
+index d5001b3fd02c195975dbcff2618e32a6918ecb07..196c4678e35dc463449379f9f5ee7b939c003f51 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioControls.kt
+@@ -27,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
+  FilledTonalButton(onClick=onClick,shape=RoundedCornerShape(16.dp),contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) {StudioIcon(icon);Spacer(Modifier.width(8.dp));Text(label)}
+ }
+ @Composable internal fun OptionSample(key:String,id:String){
++ if(key=="emoji_layout"||key=="emoji_grid"){EmojiSample748(key,id);return}
+  if(key=="background_preset707"){
+   key(id){AndroidView(factory={BackgroundTile741(it,id)},modifier=Modifier.size(70.dp,42.dp))}
+   Spacer(Modifier.width(10.dp));return
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt b/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
+index 7884375565339e0b5729998f885d238a4a1b81a3..89f825e803f8f50a63c8ebdb00310a5b3a37a990 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioControls697.kt
+@@ -31,7 +31,28 @@ import kotlin.math.roundToInt
+ import kotlinx.coroutines.launch
+ 
+ /** Bounds in the row's coordinates. The highlight travels with the contents during a swipe. */
++@Composable internal fun CatalogButton748(symbol:String){
++ Box(Modifier.size(37.dp).lensSurface717(),contentAlignment=Alignment.Center){
++  StudioMark748(symbol,MaterialTheme.colorScheme.onSurface,if(symbol=="categories")19 else 17)
++ }
++}
++internal fun categorySymbol748(id:String)=when(id){
++ ThemeUsage.FAVORITES -> "heart"
++ ThemeUsage.FREQUENT -> "clock"
++ "Stile Apple","Vetro inciso","Vetri colorati","Plastica traslucida" -> "glass"
++ "Animati","Speciali","Meccaniche" -> "motion"
++ "Serie TV","Serie e anime","Disegno","Tasti illustrati","Anime e nerd" -> "screenshot"
++ "Tutti","Essenziali" -> "categories"
++ "Sfumature","Basi luminose","Showroom","Smalto · Satinato","Satin" -> "spark"
++ else -> "layers"
++}
++@Composable internal fun CatalogTabs748(selected:String,items:List<Pair<String,String>>,choose:(String)->Unit){
++ StudioRail748(selected,items,true,choose)
++}
+ @Composable internal fun StudioTabs697(selected:String,items:List<Pair<String,String>>,choose:(String)->Unit){
++ StudioRail748(selected,items,false,choose)
++}
++@Composable private fun StudioRail748(selected:String,items:List<Pair<String,String>>,catalog:Boolean,choose:(String)->Unit){
+  val scroll=rememberScrollState()
+  val bounds=remember(items){mutableStateMapOf<String,Pair<Int,Int>>()}
+  val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
+@@ -82,7 +103,11 @@ import kotlinx.coroutines.launch
+    val start=Offset(left.value,4.dp.toPx())
+    val rect=Size(w,h)
+    val r=CornerRadius(h/2)
+-   val base=if(dark)Color(0xff174776) else Color(0xffcbe6ff)
++   val base=if(catalog) (if(dark)Color(0xff3b4759) else Color(0xffedf6ff))
++            else if(dark)Color(0xff174776) else Color(0xffcbe6ff)
++   if(catalog){
++    drawRoundRect(Color.Black.copy(alpha=if(dark).24f else .08f),start+Offset(0f,2.dp.toPx()),rect,r)
++   }
+    drawRoundRect(Brush.verticalGradient(listOf(lerp(base,Color.White,.12f),base,lerp(base,tint,.2f))),start,rect,r)
+    drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(alpha=.77f),tint.copy(alpha=.42f),Color.White.copy(alpha=.36f)),start,start+Offset(w,h)),start,rect,r,style=Stroke(.85.dp.toPx()))
+   }.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+@@ -97,7 +122,13 @@ import kotlinx.coroutines.launch
+      bounds[id]=(it.positionInParent().x.roundToInt()) to it.size.width
+     }.heightIn(min=48.dp).clip(shape).selectable(active,interactionSource=press,indication=null,role=Role.Tab){if(!active)choose(id)}
+      .padding(horizontal=15.dp,vertical=8.dp),contentAlignment=Alignment.Center){
+-     Text(label,Modifier.graphicsLayer{scaleX=scale;scaleY=scale},style=MaterialTheme.typography.labelLarge,color=ink,maxLines=1)
++     Row(Modifier.graphicsLayer{scaleX=scale;scaleY=scale},verticalAlignment=Alignment.CenterVertically){
++      if(catalog){
++       StudioMark748(categorySymbol748(id),if(active && dark)Color(0xffb3ddff) else palette.onSurfaceVariant,17)
++       Spacer(Modifier.width(6.dp))
++      }
++      Text(label,style=MaterialTheme.typography.labelLarge,color=ink,maxLines=1)
++     }
+     }
+    }}
+    Spacer(Modifier.width(4.dp))
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/StudioSymbols748.java b/app/src/main/java/helium314/keyboard/keyforma/StudioSymbols748.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..60cc4165c46ef34078d42e38c72867d6e6e9536c
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyforma/StudioSymbols748.java
+@@ -0,0 +1,75 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyforma;
++
++import android.graphics.*;
++import androidx.core.graphics.PathParser;
++
++/** Original 24-unit drawings. Rasterized by the toolbar icon cache at display density. */
++final class StudioSymbols748 {
++    private static void stroke(Canvas c,Paint p,String d){
++        c.drawPath(PathParser.createPathFromPathData(d),p);
++    }
++    private static void dot(Canvas c,Paint p,float x,float y,float r){
++        p.setStyle(Paint.Style.FILL);c.drawCircle(x,y,r,p);p.setStyle(Paint.Style.STROKE);
++    }
++    static boolean draw(Canvas c,Rect bounds,String id,Paint p,Path unused){
++        int checkpoint=c.save();
++        c.translate(bounds.left,bounds.top);c.scale(bounds.width()/24f,bounds.height()/24f);
++        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.72f);p.setStrokeCap(Paint.Cap.ROUND);
++        p.setStrokeJoin(Paint.Join.ROUND);p.setPathEffect(null);
++        try {
++            switch(id){
++                case "emoji","emojif" -> {
++                    c.drawCircle(11.25f,12.7f,8.65f,p);
++                    dot(c,p,8.2f,11.1f,1.05f);dot(c,p,14.3f,11.1f,1.05f);
++                    stroke(c,p,"M7.4,14.8 C9.1,17.8 13.4,17.8 15.1,14.8");
++                    if(id.equals("emojif")){c.drawLine(18,3.8f,22,3.8f,p);c.drawLine(20,1.8f,20,5.8f,p);}
++                }
++                case "ai" -> {
++                    stroke(c,p,"M3.3,18.3 L14.3,7.3 Q15.4,6.2 16.5,7.3 L17,7.8 Q18.1,8.9 17,10 L6,21 Q5,22 4,21 L3.3,20.3 Q2.3,19.3 3.3,18.3 Z M12.5,9.1 L15.2,11.8");
++                    p.setStyle(Paint.Style.FILL);
++                    stroke(c,p,"M7,2 Q7.4,6 11,6.5 Q7.4,7 7,11 Q6.5,7 3,6.5 Q6.5,6 7,2 M19.7,12.7 Q20,16 23,16.3 Q20,16.6 19.7,20 Q19.3,16.6 16.5,16.3 Q19.3,16 19.7,12.7 M17.6,0 Q18,2.4 20,2.8 Q18,3 17.6,5.4 Q17.2,3 15.2,2.8 Q17.2,2.4 17.6,0");
++                }
++                case "translate" -> {
++                    p.setStrokeWidth(1.55f);
++                    stroke(c,p,"M2.1,13 L6,3.1 Q6.3,2.4 6.6,3.1 L10.5,13 M3.7,9.7 L8.8,9.7 M13,10 L22,10 M17.5,7.6 L17.5,10 M20,10 Q19,17.4 12.5,20.9 M14.4,13.2 Q15.7,18 21.8,20.9 M3.6,16.9 Q4,20 8.6,20 M15,3.4 Q19.2,3.4 20.3,6");
++                }
++                case "voice" -> {
++                    c.drawRoundRect(8.7f,1.8f,15.3f,14.8f,3.3f,3.3f,p);
++                    stroke(c,p,"M5,10.6 L5,11.6 C5,20.8 19,20.8 19,11.6 L19,10.6 M12,18.6 L12,22 M8.7,22 L15.3,22");
++                }
++                case "clipboard" -> {
++                    stroke(c,p,"M8,4.6 H6.9 Q4.7,4.6 4.7,7 V19 Q4.7,21.6 7.3,21.6 H16.7 Q19.3,21.6 19.3,19 V7 Q19.3,4.6 17,4.6 H16 M8.3,11 H15.7 M8.3,15.2 H13.7");
++                    c.drawRoundRect(8,2,16,6.5f,2,2,p);
++                }
++                case "copy" -> {
++                    c.drawRoundRect(7.5f,7.4f,20.6f,21.5f,3,3,p);
++                    stroke(c,p,"M4.6,16 Q2.8,15.7 2.8,13.2 V5.4 Q2.8,2.5 5.7,2.5 H13 Q15.8,2.5 16,4.5");
++                }
++                case "screenshot" -> {
++                    stroke(c,p,"M5,6.6 H6.4 C8.4,6.6 7.6,3.6 10,3.6 H14 C16.4,3.6 15.6,6.6 17.6,6.6 H19 Q22,6.6 22,9.7 V17 Q22,20.4 18.6,20.4 H5.4 Q2,20.4 2,17 V9.7 Q2,6.6 5,6.6 Z");
++                    c.drawCircle(12,13,4.1f,p);dot(c,p,18.5f,9.7f,.78f);
++                }
++                case "more" -> { for(int i=0;i<3;i++)dot(c,p,5+i*7,12,1.85f); }
++                case "gif" -> {
++                    c.drawRoundRect(1.4f,4.3f,22.6f,19.7f,4.5f,4.5f,p);
++                    p.setStrokeWidth(1.48f);
++                    stroke(c,p,"M9.3,9.7 C4.3,5.7 2.5,16.5 8.4,15.1 L9.5,14.6 V12.4 H7.7 M12.3,9 V15 M15.5,15 V9 H19 M15.5,11.9 H18.2");
++                }
++                case "search" -> { c.drawCircle(10.3f,10.3f,7.3f,p);c.drawLine(15.7f,15.7f,21,21,p); }
++                case "categories" -> {
++                    for(int i=0;i<4;i++){float x=2.5f+(i%2)*11,y=2.5f+(i/2)*11;c.drawRoundRect(x,y,x+8,y+8,2.6f,2.6f,p);}
++                }
++                case "chevron" -> stroke(c,p,"M14.7,5 L7.8,12 L14.7,19");
++                case "spark" -> stroke(c,p,"M10,3 Q11,11 18,13 Q11,14 10,22 Q9,14 2,13 Q9,11 10,3 Z M19,2 V8 M16,5 H22");
++                case "heart" -> stroke(c,p,"M12,21 C-7,9 6,-2 12,7 C18,-2 31,9 12,21 Z");
++                case "clock" -> {c.drawCircle(12,12,9.2f,p);stroke(c,p,"M12,6.5 V12 L16,14.3");}
++                case "glass" -> stroke(c,p,"M12,2 C10,5 5,10 5,14 A7,7 0,0 0,19 14 C19,10 14,5 12,2 Z M8.4,14 Q8.7,17.2 11.6,17.5");
++                case "layers" -> stroke(c,p,"M2,8 L12,2.8 L22,8 L12,13.2 Z M2,12.6 L12,17.7 L22,12.6 M2,17 L12,22 L22,17");
++                case "motion" -> stroke(c,p,"M2,12 V13 M6,8 V17 M10,3 V21 M14,7 V18 M18,9 V15 M22,11 V13");
++                default -> {return false;}
++            }
++            return true;
++        } finally { c.restoreToCount(checkpoint); }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ThemeCollection665.kt b/app/src/main/java/helium314/keyboard/keyforma/ThemeCollection665.kt
+index 12df987f798115e23301e54742aef4210084dd1f..07906bd9c531d335ccc9f162f04ac4dd0dc957ff 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ThemeCollection665.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/ThemeCollection665.kt
+@@ -13,8 +13,8 @@ import androidx.compose.ui.viewinterop.AndroidView
+   val groups=listOf(ThemeUsage.FAVORITES,ThemeUsage.FREQUENT)+ThemeCatalog.COLLECTIONS.toList()
+   LazyColumn(Modifier.fillMaxWidth().heightIn(max=520.dp)){
+    items(groups.size){index->val name=groups[index];val id=ThemeCatalog.IDS.firstOrNull{ThemeCatalog.collection(it)==name}
+-    Surface(onClick={select(name)},color=if(name==current)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+-     if(id!=null)key(id){AndroidView(factory={CapPreview(it,ThemeCatalog.effectiveDark(id,dark),id).gallery().passive()},modifier=Modifier.width(90.dp).height(48.dp))}else Text(if(name==ThemeUsage.FAVORITES)"★" else "↻",modifier=Modifier.width(90.dp))
++    Surface(onClick={select(name)},modifier=Modifier.padding(horizontal=12.dp,vertical=3.dp).lensSurface717(),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),color=if(name==current)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
++     if(id!=null)key(id){AndroidView(factory={CapPreview(it,ThemeCatalog.effectiveDark(id,dark),id).gallery().passive()},modifier=Modifier.width(90.dp).height(48.dp))}else Box(Modifier.width(90.dp),contentAlignment=Alignment.Center){StudioMark748(categorySymbol748(name),accent717(),24)}
+      Text(name,modifier=Modifier.weight(1f).padding(start=16.dp));RadioButton(name==current,null)
+     }}
+    }
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarGlyphs.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarGlyphs.java
+index f1d1af486d74bc59fbe56fe45f117ae781803898..333eb6d52d07d49702353b8e05f98ae0aa1b6d9b 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarGlyphs.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarGlyphs.java
+@@ -6,7 +6,7 @@ final class ToolbarGlyphs extends Drawable {
+  private final String type,style;private final int size;private final Paint p=new Paint(3);private final Path path=new Path();private final ToolbarIcon fallback;
+  ToolbarGlyphs(String type,int color,int size,String style){this.type=type;this.style=style;this.size=size;p.setColor(color);fallback=new ToolbarIcon(type,color,size,"filo718".equals(style));}
+  public int getIntrinsicWidth(){return size;}public int getIntrinsicHeight(){return size;}
+- public void draw(Canvas c){if(style.equals("filo718")||style.equals("standard")||style.equals("pixel")){fallback.setBounds(getBounds());fallback.draw(c);return;}c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);boolean solid=style.equals("silkscreen"),rounded=style.equals("rounded"),thin=style.equals("engraved")||style.equals("duoline");if(style.equals("orbit")){c.translate(3,3);c.scale(.75f,.75f);}p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(thin?.95f:style.equals("technical")?1.25f:solid?3.1f:rounded?2.7f:2);p.setStrokeCap((solid||rounded)?Paint.Cap.ROUND:Paint.Cap.SQUARE);p.setStrokeJoin((solid||rounded)?Paint.Join.ROUND:Paint.Join.MITER);
++ public void draw(Canvas c){if(style.equals("soft748") && StudioSymbols748.draw(c,getBounds(),type,p,path))return;if(style.equals("soft748")||style.equals("filo718")||style.equals("standard")||style.equals("pixel")){fallback.setBounds(getBounds());fallback.draw(c);return;}c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);boolean solid=style.equals("silkscreen"),rounded=style.equals("rounded"),thin=style.equals("engraved")||style.equals("duoline");if(style.equals("orbit")){c.translate(3,3);c.scale(.75f,.75f);}p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(thin?.95f:style.equals("technical")?1.25f:solid?3.1f:rounded?2.7f:2);p.setStrokeCap((solid||rounded)?Paint.Cap.ROUND:Paint.Cap.SQUARE);p.setStrokeJoin((solid||rounded)?Paint.Join.ROUND:Paint.Join.MITER);
+  if(style.equals("stencil"))p.setPathEffect(new DashPathEffect(new float[]{7,2},1));if(style.equals("terminal"))p.setPathEffect(new DashPathEffect(new float[]{2.5f,1},0));
+  switch(type){
+  case "voice":c.drawRoundRect(8,2,16,15,1,1,p);for(int y=5;y<13;y+=3)c.drawLine(10,y,14,y,p);c.drawLine(5,9,5,16,p);c.drawLine(5,16,12,20,p);c.drawLine(12,20,19,16,p);c.drawLine(19,16,19,9,p);c.drawLine(12,20,12,23,p);break;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+index f811b8098a64107764f0ede6764c0f22e2e8a562..a95d817932d7ca02a12d64da4750c67ed7a7172d 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarLook.java
+@@ -35,7 +35,8 @@ public final class ToolbarLook {
+   id=stock?"current":cap?"cap_"+profile:requested.equals("current")?(Companion660.supports(base)?base:(SatinCaps.supports(base)||QuietGlass650.supports(base)||MaterialStudio651.supports(base))?"plain":base.equals("ps30")?"ps30":StudioMaterials644.optical(base)?"luma":XboxAnniversary.active(c)?"xbox_led":requested):requested;
+   material=cap?profile:Companion660.supports(id)?id:"";showSurface=!stock&&(coordinate?!(draftPolicy?design.optBoolean("toolbar_theme_icons_only",false):ToolbarCoordination693.iconsOnly(c,design)):Original743.bool(c,"toolbar_key_outline",true));
+   synth=cap&&SpecialCaps720.synth(MakeKeyAnt.base(profile));
+-  String defaultGlyph=KoiPond.ID.equals(MakeKeyAnt.base(material))?"rounded":!material.isEmpty()?Companion660.glyph(id):switch(id){case "filo718"->"filo718";case "plain"->"standard";case "himym647"->"rounded";case "lost647"->"terminal";case "chuck647"->"technical";case "karasuno647"->"stencil";case "ps30"->"silkscreen";case "luma"->"technical";case "perk"->"rounded";case "manhattan","scranton"->"engraved";case "hatch"->"terminal";case "intersect"->"technical";case "prism"->"duoline";case "ivory"->"rounded";case "terminal"->"terminal";case "copper"->"engraved";case "orbit"->"orbit";case "stencil"->"stencil";case "duoline"->"duoline";case "mechanical"->"mechanical";case "silkscreen"->"silkscreen";case "pixel"->"pixel";case "blueprint"->"technical";default->"standard";};String requestedGlyph=choice(c,"toolbar_glyph","preset",key,value);glyphStyle=stock?"standard":requestedGlyph.equals("preset")?defaultGlyph:requestedGlyph;
++  boolean apple=!material.isEmpty() && "Stile Apple".equals(ThemeCatalog.collection(MakeKeyAnt.base(material)));
++  String defaultGlyph=apple?"soft748":KoiPond.ID.equals(MakeKeyAnt.base(material))?"rounded":!material.isEmpty()?Companion660.glyph(id):switch(id){case "filo718"->"filo718";case "plain"->"standard";case "himym647"->"rounded";case "lost647"->"terminal";case "chuck647"->"technical";case "karasuno647"->"stencil";case "ps30"->"silkscreen";case "luma"->"technical";case "perk"->"rounded";case "manhattan","scranton"->"engraved";case "hatch"->"terminal";case "intersect"->"technical";case "prism"->"duoline";case "ivory"->"rounded";case "terminal"->"terminal";case "copper"->"engraved";case "orbit"->"orbit";case "stencil"->"stencil";case "duoline"->"duoline";case "mechanical"->"mechanical";case "silkscreen"->"silkscreen";case "pixel"->"pixel";case "blueprint"->"technical";default->"standard";};String requestedGlyph=choice(c,"toolbar_glyph","preset",key,value);glyphStyle=stock?"standard":requestedGlyph.equals("preset")?defaultGlyph:requestedGlyph;
+   String selectedFinish=choice(c,"toolbar_finish","flat",key,value);
+   finish=selectedFinish.equals("flat")?((!material.isEmpty()&&Companion660.luminous(id))?"led":(id.equals("prism")||id.equals("intersect"))?"led":id.equals("xbox_led")?"led":id.equals("xbox_backlit")?"backlit":(id.equals("mechanical")||id.equals("copper"))?"emboss":"flat"):selectedFinish;
+   enabled=allowed&&!id.equals("current");
+@@ -63,7 +64,14 @@ public final class ToolbarLook {
+   int opacity=OpaqueMode660.enabled(c)?255:Math.max(15,Math.min(100,Original743.number(c,"toolbar_opacity",100)))*255/100;if(!look.enabled){if(opacity==255)return new ToolbarIcon(type,ink,size);String plainKey="plain:"+type+":"+ink+":"+size+":"+c.getResources().getDisplayMetrics().densityDpi;Bitmap plain=ICONS.get(plainKey);if(plain==null){plain=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Drawable glyph=new ToolbarIcon(type,ink,size);glyph.setBounds(0,0,size,size);glyph.draw(new Canvas(plain));plain.setDensity(c.getResources().getDisplayMetrics().densityDpi);ICONS.put(plainKey,plain);}Drawable glyph=new BitmapDrawable(c.getResources(),plain);glyph.setAlpha(opacity);return glyph;}
+   int psColor=PlayPalette645.color(PlayPalette645.iconIndex(c,type));
+   String materialFingerprint=look.material.isEmpty()?"":ThemeCatalog.face(look.material,look.materialDark,0)+":"+ThemeCatalog.ink(look.material,look.materialDark,0)+":"+ThemeCatalog.background(look.material,look.materialDark);
+-  String key=materialFingerprint+":"+psColor+":"+type+":"+ink+":"+size+":"+c.getResources().getDisplayMetrics().densityDpi+":"+look.id+":"+look.materialDark+":"+look.skin+":"+look.showSurface+":"+look.accent+":"+look.secondary+":"+look.strength+":"+look.shadowStrength+":"+look.glow+":"+look.shadow+":"+look.finish+":"+look.glyphStyle;Bitmap cached=ICONS.get(key);if(cached!=null){Drawable out=new BitmapDrawable(c.getResources(),cached);out.setAlpha(opacity);return out;}
++  // The Ghiaccio key color is light, but only a fraction of it reaches the dark rail.
++  int plateAlpha=255;
++  if("soft748".equals(look.glyphStyle)&&look.showSurface&&!"outline".equals(look.skin)){
++   plateAlpha=LiquidMaterial.surfaceCap(look.material,look.materialDark);
++   if(LiquidMaterial.family(look.material))
++    plateAlpha=plateAlpha*LiquidMaterial.opacity(look.material,"normal")/100;
++  }
++  String key=plateAlpha+":"+materialFingerprint+":"+psColor+":"+type+":"+ink+":"+size+":"+c.getResources().getDisplayMetrics().densityDpi+":"+look.id+":"+look.materialDark+":"+look.skin+":"+look.showSurface+":"+look.accent+":"+look.secondary+":"+look.strength+":"+look.shadowStrength+":"+look.glow+":"+look.shadow+":"+look.finish+":"+look.glyphStyle;Bitmap cached=ICONS.get(key);if(cached!=null){Drawable out=new BitmapDrawable(c.getResources(),cached);out.setAlpha(opacity);return out;}
+   float d=c.getResources().getDisplayMetrics().density;boolean led=look.finish.equals("led")||look.finish.equals("backlit");int pad=Math.round((led?8:6)*d),extent=size+2*pad;
+   Bitmap mask=Bitmap.createBitmap(extent,extent,Bitmap.Config.ARGB_8888);Canvas mc=new Canvas(mask);
+   Drawable glyph=new ToolbarGlyphs(type,Color.WHITE,size,look.glyphStyle);glyph.setBounds(pad,pad,pad+size,pad+size);glyph.draw(mc);
+@@ -89,6 +97,15 @@ public final class ToolbarLook {
+    int contrastInk=KeyColorOverrides.ink(background);
+    for(int step=0;step<8&&androidx.core.graphics.ColorUtils.calculateContrast(color,background)<3;step++)color=ToolSurface.mix(color,contrastInk,.18f);
+   }
++  if("soft748".equals(look.glyphStyle)){
++   int background=ThemeCatalog.background(look.material,look.materialDark)|0xff000000;
++   if(look.showSurface && !"outline".equals(look.skin))
++    background=androidx.core.graphics.ColorUtils.compositeColors(
++       androidx.core.graphics.ColorUtils.setAlphaComponent(ThemeCatalog.face(look.material,look.materialDark,0),plateAlpha),background);
++   int strong=KeyColorOverrides.ink(background);
++   color=androidx.core.graphics.ColorUtils.blendARGB(color|0xff000000,strong,.32f);
++   if(androidx.core.graphics.ColorUtils.calculateContrast(color,background)<4.5)color=strong;
++  }
+   if(look.synth){
+    color=!look.showSurface||look.skin.equals("outline")?ink:
+       look.skin.equals("material")?(look.materialDark?0xfff8f4ec:0xff242223):color;
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/ToolbarPicker647.kt b/app/src/main/java/helium314/keyboard/keyforma/ToolbarPicker647.kt
+index abb86bacb711da9af9544d335238bbea1d44a113..02fca4a13f0cddce8de6fe1a5be15cc2763d90bf 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/ToolbarPicker647.kt
++++ b/app/src/main/java/helium314/keyboard/keyforma/ToolbarPicker647.kt
+@@ -19,11 +19,10 @@ import androidx.compose.ui.semantics.*
+    item(span={GridItemSpan(maxLineSpan)}){Column {
+   Text("Tema corrente segue la tastiera. Gli altri stili restano fissi.",style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(horizontal=24.dp))
+   Toggle("Contorno e superficie dei pulsanti","toolbar_key_outline",true,"Disattiva per vedere soltanto le icone tematizzate.")
+-  Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+-   (listOf("Tutti","Abbinati alla tastiera","Essenziali","Console","Serie e anime","Materiali")+items.map{toolbarGroup647(it.first)}).distinct().forEach{g->FilterChip(group==g,{group=g},label={Text(g)},modifier=Modifier.semantics{contentDescription="Filtra temi barra: $g"})}
+-  }
++  val groups=(listOf("Tutti","Abbinati alla tastiera","Essenziali","Stile Apple","Console","Serie e anime","Materiali")+items.map{toolbarGroup647(it.first)}).distinct()
++  CatalogTabs748(group,groups.map{it to it}){group=it}
+    }}
+-   items(shown,key={it.first}){(id,title)->Surface(onClick={choose(id);close()},modifier=Modifier.semantics{selected=id==value;contentDescription="Tema barra: $title"},shape=RoundedCornerShape(18.dp),color=if(value==id)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,border=BorderStroke(1.dp,if(value==id)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)){
++   items(shown,key={it.first}){(id,title)->Surface(onClick={choose(id);close()},modifier=Modifier.animateItem().semantics{selected=id==value;contentDescription="Tema barra: $title"},shape=RoundedCornerShape(18.dp),color=if(value==id)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,border=BorderStroke(1.dp,if(value==id)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)){
+     Column(Modifier.lensSurface717().padding(10.dp)){
+      key(id){AndroidView(factory={ToolbarSampleView(it,false).apply{choice("toolbar_look",if(id=="inherit")"current" else id)}},modifier=Modifier.fillMaxWidth().height(76.dp))}
+      Text(title,style=MaterialTheme.typography.titleSmall,modifier=Modifier.padding(top=8.dp));Text(if(id==value)"Selezionato" else if(id=="plain")"Nessun riquadro · contrasto del tema" else toolbarGroup647(id),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+diff --git a/app/src/main/java/helium314/keyboard/latin/settings/Settings.java b/app/src/main/java/helium314/keyboard/latin/settings/Settings.java
+index d52ddf2263ad7cd862e87dfa38760a12cb066328..3bcf1550392e54bc3fb7bd1b0814444e1a11260d 100644
+--- a/app/src/main/java/helium314/keyboard/latin/settings/Settings.java
++++ b/app/src/main/java/helium314/keyboard/latin/settings/Settings.java
+@@ -255,6 +255,10 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
+             mSettingsValuesLock.unlock();
+         }
+         if("ka_front_punctuation".equals(key)||"ka_front_left_key".equals(key)||PREF_SHOW_HINTS.equals(key)||"ka_comma_ink".equals(key)||"ka_comma_ink_color".equals(key)||"ka_wide_extra_symbols".equals(key)||"ka_comma_match_color".equals(key)||"ka_comma_labels".equals(key)||"ka_comma_icon_size".equals(key)||"ka_comma_label_size".equals(key)||"ka_comma_shortcuts".equals(key)||"ka_toolbar".equals(key)||"ka_toolbar_more".equals(key)){helium314.keyboard.keyboard.KeyboardLayoutSet.onKeyboardThemeChanged();helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload();}
++        if ("ka_emoji_grid".equals(key) || "ka_emoji_layout".equals(key) || PREF_EMOJI_FONT_SCALE.equals(key)) {
++            helium314.keyboard.keyboard.KeyboardLayoutSet.onKeyboardThemeChanged();
++            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload();
++        }
+         if(key!=null&&key.startsWith("ka_key_color_"))helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload();
+         if ("ka_magic_ball".equals(key) || "ka_balanced_caps".equals(key) || "ka_floating".equals(key) || "ka_floating_width".equals(key)) helium314.keyboard.keyboard.KeyboardLayoutSet.onKeyboardThemeChanged();
+         if ((key != null && (key.startsWith("ka_liquid_")||key.startsWith("ka_background_"))) || "ka_force_opaque".equals(key) || "ka_xbox25_surface_opacity".equals(key) || "ka_unified_transparency".equals(key) || "ka_unified_opacity".equals(key) || "ka_navigation_override_opacity".equals(key) || "ka_translucent_surface".equals(key) || "ka_surface_opacity".equals(key) || "ka_transparent_surround".equals(key)) helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload();
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java b/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
+index a778e3a88bd5e8b88877cfc740123e7bcb950ed5..40556655970703905a304c77613112e89e2468b5 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
+@@ -34,6 +34,52 @@ public class AnimatedThemes738Test {
+         engine.draw(new Canvas(b),640,320,id,dark,true,now);
+         return b;
+     }
++    @Test public void emojiLayoutAndSizeAreIndependent(){
++        assertFalse(EmojiPanel748.dock(c));
++        assertEquals(0,EmojiPanel748.grid(c));
++        p.edit().putString("ka_emoji_layout","ios").putFloat(Settings.PREF_EMOJI_FONT_SCALE,.9f).apply();
++        assertTrue(EmojiPanel748.dock(c));
++        assertEquals(8,EmojiPanel748.grid(c));
++        for(String mode:new String[]{"large","eight","regular","dense"}){
++            p.edit().putString("ka_emoji_grid",mode).apply();
++            int requested=EmojiPanel748.grid(c);
++            assertTrue(requested>=7&&requested<=12);
++            for(float density:new float[]{1f,1.5f,2.625f,3.5f}){
++                for(int w=1;w<=2304;w+=7){
++                    int actual=EmojiPanel748.fit(requested,w,density);
++                    assertTrue(actual>0&&actual<=requested);
++                    assertTrue(actual==1||actual*28*density<=w);
++                }
++            }
++        }
++        assertEquals(.9f,p.getFloat(Settings.PREF_EMOJI_FONT_SCALE,0),0);
++        assertEquals(8,EmojiPanel748.columns("eight",false));
++        assertEquals(12,EmojiPanel748.columns("dense",true));
++    }
++    @Test public void emojiSearchContrast(){
++        java.util.Random random=new java.util.Random(748);
++        for(int i=0;i<2048;i++){
++            int bg=i<256?Color.rgb(i,i,i):random.nextInt();
++            EmojiPanel748 colors=new EmojiPanel748(bg,random.nextInt(),random.nextInt());
++            for(int surface:new int[]{colors.base,colors.field}){
++                assertEquals(255,Color.alpha(surface));
++                for(int text:new int[]{colors.ink,colors.muted,colors.selected})
++                    assertTrue(androidx.core.graphics.ColorUtils.calculateContrast(text,surface)>=4.5);
++            }
++        }
++    }
++    @Test public void appleIconsRespectExplicitOverride(){
++        theme("glass",true);
++        int count=0;
++        for(String id:ThemeCatalog.IDS){
++            if(!"Stile Apple".equals(ThemeCatalog.collection(id)))continue;
++            assertEquals(id,"soft748",new ToolbarLook(c,true,"toolbar_look","cap_"+id).glyphStyle);
++            count++;
++        }
++        assertTrue(count>=2);
++        p.edit().putString("ka_toolbar_glyph","pixel").apply();
++        assertEquals("pixel",new ToolbarLook(c,true,"toolbar_look","cap_glass").glyphStyle);
++    }
+     @Test public void actualGalleryAndModes() throws Exception {
+         int count=0;
+         for(String id:ThemeCatalog.IDS){

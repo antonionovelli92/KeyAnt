@@ -1,3 +1,15 @@
+# KeyAnt 0.7.48
+
+**[Scarica KeyAnt 0.7.48 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.48/KeyAnt-0.7.48.apk)**
+
+**Emoji e GIF.** In Gesti e strumenti → Emoji e GIF puoi scegliere la vista Classica o Stile iOS. La seconda mette in alto la ricerca e il pulsante GIF. In basso trovi ABC, le categorie scorrevoli e Cancella. La vista Classica resta predefinita.
+
+**Griglia e dimensione.** Automatica mantiene la disposizione classica oppure propone 8 colonne per 4 righe in Stile iOS. Puoi scegliere 7, 8, 10 o 12 colonne e regolare la dimensione dal 60% al 100%. L’anteprima segue le scelte. Quando lo spazio è ridotto, le colonne si adattano. Ricerca e risultati condividono il fondo del pannello. Le faccine di testo hanno celle più larghe. L’inserimento avviene al rilascio del dito, così una cancellazione immediata segue l’ordine dei tocchi.
+
+**Aspetto.** Nuove icone per la famiglia Stile Apple, con contrasto calcolato sul colore del pulsante e sulla sua trasparenza. Il catalogo della tastiera e quello della barra condividono il selettore animato delle categorie. Le personalizzazioni esplicite delle icone restano attive.
+
+Si installa sopra la 0.7.47. [Verifiche e continuità](docs/CONTINUITA-0.7.48.md) · [Test](docs/TEST-0.7.48.json) · [Firma e integrità](releases/KeyAnt-0.7.48.json) · [Patch](patches/KeyAnt-0.7.48-da-0.7.47.patch)
+
 # KeyAnt 0.7.47
 
 **[Scarica KeyAnt 0.7.47 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.47/KeyAnt-0.7.47.apk)**
