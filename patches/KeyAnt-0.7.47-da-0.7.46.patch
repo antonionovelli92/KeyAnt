@@ -1,0 +1,345 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 5f97101d150397c2e4cb3886ad1fdf4fbd711d61..edf50fbad5dc0d8577c4bc417325f95151646565 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,8 +15,8 @@ android {
+         applicationId = "it.keyant.keyboard"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 173
+-        versionName = "0.7.46"
++        versionCode = 174
++        versionName = "0.7.47"
+         if (!providers.gradleProperty("keyantNativePrebuiltDir").isPresent) externalNativeBuild { ndkBuild { arguments += listOf("-j2") } }
+         ndk {
+             abiFilters.clear()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+index 4ce26115838a1c3e865a44fff73a802726497692..dec72200b1dfdc3af3c6d36f4cc73b095dfcbdc1 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java
+@@ -131,13 +131,14 @@ public class KeyboardView extends View {
+     }
+     public void joinPond742(View frame){
+         if(pondFrame742==frame)return;
++        kinetic.motionRate(null,0);
+         pondFrame742=frame;
+         invalidateAllKeys();
+     }
+     public void drawJoinedPond742(View frame,Canvas c,int x,int y,int head){
+         if(pondFrame742!=frame || mKeyboard==null || !usesPond742())return;
+         int w=mKeyboard.mOccupiedWidth,h=mKeyboard.mOccupiedHeight;
+-        long now=android.os.SystemClock.uptimeMillis();
++        long now=kinetic.pondTime(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+         int checkpoint=c.save();
+         c.translate(x,y);
+         if(kineticClip && !splitMotion.active(now)){
+@@ -148,12 +149,13 @@ public class KeyboardView extends View {
+         boolean moving=kinetic.drawPond742(c,w,h,head,kineticDark,
+             helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext()),now);
+         c.restoreToCount(checkpoint);
++        kinetic.motionRate(moving && c.isHardwareAccelerated()?frame:null,now);
+         if(moving)frame.postInvalidateOnAnimation();
+     }
+     // Ripples outlive key travel. Keep the caps' display list until a cap actually changes.
+     public void drawPondRipples743(View frame,Canvas c,int x,int y){
+         if(pondFrame742!=frame || mKeyboard==null || !usesPond742())return;
+-        long now=android.os.SystemClock.uptimeMillis();
++        long now=kinetic.pondTime(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+         if(!kinetic.wake742(now))return;
+         int checkpoint=c.save();
+         c.translate(x,y);
+@@ -516,11 +518,15 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+             }
+             // Reactive artwork is one bounded layer behind the actual caps.
+             boolean joined=pondFrame742!=null && usesPond742();
++            long sceneTime=kineticScene && !joined && usesPond742()
++                    ? kinetic.pondTime(android.view.animation.AnimationUtils.currentAnimationTimeMillis()) : frameTime;
+             if(kineticScene && !joined){
+                 canvas.save();canvas.translate(getPaddingLeft(),getPaddingTop());
+                 // Use the same uninterrupted deck for the scene and the wave crests.
+                 if (kineticClip && !layoutMoving) canvas.clipPath(kineticFootprint);
+-                animateCaps|=kinetic.draw(canvas,keyboard.mOccupiedWidth,keyboard.mOccupiedHeight,kineticProfile,kineticDark,helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext()),frameTime);canvas.restore();
++                boolean sceneMoving=kinetic.draw(canvas,keyboard.mOccupiedWidth,keyboard.mOccupiedHeight,kineticProfile,kineticDark,helium314.keyboard.keyforma.AnimatedThemes.enabled(getContext()),sceneTime);canvas.restore();
++                kinetic.motionRate(sceneMoving && isHardwareAccelerated ? this : null,sceneTime);
++                animateCaps|=sceneMoving;
+             }
+             // Draw all keys.
+             for (final Key key : keyboard.getSortedKeys()) {
+@@ -531,7 +537,7 @@ if(mKeyboard!=null){float px=x-getPaddingLeft(),py=y-getPaddingTop();for(Key key
+                 canvas.translate(getPaddingLeft(),getPaddingTop());
+                 if (kineticClip && !layoutMoving) canvas.clipPath(kineticFootprint);
+                 kinetic.surface(canvas,keyboard.mOccupiedWidth,keyboard.mOccupiedHeight,
+-                        kineticProfile,kineticDark,frameTime);
++                        kineticProfile,kineticDark,sceneTime);
+                 canvas.restore();
+             }
+         } else {
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+index d7d6367a9c9d8daa057b2d87e06f167a42acb3b5..24a4f9509f0d1f5e6995e5625e2c278cb964641e 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/AnimatedThemes.java
+@@ -2,6 +2,7 @@
+ package helium314.keyboard.keyforma;
+ 
+ import android.content.Context;
++import android.view.View;
+ import android.graphics.*;
+ 
+ /** Per-view kinetic artwork. No idle timer, no bitmaps, no shared typing state. */
+@@ -23,6 +24,7 @@ public final class AnimatedThemes {
+  public void tap(long now){tap(-1,-1,now);}
+  public void tap(float x,float y,long now){
+   advance(now);
++  if(pond!=null && (lastTap<0 || now-lastTap>=2600))pond.begin(now);
+   double cadence=lastTap<0?0:Math.min(1,140d/Math.max(40,now-lastTap));
+   speed=Math.min(230,speed+24+cadence*25);
+   lastTap=now;lastX=x;lastY=y;
+@@ -30,14 +32,33 @@ public final class AnimatedThemes {
+  }
+  boolean advance(long now){
+   if(updated<0){updated=now;return false;}
+-  double dt=Math.max(0,now-updated)/1000d;updated=now;
+-  double decay=Math.exp(-2.8*dt);
+-  angle=angle+speed*(1-decay)/2.8;
+-  speed*=decay;if(speed<.35)speed=0;
++  if(now<=updated)return speed>0;
++  double dt=(now-updated)/1000d;updated=now;
++  if(speed==0)return false;
++  // Stop at the same point on the exponential curve at every display rate.
++  double nextSpeed=speed*Math.exp(-2.8*dt);
++  angle+=(speed-Math.max(.35,nextSpeed))/2.8;
++  speed=nextSpeed<=.35?0:nextSpeed;
+   return speed>0;
+  }
+  double velocity(){return speed;}double rotation(){return angle;}
++ // Vote only while the touch wake is visible. Android chooses the actual Hz.
++ // No timer, fixed display mode or extra redraws. Respect an existing explicit vote.
++ private View rateOwner;
++ public void motionRate(View target,long now){
++  if(android.os.Build.VERSION.SDK_INT<35)return;
++  View next=wake742(now)?target:null;
++  if(next==rateOwner)return;
++  if(rateOwner!=null && rateOwner.getRequestedFrameRate()==View.REQUESTED_FRAME_RATE_CATEGORY_HIGH)
++   rateOwner.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
++  rateOwner=null;
++  if(next!=null && Float.isNaN(next.getRequestedFrameRate())){
++   next.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
++   rateOwner=next;
++  }
++ }
+  public void stop(){
++  motionRate(null,0);
+   speed=0;updated=-1;lastTap=-1;
+   java.util.Arrays.fill(times,0);
+   if(pond!=null)pond.rest();
+@@ -63,6 +84,9 @@ public final class AnimatedThemes {
+   c.restoreToCount(save);
+   return active;
+  }
++ // Android locks the animation clock for a traversal. A new input event may
++ // already be newer than that vsync, especially after a delayed frame.
++ public long pondTime(long vsync){return Math.max(vsync,Math.max(lastTap,updated));}
+  public boolean wake742(long now){return lastTap>=0 && now-lastTap<1040;}
+  // The origin remains at the first key. Adding the strip must not scale taps or fish.
+  public boolean drawPond742(Canvas c,float w,float h,float head,boolean dark,boolean enabled,long now){
+diff --git a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+index 65101ee22fcc0c136434c25861501706c8d9c439..325455f805427715aeb92d6832b04b6c5d363524 100644
+--- a/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
++++ b/app/src/main/java/helium314/keyboard/keyforma/KoiPond.java
+@@ -21,6 +21,8 @@ final class KoiPond {
+     private float width,height;
+     private long previous=-1;
+     private int fraction;
++    // Render-only scratch poses. Never feed an interpolated pose back into physics.
++    private final Fish[] sample = {new Fish(0,0,0),new Fish(0,0,0),new Fish(0,0,0)};
+     private final Shader shadow=new RadialGradient(0,0,1,0x99001017,0x00001017,Shader.TileMode.CLAMP);
+     private final Shader sun=new RadialGradient(0,0,1,0x4089ffde,0x0089ffde,Shader.TileMode.CLAMP);
+     private final Shader glint=new RadialGradient(0,0,1,0x99dbfcfa,0x00bceae0,Shader.TileMode.CLAMP);
+@@ -33,6 +35,16 @@ final class KoiPond {
+         Fish(float x,float y,float a){x0=x;y0=y;initial=a;}
+         void reset(float w,float h){x=x0*w;y=y0*h;heading=initial;phase=initial+1.6f;bend=0;yaw=0;}
+         float yaw;
++        void copyPose(Fish f){
++            x=f.x;y=f.y;heading=f.heading;phase=f.phase;bend=f.bend;yaw=f.yaw;
++        }
++        void blendFrom(Fish f,float t){
++            x=f.x+t*(x-f.x);y=f.y+t*(y-f.y);
++            // Both angles are unwrapped by swim().
++            heading=f.heading+t*(heading-f.heading);
++            phase=f.phase+t*(phase-f.phase);
++            bend=f.bend+t*(bend-f.bend);
++        }
+         void swim(float dt,float tx,float ty,float drive,int index){
+             float dx=tx-x,dy=ty-y;
+             float delta=(float)Math.atan2(dy,dx)-heading;
+@@ -134,6 +146,8 @@ final class KoiPond {
+         }
+         c.restore();
+     }
++    // A fresh touch starts the timeline at the event, not at the last idle draw.
++    void begin(long now){previous=now;fraction=0;}
+     void rest(){previous=-1;fraction=0;}
+     void draw(Canvas c,float w,float h,boolean dark,float tx,float ty,long now,long age){
+         if(w!=width || height<=0){
+@@ -145,7 +159,7 @@ final class KoiPond {
+         // Fixed 120 Hz integration. Limit recovery after suspension to eight steps.
+         if(previous<0)fraction=0;
+         long elapsed=previous<0?0:Math.min(67,Math.max(0,now-previous));
+-        previous=now;
++        previous=Math.max(previous,now);
+         fraction+=(int)elapsed*120;
+         int steps=fraction/1000;fraction%=1000;
+         // A hardware display list retains only static pond geometry. Moving
+@@ -157,29 +171,18 @@ final class KoiPond {
+         // Integrate the whole shoal together, with a soft separation current.
+         for(int step=0;step<steps;step++){
+             float ms=age-((steps-1-step)*1000+fraction)/120f;
+-            float drive=Math.max(0,Math.min(1,(2600-ms)/1250f));
+-            if(drive==0)continue;
+-            for(int i=0;i<fish.length;i++){
+-                Fish f=fish[i];
+-                float targetX=Math.max(36,Math.min(w-36,tx+(i-1)*65));
+-                float targetY=Math.max(30,Math.min(h-30,ty+(i==1?57:i==0?-23:-48)));
+-                f.swim(1/120f,targetX,targetY,drive,i);
+-            }
+-            for(int i=0;i<fish.length;i++){
+-                Fish f=fish[i];
+-                for(int j=i+1;j<fish.length;j++){
+-                    Fish other=fish[j];
+-                    float dx=f.x-other.x,dy=f.y-other.y;
+-                    float distance=(float)Math.sqrt(dx*dx+dy*dy);
+-                    if(distance>=84)continue;
+-                    float push=(84-distance)*.056f*drive/Math.max(distance,.01f);
+-                    f.x+=dx*push;f.y+=dy*push;
+-                    other.x-=dx*push;other.y-=dy*push;
+-                }
+-                f.x=Math.max(22,Math.min(w-22,f.x));f.y=Math.max(19,Math.min(h-19,f.y));
+-            }
++            integrate(fish,w,h,tx,ty,ms);
++        }
++        // 8/9 ms frames do not divide the 120 Hz step. Sample towards the next
++        // pose instead of duplicating a frame or delaying a touch by one step.
++        Fish[] visible=fish;
++        if(fraction!=0 && age<2600){
++            for(int i=0;i<fish.length;i++)sample[i].copyPose(fish[i]);
++            integrate(sample,w,h,tx,ty,age+(1000-fraction)/120f);
++            for(int i=0;i<fish.length;i++)sample[i].blendFrom(fish[i],fraction*.001f);
++            visible=sample;
+         }
+-        for(int i=0;i<fish.length;i++)carp(c,fish[i],i);
++        for(int i=0;i<visible.length;i++)carp(c,visible[i],i);
+         line(dark?0x137cebe6:0x28e9fffe,.85f);
+         for(int i=0;i<5;i++){
+             float x=w*(i*.235f+.02f),y=h*(.12f+.17f*i);
+@@ -188,6 +191,29 @@ final class KoiPond {
+         }
+     }
+ 
++    private static void integrate(Fish[] fish,float w,float h,float tx,float ty,float ms){
++        float drive=Math.max(0,Math.min(1,(2600-ms)/1250f));
++        if(drive==0)return;
++        for(int i=0;i<fish.length;i++){
++            Fish f=fish[i];
++            float targetX=Math.max(36,Math.min(w-36,tx+(i-1)*65));
++            float targetY=Math.max(30,Math.min(h-30,ty+(i==1?57:i==0?-23:-48)));
++            f.swim(1/120f,targetX,targetY,drive,i);
++        }
++        for(int i=0;i<fish.length;i++){
++            Fish f=fish[i];
++            for(int j=i+1;j<fish.length;j++){
++                Fish other=fish[j];
++                float dx=f.x-other.x,dy=f.y-other.y;
++                float distance=(float)Math.sqrt(dx*dx+dy*dy);
++                if(distance>=84)continue;
++                float push=(84-distance)*.056f*drive/Math.max(distance,.01f);
++                f.x+=dx*push;f.y+=dy*push;
++                other.x-=dx*push;other.y-=dy*push;
++            }
++            f.x=Math.max(22,Math.min(w-22,f.x));f.y=Math.max(19,Math.min(h-19,f.y));
++        }
++    }
+     private void bed(Canvas c,float w,float h,boolean dark){
+         bed(c,w,h,dark,0);
+     }
+diff --git a/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java b/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
+index fd86ef01d4ac138fcddcf00cebf71ca17828a59e..a778e3a88bd5e8b88877cfc740123e7bcb950ed5 100644
+--- a/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
++++ b/app/src/test/java/helium314/keyboard/keyforma/AnimatedThemes738Test.java
+@@ -105,6 +105,77 @@ public class AnimatedThemes738Test {
+             KeyAntV42Test.save(b,"pill38-"+dark+".png");
+         }
+     }
++    @Test public void adaptiveRateFollowsOnlyTheActiveSurface() {
++        android.view.View deck=new android.view.View(c), joined=new android.view.View(c);
++        float high=android.view.View.REQUESTED_FRAME_RATE_CATEGORY_HIGH;
++        AnimatedThemes a=new AnimatedThemes();
++        a.tap(60);
++        assertEquals(60,a.pondTime(52));
++        a.motionRate(deck,60);
++        assertEquals(high,deck.getRequestedFrameRate(),0);
++        a.motionRate(joined,80);
++        assertTrue(Float.isNaN(deck.getRequestedFrameRate()));
++        assertEquals(high,joined.getRequestedFrameRate(),0);
++        a.motionRate(joined,1100);
++        assertTrue(Float.isNaN(joined.getRequestedFrameRate()));
++        a.tap(2000);a.motionRate(joined,2001);a.stop();
++        assertTrue(Float.isNaN(joined.getRequestedFrameRate()));
++        deck.setRequestedFrameRate(60);
++        a.tap(3000);a.motionRate(deck,3000);a.stop();
++        assertEquals(60,deck.getRequestedFrameRate(),0);
++    }
++    @Test public void firstTapDoesNotSimulateTheIdleGap(){
++        AnimatedThemes a=new AnimatedThemes();
++        Bitmap rest=render(a,KoiPond.ID,true,0);
++        a.tap(400,200,60000);
++        assertTrue(rest.sameAs(render(a,KoiPond.ID,true,60000)));
++        assertFalse(rest.sameAs(render(a,KoiPond.ID,true,60008)));
++        Canvas frames=new Canvas(rest);
++        for(int i=1;i<=180;i++)a.draw(frames,640,320,KoiPond.ID,true,true,60008+i*16);
++        Bitmap settled=render(a,KoiPond.ID,true,63000);
++        a.tap(40,40,120000);
++        assertTrue(settled.sameAs(render(a,KoiPond.ID,true,120000)));
++        assertFalse(settled.sameAs(render(a,KoiPond.ID,true,120008)));
++    }
++    @Test public void movingShoalHasNoRepeatedFrames() {
++        for(int hz:new int[]{60,90,120,144}) {
++            AnimatedThemes a=new AnimatedThemes();
++            a.tap(460,160,0);
++            Bitmap current=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++            Bitmap prior=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++            Canvas c=new Canvas(current), snapshot=new Canvas(prior);
++            int repeats=0;
++            for(int i=0;i<=hz;i++) {
++                long time=Math.round(i*1000d/hz);
++                a.draw(c,640,320,KoiPond.ID,true,true,time);
++                if(i>0 && prior.sameAs(current))repeats++;
++                snapshot.drawBitmap(current,0,0,null);
++            }
++            assertEquals("Repeated poses at "+hz+" Hz",0,repeats);
++        }
++    }
++    @Test public void displaySamplingDoesNotChangeTheSimulationOrRewindOnLateFrames() {
++        AnimatedThemes a=new AnimatedThemes(), b=new AnimatedThemes();
++        a.tap(510,145,0);b.tap(510,145,0);
++        Bitmap fast=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++        Bitmap slow=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888);
++        Canvas first=new Canvas(fast),second=new Canvas(slow);
++        for(int time=0;time<=2000;time+=25){
++            if(time>0) {
++                a.draw(first,640,320,KoiPond.ID,false,true,time-17);
++                a.draw(first,640,320,KoiPond.ID,false,true,time-8);
++                a.draw(first,640,320,KoiPond.ID,false,true,time-8);
++            }
++            a.draw(first,640,320,KoiPond.ID,false,true,time);
++            b.draw(second,640,320,KoiPond.ID,false,true,time);
++            assertTrue("Divergence at "+time,slow.sameAs(fast));
++        }
++        a.draw(first,640,320,KoiPond.ID,false,true,1985);
++        a.draw(first,640,320,KoiPond.ID,false,true,2000);
++        assertTrue(slow.sameAs(fast));
++        assertEquals(b.rotation(),a.rotation(),.00001);
++    }
++
+     @Test public void sameFishAfterOneSecondAt60_90_120Hz(){
+         Bitmap last=null;
+         for(int hz:new int[]{60,90,120}){

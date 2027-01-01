@@ -1,3 +1,5 @@
+> Versione successiva [KeyAnt 0.7.47](CONTINUITA-0.7.47.md).
+
 # KeyAnt 0.7.46
 
 **[Scarica KeyAnt 0.7.46 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.46/KeyAnt-0.7.46.apk)**
