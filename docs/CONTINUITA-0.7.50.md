@@ -25,3 +25,7 @@ L'APK usa il pacchetto `it.keyant.keyboard`, versione 0.7.50 (177). La firma res
 ## Ricostruzione
 
 Eseguire `python tools/restore_0750.py KeyAnt-0.6.97-sorgenti.zip ricostruzione` con [l’archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Albero verificato `795e8dc637cdc66df12b4103b7d724a354918f8f`. La [patch](../patches/KeyAnt-0.7.50-da-0.7.49.patch) si applica alla 0.7.49. [Istruzioni di compilazione](CONTINUITA-0.7.19.md). Dipendenza esterna per le prove Android `app/libs/sherpa-onnx-2.0.3.aar` con SHA-256 `4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50`. Firma esterna al progetto.
+
+## Download verificato
+
+Download integrale senza login o cookie dal link HTTPS di GitHub Releases in apertura, seguendo solo redirect HTTPS. HTTP 200, 229507878 byte e SHA-256 46c62505de6cc1ea8852f69f83944a225aa79e55b49779b39ec36e2416fb1379 identici all’APK firmato locale. Confermati pacchetto it.keyant.keyboard, versione 0.7.50 (177), firma v2 e v3 con lo stesso certificato della 0.7.49 e allineamento a 16 KB. Installata in emulazione. Installazione sul Fold da confermare.
