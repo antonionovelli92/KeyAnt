@@ -1,3 +1,17 @@
+# KeyAnt 0.7.51
+
+**[Scarica KeyAnt 0.7.51 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.51/KeyAnt-0.7.51.apk)**
+
+Corretta la **pressione prolungata delle lettere**. Dopo aver aperto i simboli della riga superiore, la tastiera poteva saltare verso l’alto e perdere il simbolo successivo. Ora il pannello mantiene le dimensioni necessarie anche quando passa da una riga all’altra.
+
+In **Scrittura e voce → Suggerimenti → Effetto delle parole** puoi confrontare le otto opzioni senza selezionarle. Le parole cambiano da sole. Per confrontare completamento, onda e ritmo adattivo vedrai anche le lettere aggiungersi. Tocca una miniatura per scegliere l’effetto, oppure la barra grande nella pagina per rivederlo dall’inizio.
+
+In **Gesti e strumenti → Pannelli laterali** le anteprime ripetono apertura e chiusura. «Nessuna» rimane ferma. Se Android disattiva le animazioni, i campioni rimangono statici.
+
+Con poco spazio o caratteri grandi, il nome dell’opzione può passare sopra l’anteprima. Le impostazioni già scelte restano valide.
+
+Si installa sopra la 0.7.50. [Verifiche e continuità](docs/CONTINUITA-0.7.51.md) · [Test](docs/TEST-0.7.51.json) · [Firma e integrità](releases/KeyAnt-0.7.51.json) · [Patch](patches/KeyAnt-0.7.51-da-0.7.50.patch)
+
 # KeyAnt 0.7.50
 
 **[Scarica KeyAnt 0.7.50 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.50/KeyAnt-0.7.50.apk)**

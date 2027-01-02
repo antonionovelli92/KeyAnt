@@ -1,0 +1,465 @@
+{
+  "version": "0.7.51",
+  "source_tree": "07deb42fc1875105fd6ba23932fdc546660e3952",
+  "task": ":app:testReleaseUnitTest",
+  "selection": "Selected JVM regression tests listed below",
+  "classes": 46,
+  "tests": 359,
+  "failures": 0,
+  "skipped": 0,
+  "errors": 0,
+  "physical_device": false,
+  "methods": {
+    "AccessMatrix723Test": [
+      "ambiguousAndContradictoryLabels",
+      "ambiguousPrivateFieldNeverAuthorizesNotificationCode",
+      "appSwitchesAndLateLaunchOnTheActualStrip",
+      "delayedInlineReplacesOnlyAmbiguousShortcutAndReturns",
+      "noGuessOnOrdinaryEditorsEvenWithMisleadingIds",
+      "segmentedFieldsKeepTheNumericOptionAndSeparateProvider",
+      "verificationDeliveryAndCredentialMatrix"
+    ],
+    "AnimatedThemes738Test": [
+      "actualGalleryAndModes",
+      "actualKeyboardHasNoCellSeams",
+      "adaptiveRateFollowsOnlyTheActiveSurface",
+      "appleIconsRespectExplicitOverride",
+      "burstsRotationAndStop",
+      "coordinatedToolbarHonorsExplicitChoice",
+      "displaySamplingDoesNotChangeTheSimulationOrRewindOnLateFrames",
+      "emojiLayoutAndSizeAreIndependent",
+      "emojiSearchContrast",
+      "firstTapDoesNotSimulateTheIdleGap",
+      "mediaRailsProtectControlsOverBothExtremes",
+      "movingShoalHasNoRepeatedFrames",
+      "nativeMotionSequence",
+      "pillUsesSceneWithoutReplacingLightOrLens",
+      "sameFishAfterOneSecondAt60_90_120Hz",
+      "steeringDependsOnTouchAfterRipplesFade",
+      "surfaceLeavesNoTrailAfterRelease"
+    ],
+    "Appearance741Test": [
+      "automaticAndExplicitPalette",
+      "controlsIndependent",
+      "demoTilesNeverWrite",
+      "eclipsePrecision",
+      "findTheRightPanel",
+      "lightsStress",
+      "mapEachFunction",
+      "paletteWritesOnlyRequestedValues",
+      "previewAndQuestionNeverWrite",
+      "surfacesDoNotCross",
+      "toolbarFollowsThemeUntilOverride",
+      "zoneCommandsAndBounds"
+    ],
+    "CopiedPhotoTest": [
+      "copiedWhileHiddenCannotReopenAfterRetirementOrWhenSuggestionsOff",
+      "delayedFocusProbeImportsThePhotoEvenWithoutAnotherCallback",
+      "delayedReadAndExplicitPaste",
+      "dismissAndTypeBeforePreviewArrives",
+      "rejectionKeepsOfferAndPromotionUsesThumbnail",
+      "respectPrivacyExpiryMimeAndNumericFields",
+      "sixSourcesEightDestinationsAndBothSurfaces",
+      "staleTapAndNewEditorNeverPasteSomethingElse"
+    ],
+    "FoldMotion739Test": [
+      "burstAtThreeRatesAndTwoDeckWidths",
+      "captionCompensatesOnlyTheMissingHeight",
+      "foldPinchNeverPunchesThroughTheScene",
+      "groupMetricsExpireAtEveryFrame",
+      "hiddenNavigationDoesNotPaintAndOverlappingInsetsAreNotAdded",
+      "idleImeDoesNotResubmitTheSameHdrSettings",
+      "independentGlassAndColors",
+      "independentLightAndAssistant",
+      "lowerStripFollowsTheThemeWithoutChangingTheUsersSeparateOpacity",
+      "materialCannotFillEditorOrRepaintSystemStrip",
+      "observedMetricsStayLocalAndRefreshWhenSettingsOrLayerChanges",
+      "oldPaletteAndDisabledSwitch",
+      "pondContinuesOnlyWhereTheSceneOwnsTheBackground",
+      "pondFooterClipsToTheSystemStripAndDoesNotAdvanceTheScene",
+      "pressMatchesOriginalCurvesDuringRapidReversalsAndLongRest"
+    ],
+    "GifCategoriesTest": [
+      "actualRecentMosaicReflowsWithoutLosingTiles",
+      "consecutiveTapsNeverSubmitStaleSearchOrText",
+      "fastCategoryChangesHaveOneAccessibleTargetPerChoice",
+      "fourThemesBothPalettesAndBothEmojiLayouts",
+      "mosaicRespectsOrderAndAspectAcrossWidths",
+      "searchOffersBothGifSettingsAmongTopMatches"
+    ],
+    "GlassEditors729Test": [
+      "editorsAndBrightness"
+    ],
+    "GlassMakerDeviceTest": [
+      "chartLinesAndIcons",
+      "compareGlass719",
+      "compareOnIdenticalChart",
+      "glassAndSolidAtFoldWidths",
+      "makerAllLightShapesAndReactivity",
+      "realTrialDialogOpensAndCloses"
+    ],
+    "KeyAnt682Test": [
+      "calculatorActionsAndAllKeysFitACompactPane",
+      "calibrationSurvivesImeRecreation",
+      "everyCategoryHasNewSelectableSkins",
+      "localContinuationUsesAnEarlierPhraseInLongDraft",
+      "mediaAndDrawerHaveSeparateHitAreasOnBothSides",
+      "sparseTypingUsesRealCompletionsFromThisDraft"
+    ],
+    "KeyAnt694Test": [
+      "coordinatedRgbActuallyLightsAndFollowsChangesWithoutLosingChosenEffect",
+      "hiddenIconsStillProvideWholeTileActionsAndEditControls",
+      "landscapeAndPortraitFoldKeepTheSameBalancedProportions",
+      "landscapeRealTouchesMatchBalancedKeysIncludingSplitAndNumberRow",
+      "offAndCoordinationAlsoOverrideMakerLightsWithoutErasingTheCreation",
+      "panelsHaveAlignedBandsAtEverySizeAndLongLabelsNeverMoveIcons",
+      "panelsUseSameMaterialAsToolbarWithStockAndIconsOnlyAndRender"
+    ],
+    "KeyAnt697Test": [
+      "allGeometryExtremesKeepCellsInsideAndBallClear",
+      "appleCategoryAndNativePreviewsStayConsistent",
+      "assistantRgbCoordinationOverridesMakerWithoutLosingItsDraft",
+      "conversationKeepsReferenceThroughCommandsAndOpen",
+      "dimensionCommandsRespectOrientationAndRejectOutOfRange",
+      "landscapeNoLongerAppliesHiddenNuphyWidthConstraint",
+      "lowerRowChangesActualCellsAndHitMap",
+      "nativeEffectsRestorePersonalSettingsAndMakerCanBeOverridden",
+      "newEffectsAreAnimatedAndShared",
+      "overallWidthIncludesBarsAndDoesNotDriftAfterRemeasure",
+      "profilesInheritWithoutOverwritingAndResetKeepsTrackballOverride",
+      "rotationDoesNotMistakeTheClosedPhoneForOpenFold",
+      "splitCommandsUseCurrentOrientationAndKeepPortrait"
+    ],
+    "KeyAnt718Test": [
+      "actualDecorCallbackClipsWithoutChangingTheEditor",
+      "dockedGlassKeepsItsWindowWhenSystemBlurReturns",
+      "glass719RetainsPersonalSliderValuesAcrossBothProfiles",
+      "glassAndSolidRememberIndependentControls",
+      "independentFacesOnBothPalettes",
+      "interactiveOptionsAndIconsShareProductionRenderer",
+      "liveLayoutAboveTestOnlyBackdrop",
+      "prismStartsAtToolbarEvenWithFullHeightImeRoot"
+    ],
+    "KeyAnt724Test": [
+      "applicationSwitchKeepsLearnedLocalChoicesDistinct",
+      "capacityDoesNotTrimDatabaseOrRankAnIncompleteProjection",
+      "crowdedPrefixesUseTheSameTop32AsSql",
+      "exactRegressionAndAllPrefixesSurviveBlockedDatabase",
+      "fourReadersAndPendingWritesNeverSwapCues",
+      "noReadDuringForgetOrClearEvenBeforeWorkerResumes",
+      "ongoingLearningDoesNotEraseUnrelatedPredictions",
+      "rankedListsMatchSqlIncludingCaseRecencyAndPrefix",
+      "reopenRebuildsCommittedAssociationsAndForgetCueReorders",
+      "weakEvidenceOptOutIncognitoAndPasswordsStaySilent"
+    ],
+    "KeyAnt727Test": [
+      "bothPalettesAndPreviewFollowSliders",
+      "initialOpticsAndReversibleSwitch",
+      "migratePreservesManualControls",
+      "opaqueAndUnrelatedPresets",
+      "renderedComparison",
+      "testTransmissionOnRenderedKeys"
+    ],
+    "KeyAnt728Test": [
+      "actualBackdropAndSettings",
+      "antAndSearch",
+      "localSourceUsesContinuousLens",
+      "opaqueAndSolidOverrideBoth",
+      "renderedComparison",
+      "returnToAuroraRestoresEveryPixel",
+      "separateControlsAndMigration"
+    ],
+    "KeyAnt729Test": [
+      "adaptiveMotionHasNoCatchUpQueue",
+      "burstMotionStaysWithinItsSlot",
+      "defaultsAndOverrides",
+      "glassLayers",
+      "independentGlassBanks",
+      "motionRebindKeepsTextAndTarget",
+      "noSecondaryRidge",
+      "oneAuroraAndOnePrism",
+      "paletteBanksRestoreIndependently",
+      "previewPaletteDoesNotChangeTheKeyboard",
+      "renderedComparison",
+      "stableLegendsAcrossWallpapers"
+    ],
+    "KeyAnt730Test": [
+      "changingWidthHeightAndPressPreservesFaceTone",
+      "noLeakageAfterPresetSwitch",
+      "softContactBelowWithoutUpperHighlight"
+    ],
+    "KeyAntAccess706Test": [
+      "automaticMessageFallbackRespectsOtpOptOut",
+      "expiryTimerPurgesCodesWithoutAHistoryRead",
+      "explicitChoiceSurvivesLateProviderButResetsInAnotherEditor",
+      "fullAuthenticatorCopyThenNotificationThenNextDeliveryWins",
+      "hiddenMessageFallbackDoesNotSuppressNewCodeAndCanBeRecovered",
+      "hiddenNotificationContentNeverBecomesInventedCode",
+      "menuFromOldEditorDoesNotChangeNewField",
+      "messageAndCodePillsRemainCenteredAtPhoneAndFoldWidths",
+      "messageFieldHasRecoverableFallbackWithoutReturningToAuthenticator",
+      "newerClipboardStillWinsAfterExplicitRecovery",
+      "ordinaryPasswordCannotExposeNotificationEvenWithExplicitMessageMode",
+      "privateMenuMasksCodesAndOptOutOrLockBlocksRecovery",
+      "providerFromPreviousEditorDoesNotAuthorizeUnknownPrivateNumber",
+      "recentBoundIsThreeAndOldDetachedPillCannotConsumeNewCode",
+      "recoveryDoesNotExtendExpiryAndClearPurgesRecovery",
+      "titleHintAndLatestDigitsAreCombinedWithoutRevivingEarlierMessage",
+      "unlabeledPrivateNumericFieldWithProviderAcceptsIncomingOtp",
+      "unlabelledPrivateNumberNeedsProviderOrExplicitMessageChoice"
+    ],
+    "KeyAntGif671Test": [
+      "backFromResultsReturnsToGalleryAndThenTheOrigin",
+      "searchBackKeepsGifPanelQueryAndOrigin"
+    ],
+    "KeyAntGlass648Test": [
+      "renderBothThemesWithPressedCapsAndGlassPopup",
+      "restPreservesSmokeAndPressAddsBlueWithoutChangingSavedTheme"
+    ],
+    "KeyAntGlass710Test": [
+      "keyboardLightSpreadsSmoothlyWithoutAnOutline",
+      "longChatAtVariableSpeedsKeepsEveryKeyAndPulse",
+      "oldClearRetiresAndPersonalValueSurvivesAllPresets",
+      "unsupportedWindowSafelyFallsBackAndHonorsSlider",
+      "vendorEffectReusesViewAndReleasesOnMoveAndHide"
+    ],
+    "KeyAntMotion652Test": [
+      "disabledRecognitionDoesNotQueueOrReadEditorText",
+      "reducedMotionAndDetachSettleWithoutLingeringFrames",
+      "repeatedSuggestionUpdatesReuseIconAndDisabledActionCannotCaptureTap",
+      "retargetingKeepsCurrentPixelsAndEndsOnLatestIcon",
+      "reviewScrollsInLandscapeAndUsesOptionalWindowMotion"
+    ],
+    "KeyAntPanels662Test": [
+      "allSizesKeepTheSameHitAreasAndRenderDistinctly",
+      "eachMotionPreservesTheJoinedEdgesAndReturnsWithoutResidualTransforms",
+      "reducedMotionDoesNotAddPaintTransforms",
+      "repeatedDeleteKeepsPanelAndRoutesEveryDeletionToEditor"
+    ],
+    "KeyAntPanels664Test": [
+      "interruptedReverseDragRestoresVisiblePanel",
+      "inverseGestureOnLaunchKeyWorksWithoutTouchingBlankPanel"
+    ],
+    "KeyAntPanels717Test": [
+      "assistantHandsOverToMakerWithoutChangingOtherKeys",
+      "buildFromScratchApplyThenReopen",
+      "colourSourceIsSeparateFromBaseAcrossCommands",
+      "connectionPickerStaysSecureAndCancelPreservesProvider",
+      "dismissKeepsBackground",
+      "legacyListRequiresConfirmationBeforeApplying",
+      "makerScrollsInDarkFoldWindow",
+      "opticalFilterCompilesForBothAspectRatios",
+      "prismAndAuroraRememberTheChoice",
+      "shiftChoiceKeepsLedAndRgb",
+      "spokenBaseAndColoursKeepTheOriginalMaterial",
+      "threeAssistantPalettesStayEditableAndIndependent"
+    ],
+    "KeyAntRapid705Test": [
+      "actualFastTouchStreamKeepsRepeatedLettersAndSpaceAcrossProfiles",
+      "interruptedMotionRemainsBoundedAndSettlesForEveryMaterial",
+      "nativePressReleaseFramesUseSameGeometryInLightAndDark"
+    ],
+    "KeyAntSearch666Test": [
+      "emojiCloseReturnsToTypingAndBackReturnsToPalette",
+      "gifCloseWorksWhileSearchingAndKeepsQueryOutOfEditor"
+    ],
+    "KeyAntStrip668Test": [
+      "calendarFromFirstCommandDoesNotRunItsTapOrStartReverse",
+      "disableReversePreservesToolbarAndCanBeReenabled",
+      "disablingForwardSwipeStillAllowsArrowTap"
+    ],
+    "KeyAntSuggestion705Test": [
+      "actualPipelineKeepsGrammarAnchorAndReplacesOnlyOriginalSuffix",
+      "completedWordNeverExpandsJustBecauseAnotherFormStartsWithIt",
+      "conjunctionDoesNotGainForcedGrammar",
+      "grammarRetainsCaseOfEachWordNotCaseOfLastWord",
+      "grammaticalCompletionOutranksIrrelevantNativeLongWordsWithoutAutocommit",
+      "questionInitialShowsAccentAndPreservesLiteral",
+      "repeatedPersonalPhraseStaysAheadOfGenericGrammar",
+      "staleGrammarCannotEditChangedText"
+    ],
+    "KeyAntV32Test": [
+      "doubleTapModeLocksCtrlAndNextTapUnlocks",
+      "emojiQueryNeverReachesEditorAndOnlyChosenEmojiIsInserted",
+      "floatingFrameHasCompactWidthAndIsClampedInsideWindow",
+      "foldModePanelOffersSplitAndFloating",
+      "gifsReflowExistingTilesAtFoldWidthWithoutStretchingLastRow",
+      "lightEffectsScheduleTheirFirstFrameAndKeepOutlineIndependent",
+      "offlineEmojiSearchFindsItalianEnglishAndAccents",
+      "shortcutBindingsAreConfigurableAndUnboundLettersNeverType",
+      "verticalCursorIsUnicodeSafeAndNeverLeavesFirstOrLastLine"
+    ],
+    "KeyAntV612Test": [
+      "delayedDuplicateCannotAgeHistoryOrReplaceNewerCopy",
+      "expiredOrDeletedMediaNeverProducesBrokenPill",
+      "gifInsertionUsesGifMimeAndOnlyRetiresOnAcceptance",
+      "mediaHiddenWhileTypingReturnsInNextEditorButExplicitDismissalDoesNot",
+      "newerGalleryScreenshotIsNotBlockedByOlderSensitiveClipboard",
+      "newerTextReplacesOldScreenshotAndDismissalPersists",
+      "previouslyAnimatedOutPillCanBeShownAgain",
+      "privateSessionAndDisabledPillsRemainRespected",
+      "providerQuestionsAreTemperedOnlyWithMatchingRawWords",
+      "sameScreenshotUriUsesExactClipboardTimestamp",
+      "standaloneSkinToneAndOrphanJoinerDoNotCrashOrConsumeNeighbourText",
+      "unsupportedImageKeepsPillForAnotherApp",
+      "upgradePreservesClipboardAndCaptureChoices",
+      "videoAlwaysOpensShareSheetEvenWhenEditorAdvertisesVideo"
+    ],
+    "KeyAntV617Test": [
+      "allFourThemesSupportBothModesAndDifferentPhysicalFaces",
+      "clipboardEyeIsMinimalAndKeepsItsTouchTarget",
+      "deletingMediaAlsoRemovesItsDerivedPreviews",
+      "duplicateVideoRequestsShareDecodeAndRecycledCellCannotReceiveOldPreview",
+      "explicitIconInkSurvivesThemeChangesAndResetIsScoped",
+      "firstVideoFrameArrivesWithoutWaitingForAnimationAndCacheIsImmediate",
+      "hiddenVideoUsesSeparateSmallPreviewAndNeverAnimation",
+      "imageHistoryDecodePreservesOriginalAndMissingPreviewIsNotBlank",
+      "longPressAccentsUseTheActiveGlassAndPreserveChoices",
+      "panelsFollowEffectiveOpacityOrExplicitOverride",
+      "renderMaterialDetailsAndCompactVideoBadge"
+    ],
+    "KeyAntV626Test": [
+      "commaSettingsBoundSizesAndKeepToolActionsWithHiddenToolbar",
+      "compactCopyActionDoesNotStretchItsGlyphOrLoseSentence",
+      "copiedPasswordsSurviveLoginNoLearningAndRemainMasked",
+      "pointerSelectionStartsExtendsAndExits",
+      "sensitivePreferenceMigrationPreservesExplicitOptOut",
+      "webCardBoundsRemainAboveKeyboardForCompactAndOpenFold",
+      "webSelectAllIsConsumedEvenWithoutNativeEditorFlag",
+      "webTypingUsesOneConnectionAndPreservesActionOrder"
+    ],
+    "KeyAntV628Test": [
+      "clickMovesOnlyVisualSurface",
+      "commaWithoutNamesIsCenteredAndCompactAtBothExtremes",
+      "customArtworkRendersOnBaseAndKeyFaces",
+      "effectsAndRgbStayWithDesignAndDoNotRewriteGlobalRgb",
+      "galleryImageIsBoundedAndIndependentOfOriginal",
+      "groupDimensionsDoNotAlterHitAreasOrOtherGroups",
+      "iconOnlyPopupPreviewUsesProductionView",
+      "imageCropCoversFrameAndHonorsPosition",
+      "imagesAndGroupsSurviveDraftCloneAndApply",
+      "installedBackdropUsesPersonalImageAndSelectedAlpha",
+      "invalidImageDoesNotCreateSavedAsset",
+      "legacyHeightAndDimensionBoundsRemainCompatible",
+      "previewInheritsGlobalRgbWithoutChangingTheDraft",
+      "previewShowsNumbersAndBackdropsAndRespectsTouchCancellation",
+      "punctuationCanRemainNormalWhenLettersAreNarrowed",
+      "tallerRowsReachProductionGeometry"
+    ],
+    "KeyAntV633Test": [
+      "allActiveEffectsRemainVisibleAcrossEveryMaterialAndTwoSizes",
+      "copyingCurrentPersonalThemeRetainsItsOwnHintsAndCommaColor",
+      "deliberateFlicksCommitButTinyOrSlowShortMotionsReturn",
+      "hidingHintsKeepsPopupKeysAndPlainLettersAvailable",
+      "makerAutomaticCommaInkAccountsForItsAdditionalTransparency",
+      "makerCanOverrideOrInheritHintVisibility",
+      "makerStoresItsOwnSmokeRatioAndCosmeticPreferences",
+      "realCommaPopupUsesWhiteAutomaticInkOnSmokeAndHonorsCustomChoices",
+      "renderSmokeAtPersonalHeightWithHintsAndWithoutThem",
+      "smokeRatioFollowsCompactHeightWithoutChangingTouchGeometry",
+      "smokeSettingsDoNotChangeOtherMaterialsOrWideKeys",
+      "timedForwardFlickUsesVelocityAndAlwaysReleasesTracker"
+    ],
+    "KeyAntV638Test": [
+      "bottomRowVisibilityPreservesLetterGeometryAndSymbols",
+      "downloadPauseIsNotAlwaysMislabelledAsWifi",
+      "effectsNeverAnimateCandidateHitRegions",
+      "emojiReplacesCommaAndKeepsActualShortcutPopup",
+      "makerStoresAndAppliesIndependentSuggestionAndLayoutStyle",
+      "rendersSuggestionStylesAndWaveAndCard",
+      "webPlacementStaysAboveKeyboardAcrossInsetsSizesAndLift",
+      "webTypingFallsBackWhenProviderHasNoInputConnection"
+    ],
+    "KeyAntV639Test": [
+      "cancelEndsTouchpadAndNeverLeaksSpace",
+      "catalogKeepsAllFortyAdditionsAfterSplittingColoredGlass",
+      "choiceHistorySortsUsedThemesWithoutReorderingTheOpenSnapshot",
+      "eitherThumbCanLiftWithoutCollapsingOrTyping",
+      "glassTextRemainsReadableAcrossThemesAndCoverage",
+      "newAnimatedScenesMoveWithCadenceThenStop",
+      "newDividerOptionsRenderDifferentPatterns",
+      "rendersAllNewKeyboardThemesAndSurfaceChoices",
+      "rendersSpheresWithRotationsAndNewToolbarGlyphs",
+      "searchRoutesOwnTheirControls",
+      "secondFingerSelectsAllPreviousLinesAndCanShrink",
+      "secondFingerSelectsAndReversesAroundFixedAnchor",
+      "smokeModesKeepIndependentFixedAndSystemChoices",
+      "surfaceChoicesInMakerDoNotOverwriteGlobalPreferences",
+      "wrappedEditorUsesNativeSelectionKeys"
+    ],
+    "KeyAntV67Test": [
+      "directionCanChangeWithinGestureAndInertiaKeepsAxis",
+      "horizontalThumbDriftNeverIssuesVerticalSteps",
+      "italianEnglishAndExactQueries",
+      "migratesLegacyWithoutExpiryAndDeduplicates",
+      "moreThanThirtyRemainAndOnlyExplicitRemovalDeletes",
+      "pendingTapDoesNotFireInsideANewDrag",
+      "recentGifsSurviveCacheDeletionAndSelectionExpiry",
+      "recentPanelLoadsAllPagesAndReopensOffline",
+      "singleLineEditorDoesNotJumpToEndpointsDuringHorizontalRoll"
+    ],
+    "PillSettings737Test": [
+      "boundedClockAndNoLoopWhenStill",
+      "glassAndReset",
+      "independentLightsAndFollowUp",
+      "nativeLightIsConfinedToRim",
+      "questionsNavigationAndInvalidRangesDontWrite",
+      "speechStyleNeverChangesPasteOrRainbowByItself",
+      "voiceDropReactsAndSettlesAtNarrowAndFoldSizes"
+    ],
+    "Pond742Test": [
+      "mixedThemePolicy",
+      "noJumpOnHeightChange",
+      "recognizerRestartsDoNotBlink",
+      "stillWhenDisabled",
+      "toolbarPolicy",
+      "wavePolicy",
+      "wavesAcrossSeam"
+    ],
+    "PreviewLoop751Test": [
+      "choicesDoNotStealTapsAndFitOneLine",
+      "loopsWithoutTouchAndStopsAfterRemoval",
+      "makerAndStaticSamplesStayIndependent",
+      "panelReplaysAndNoneStopsScheduling",
+      "rebindFocusAndVisibilityDoNotAccumulateSteps"
+    ],
+    "Recovery743Test": [
+      "allNonPondPresetsRemainTintOnly",
+      "commitExceptionIsNotRetried",
+      "compactActionsFitAndOnlyRunOnExplicitTap",
+      "denyAfterFocusChangeOrInProtectedFields",
+      "explicitNativePasteHasOnlyTheSelectedImage",
+      "lockedStorageAndRecovery",
+      "noAutomaticPasteOrOverwrite",
+      "originalModeKeepsPaletteForTheNewlySelectedTheme",
+      "pondIndependentOfPlates",
+      "previewAndLiveThemeNeverOverwritePersonalSettings",
+      "rejectsWrongMixedOrTextClipboard",
+      "sameImageInAndroidClipboardIsNotReplaced",
+      "voiceBurstsAllStyles"
+    ],
+    "SymbolPopup751Test": [
+      "lowerRowCannotExpandImeAfterAnOverflowPopup"
+    ],
+    "CompositionAcksTest": [
+      "coalescedCallbacksAndUnicode",
+      "deferOptionalReadsOnlyWhileTheEditorIsCatchingUp",
+      "delayedBeforeBackspaceAndAfterTypingAgain",
+      "delayedReversalAtArbitraryOffsets",
+      "dropsExpiredDiscontinuousAndCrossEditorState",
+      "fastProducerDoesNotLosePendingReversalsAtThirtyTwo",
+      "longBurstsEvictOldOffsetsAndAcceptLatest",
+      "newKeysNeverExtendAStalledQueueOrMaskAnotherCursor",
+      "progressingQueueMayOutliveOneEditButNotAStall",
+      "unknownRangeDoesNotSwallowRealMovements"
+    ],
+    "EditorBurst740Test": [
+      "actualSelectionsInBothDirectionsReplaceOnlyTheRange",
+      "freshCompositionCannotCarryAcrossFieldsOrRestarts",
+      "rangeOrRestartDropsPendingConfirmations"
+    ],
+    "SuggestionCase647Test": [
+      "learnedCompletionUsesComposerCaseAndKeepsStoredSpelling"
+    ]
+  }
+}
