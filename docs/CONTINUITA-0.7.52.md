@@ -31,3 +31,7 @@ Nelle cinque prove l'intervallo mediano richiesto dal display risulta di 8,33 ms
 ## Ricostruzione
 
 Usare [restore_0752.py](../tools/restore_0752.py) con l’[archivio iniziale](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.6.97/KeyAnt-0.6.97-sorgenti.zip). Albero ricostruito e verificato `d1ed1a8230c9752c20c7447d429c0a23cd92d4e2`. La [patch](../patches/KeyAnt-0.7.52-da-0.7.51.patch) si applica alla 0.7.51. [Istruzioni di compilazione](CONTINUITA-0.7.19.md). Firma esterna al progetto.
+
+## Download verificato
+
+[APK 0.7.52 su GitHub Releases](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.52/KeyAnt-0.7.52.apk) scaricato per intero senza login né cookie, seguendo soltanto redirect HTTPS. HTTP 200, 229.516.070 byte e SHA-256 `2c9bc0fa7942b6a23ee6e075486225e1d1d6d25af5ded94a76acde8668993356` identici all’originale. Verificate le firme v2 e v3 con il certificato della 0.7.51, il pacchetto `it.keyant.keyboard`, la versione 0.7.52 (179) e l’allineamento a 16 KB. Installazione verificata su emulatore. Nessuna installazione sul telefono da questa sessione.
