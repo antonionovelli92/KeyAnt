@@ -1,3 +1,19 @@
+# KeyAnt 0.7.52
+
+**[Scarica KeyAnt 0.7.52 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.52/KeyAnt-0.7.52.apk)**
+
+**Quando un’immagine non viene accettata.** Il piccolo pannello riprende il colore della tastiera, con un bordo luminoso e comandi più riconoscibili. Puoi riprovare con «Incolla», salvare una copia dove disponibile o chiudere. Se l’app accetta l’immagine, l’inserimento resta diretto. Il pannello non mostra il contenuto o il nome del file.
+
+**Impostazioni più stabili.** Su alcuni avvii di Android, aprendo KeyAnt mentre era selezionata un’altra tastiera, l’app poteva chiudersi. Abbiamo corretto la chiusura e verificato l’aggiornamento sopra la 0.7.51.
+
+**Anteprime RGB.** Quando apri il selettore, l’anteprima della tastiera dietro il vetro si ferma. Riparte quando torni alla pagina. Le luci visibili seguono il ritmo dello schermo durante l’animazione. Colori, effetti e impostazioni personali restano invariati.
+
+**Ricerca.** La prima lettera non fa più comparire una barra di avanzamento inutile. «Disposizione della tastiera» compare una volta sola anche se corrispondono entrambe le voci di orientamento. La ricerca riutilizza i calcoli comuni e mantiene la tolleranza agli errori di battitura.
+
+Le prove a 120 Hz sono state eseguite su Android 16 emulato. Il carico dell’ambiente di prova incide sui risultati. La fluidità sul Fold fisico resta da misurare.
+
+Si installa sopra la 0.7.51. [Verifiche e continuità](docs/CONTINUITA-0.7.52.md) · [Test](docs/TEST-0.7.52.json) · [Firma e integrità](releases/KeyAnt-0.7.52.json) · [Patch](patches/KeyAnt-0.7.52-da-0.7.51.patch)
+
 # KeyAnt 0.7.51
 
 **[Scarica KeyAnt 0.7.51 · APK](https://github.com/antonionovelli92/KeyAnt/releases/download/v0.7.51/KeyAnt-0.7.51.apk)**
